@@ -1,9 +1,21 @@
 import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { BufferAttribute, BufferGeometry, Color, ImageBitmapLoader, SRGBColorSpace, Texture, type CompressedTexture } from 'three'
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DataTexture,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RedFormat,
+  RGBAFormat,
+  UnsignedByteType,
+  type Texture,
+} from 'three'
 import { useOlay } from '../durum/olay'
+import * as api from '../olay/api'
 import { YOK } from '../olay/api'
-import { bc1Destegi, bc1Dokusu } from './doku'
 import { ORTU_RENKLERI } from './tematikRenkler'
 import { ORMAN_YOGUNLUGU, ORTU_SIRASI, sahneY, type OlayVerisi, type OrtuSinifi } from '../olay/veri'
 import { araziGolgelendirici, YANMADI_SAAT, yanginUniformlari as U } from './yanginMalzemesi'
@@ -58,68 +70,63 @@ export function AraziMalzemesi({ geri = false }: { geri?: boolean }) {
   )
 }
 
-/** Görüntüyü yükler: BC1 varsa doğrudan ekran kartına, yoksa JPEG ayrı iş parçacığında çözülür. */
-async function uyduDokusu(ad: string, dosya: string, bc1: boolean, anizotropi: number) {
-  const yol = `/api/yanginlar/${ad}/sahne/${dosya}`
-  let doku: Texture
-  if (bc1) {
-    const yanit = await fetch(`${yol}.dds`)
-    if (!yanit.ok) throw new Error(dosya)
-    doku = bc1Dokusu(await yanit.arrayBuffer())
-    // Ekran kartına geçince tarayıcıdaki kopya bırakılır.
-    doku.onUpdate = () => {
-      ;(doku as CompressedTexture).mipmaps = []
-    }
-  } else {
-    const bitmap: ImageBitmap = await new ImageBitmapLoader().loadAsync(`${yol}.jpg`)
-    doku = new Texture(bitmap)
-    doku.flipY = false
-    doku.onUpdate = () => bitmap.close()
-  }
-  doku.colorSpace = SRGBColorSpace
+/** Ham sahne dosyasından doku; ekran kartına geçince tarayıcıdaki kopyası bırakılır. */
+function dokuYap(dizi: Uint8Array | Uint16Array, sutun: number, satir: number, anizotropi: number) {
+  const yukseklik = dizi instanceof Uint16Array
+  const doku = new DataTexture(
+    dizi,
+    sutun,
+    satir,
+    yukseklik ? RedFormat : RGBAFormat,
+    yukseklik ? HalfFloatType : UnsignedByteType,
+  )
+  doku.magFilter = LinearFilter
+  doku.minFilter = LinearMipmapLinearFilter
+  doku.generateMipmaps = true
   doku.anisotropy = anizotropi
   doku.needsUpdate = true
   return doku
 }
 
-/**
- * Yangının iki uydu görüntüsünü (kare, çevre) ortak uniform'lara yükler; yangın değişince dokular
- * serbest kalır. Görüntü yoksa (paket eski) zemin sınıf renkleriyle kalır.
- */
-function useUyduGoruntusu(veri: OlayVerisi) {
+/** Zeminin ince dokularını ve çevre dokularını ortak uniform'lara yükler; yangın değişince bırakır. */
+function useZeminDokulari(veri: OlayVerisi) {
   const gl = useThree((d) => d.gl)
   useEffect(() => {
     let iptal = false
     const dokular: Texture[] = []
-    const { ad, cevre } = veri.bilgi
-    const bc1 = bc1Destegi(gl)
-    const anizotropi = Math.min(gl.capabilities.getMaxAnisotropy(), 8)
-    const yukle = (dosya: string, uygula: (d: Texture) => void) =>
-      uyduDokusu(ad, dosya, bc1, anizotropi)
-        .then((d) => {
-          if (iptal) return d.dispose()
-          dokular.push(d)
-          uygula(d)
+    const { ad, sahne } = veri.bilgi
+    const cevre = veri.cevreYuksekligi
+    const aniz = Math.min(gl.capabilities.getMaxAnisotropy(), 8)
+    U.uSahneBoyu.value.set(veri.genislikKm, veri.yukseklikKm)
+    const sakla = (d: DataTexture) => {
+      dokular.push(d)
+      return d
+    }
+    if (cevre && sahne) {
+      const { satir, sutun, hucre_km } = sahne.cevre
+      U.uCevreBoyu.value.set(sutun * hucre_km, satir * hucre_km)
+      U.uCevre1.value = sakla(dokuYap(cevre.ortu1, sutun, satir, aniz))
+      U.uCevre2.value = sakla(dokuYap(cevre.ortu2, sutun, satir, aniz))
+      U.uCevreVar.value = 1
+    }
+    if (sahne) {
+      const { satir, sutun } = sahne.zemin
+      Promise.all([api.sahneDosyasi(ad, 'zemin_1'), api.sahneDosyasi(ad, 'zemin_2'), api.sahneDosyasi(ad, 'zemin_yukseklik')])
+        .then(([bir, iki, yukseklik]) => {
+          if (iptal) return
+          U.uZemin1.value = sakla(dokuYap(new Uint8Array(bir), sutun, satir, aniz))
+          U.uZemin2.value = sakla(dokuYap(new Uint8Array(iki), sutun >> 1, satir >> 1, aniz))
+          U.uZeminH.value = sakla(dokuYap(new Uint16Array(yukseklik), sutun, satir, 1))
+          U.uZeminAdim.value.set(1 / sutun, 1 / satir)
+          U.uZeminVar.value = 1
         })
         .catch(() => {})
-    U.uSahneBoyu.value.set(veri.genislikKm, veri.yukseklikKm)
-    yukle('uydu', (d) => {
-      U.uUydu.value = d
-      U.uUyduVar.value = 1
-    })
-    if (cevre) {
-      U.uCevreBoyu.value.set(cevre.goruntu_genislik_km, cevre.goruntu_yukseklik_km)
-      yukle('uydu_cevre', (d) => {
-        U.uCevreUydu.value = d
-        U.uCevreVar.value = 1
-      })
     }
     return () => {
       iptal = true
-      U.uUyduVar.value = 0
+      U.uZeminVar.value = 0
       U.uCevreVar.value = 0
-      U.uUydu.value = null
-      U.uCevreUydu.value = null
+      U.uZemin1.value = U.uZemin2.value = U.uZeminH.value = U.uCevre1.value = U.uCevre2.value = null
       dokular.forEach((d) => d.dispose())
     }
   }, [veri, gl])
@@ -128,7 +135,7 @@ function useUyduGoruntusu(veri: OlayVerisi) {
 /** Gerçek DEM'den arazi örgüsü; köşe başına model varışı, gerçek yanık, olasılık, FIRMS taşır. */
 export function Arazi({ veri }: { veri: OlayVerisi }) {
   const imlecAyarla = useOlay((d) => d.imlecAyarla)
-  useUyduGoruntusu(veri)
+  useZeminDokulari(veri)
   const geometri = useMemo(() => {
     const { satir, sutun, r } = veri
     const n = satir * sutun

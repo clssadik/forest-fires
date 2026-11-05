@@ -91,13 +91,10 @@ export interface OlayBilgisi {
     /** [boylam, enlem]: sol üst, sağ üst, sağ alt, sol alt */
     koseler: [number, number][]
   }
-  /** Karenin çevresindeki gerçek arazi; eski pakette yok. */
-  cevre: {
-    satir: number
-    sutun: number
-    hucre_km: number
-    goruntu_genislik_km: number
-    goruntu_yukseklik_km: number
+  /** Zeminin doku boyutları; eski pakette yok. */
+  sahne: {
+    zemin: { satir: number; sutun: number }
+    cevre: { satir: number; sutun: number; hucre_km: number }
   } | null
   ortu_siniflari: Record<string, string>
   tutusma: { x: number; z: number }
@@ -183,16 +180,28 @@ export const olayBilgisi = async (ad: string): Promise<OlayBilgisi> => (await is
 
 const bant = async (ad: string, bantAdi: string) => (await iste(`${ad}/olay/${bantAdi}`)).arrayBuffer()
 
-/** Çevredeki gerçek yükseklik (görünüm içindir): alınamazsa çevre sahte araziyle kalır. */
-export async function cevreYuksekligi(ad: string, cevre: OlayBilgisi['cevre']) {
-  if (!cevre) return null
-  const yanit = await fetch(`/api/yanginlar/${ad}/sahne/cevre_yukseklik.bin`).catch(() => null)
-  if (!yanit?.ok) return null
-  return {
-    veri: new Int16Array(await yanit.arrayBuffer()),
-    satir: cevre.satir,
-    sutun: cevre.sutun,
-    hucreKm: cevre.hucre_km,
+/** Zeminin ham dosyası (görünüm içindir). */
+export async function sahneDosyasi(ad: string, dosya: string) {
+  const yanit = await fetch(`/api/yanginlar/${ad}/sahne/${dosya}.bin`)
+  if (!yanit.ok) throw new ApiHatasi(yanit.status, dosya)
+  return yanit.arrayBuffer()
+}
+
+/** Çevredeki gerçek arazi: alınamazsa çevre sahte araziyle kalır. */
+export async function cevreYuksekligi(ad: string, sahne: OlayBilgisi['sahne']) {
+  if (!sahne) return null
+  try {
+    const [yukseklik, ortu1, ortu2] = await Promise.all(['cevre_yukseklik', 'cevre_1', 'cevre_2'].map((d) => sahneDosyasi(ad, d)))
+    return {
+      veri: new Int16Array(yukseklik),
+      ortu1: new Uint8Array(ortu1),
+      ortu2: new Uint8Array(ortu2),
+      satir: sahne.cevre.satir,
+      sutun: sahne.cevre.sutun,
+      hucreKm: sahne.cevre.hucre_km,
+    }
+  } catch {
+    return null
   }
 }
 

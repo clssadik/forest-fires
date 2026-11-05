@@ -2,23 +2,30 @@ import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, Fog, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
 import { rastgeleUreteci } from '../model/gurultu'
-import { ORMAN_YOGUNLUGU, type OlayVerisi } from '../olay/veri'
+import { ORMAN_YOGUNLUGU, sahneY, type OlayVerisi } from '../olay/veri'
 import { agacGeometrisi, basitAgacGeometrisi, type AgacTuru } from './agacGeometrisi'
+import type { Cevre } from './cevre'
 import { agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
 
 /**
  * WorldCover orman ve maki hücrelerine serpilmiş ağaçlar (örneklenmiş çizim): kızılçam,
- * yükseklerde servi/göknar, makilikte çalı. Yalnızca modelin yaktığı yerde durur: tacı alev alır,
- * gövdesi kömürleşip kalır. Tepesi uydu görüntüsünün rengini alır, ormanın dokusuna karışır.
+ * yükseklerde servi/göknar, makilikte çalı. Ölçek stilize: ağaçlar görünür olsun diye
+ * gerçeğinden büyüktür; konumları gerçek örtüden gelir. Karenin dışındaki çevre şeridine de
+ * sahte örtü yoğunluğuna göre ağaç dikilir (onlar hiç yanmaz).
  *
  * Ağaçlar karolara bölünür: görüş alanı dışındaki ve sisin ötesindeki karolar hiç çizilmez,
  * uzak karolar basit modelle çizilir (ayrıntı düzeyi).
  */
 
-/** Karede km² başına ağaç yeri denemesi; örtü yoğunluğu ve modelin yaktığı yerle elenir. */
+/**
+ * Karede km² başına ağaç yeri denemesi (örtü yoğunluğuyla elenir) ve çevre şeridinde km² başına
+ * ağaç. Sabit toplam değil: küçük bir karede ağaçlar sıklaşıp halı gibi görünüyordu. Manavgat'ta
+ * eski sabitlerle (42 bin + 26 bin) aynı sayıyı verir.
+ */
 const ICERI_DENEME_KM2 = 26.6
-/** Ağaç boyu çarpanı: gerçeğe yakın dursun, tepeden benek gibi görünmesin. */
-const BOY = 0.55
+const DISARI_AGAC_KM2 = 7.17
+/** Çevrede ağaç dikilen şeridin genişliği (km); ötesini sis ve zemin benekleri taşır. */
+const DISARI_SERIT_KM = 14
 /** Karo kenarı (km). */
 const KARO_KM = 10
 /** Bu uzaklıktan (km, karonun en yakın noktası) ötedeki karolar basit modelle çizilir. */
@@ -40,7 +47,7 @@ function turSec(yogunluk: number, hM: number, r: () => number): AgacTuru {
   return r() < 0.2 ? 'servi' : 'cam'
 }
 
-export function Agaclar({ veri, gorunur }: { veri: OlayVerisi; gorunur: boolean }) {
+export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre; gorunur: boolean }) {
   const geometriler = useMemo(() => Object.fromEntries(TURLER.map((t) => [t, agacGeometrisi(t)])), [])
   const basitler = useMemo(() => Object.fromEntries(TURLER.map((t) => [t, basitAgacGeometrisi(t)])), [])
 
@@ -52,7 +59,7 @@ export function Agaclar({ veri, gorunur }: { veri: OlayVerisi; gorunur: boolean 
     const yukari = new Vector3(0, 1, 0)
     const ekle = (x: number, y: number, z: number, yogunluk: number, hM: number, toa: number) => {
       const tur = turSec(yogunluk, hM, r)
-      const s = BOY * (0.6 + r() * 0.75) * (tur === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
+      const s = 0.75 * (0.6 + r() * 0.75) * (tur === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
       q.setFromAxisAngle(yukari, r() * Math.PI * 2)
       m.compose(new Vector3(x, y - 0.01, z), q, new Vector3(s, s * (0.85 + r() * 0.4), s))
       const anahtar = `${tur}:${Math.floor(x / KARO_KM)}:${Math.floor(z / KARO_KM)}`
@@ -72,13 +79,28 @@ export function Agaclar({ veri, gorunur }: { veri: OlayVerisi; gorunur: boolean 
       const yogunluk = ORMAN_YOGUNLUGU[veri.ortu(x, z)]
       if (r() > yogunluk * yogunluk) continue
       const v = veri.toaSaat(x, z)
-      // Görüntü ormanı zaten gösterir; ağaçlar yanacak yerde durur, tacı alev alır, gövdesi kalır.
-      if (!Number.isFinite(v)) continue
       ekle(x, veri.araziY(x, z), z, yogunluk, veri.yukseklikM(x, z), Number.isFinite(v) ? v : YANMADI_SAAT)
     }
 
+    // Çevre şeridi: sahte örtü yoğunluğu
+    const Gd = G + 2 * DISARI_SERIT_KM
+    const Yd = Y + 2 * DISARI_SERIT_KM
+    const disariAdet = Math.round(DISARI_AGAC_KM2 * (Gd * Yd - G * Y))
+    let adet = 0
+    for (let deneme = 0; adet < disariAdet && deneme < disariAdet * 30; deneme++) {
+      const x = (r() - 0.5) * Gd
+      const z = (r() - 0.5) * Yd
+      const d = cevre.uzaklik(x, z)
+      if (d <= 0.05) continue
+      // Uzaklaştıkça seyrelir (uzak ağaçlar sisin içinde zaten görünmez)
+      if (r() > 1 - (d / DISARI_SERIT_KM) * 0.6) continue
+      const p = cevre.nokta(x, z)
+      if (p.su > 0.3 || r() > p.orman * p.orman) continue
+      ekle(x, sahneY(p.hM), z, p.orman > 0.75 ? 1 : 0.55, p.hM, YANMADI_SAAT)
+      adet++
+    }
     return [...karolar.entries()].map(([anahtar, o]) => ({ anahtar, tur: anahtar.split(':')[0] as AgacTuru, o }))
-  }, [veri])
+  }, [veri, cevre])
 
   // Sisin ötesindeki karoları gizle (ağaçlar orada zaten görünmez); uzaktakiler basit modelle.
   const grup = useRef<Group>(null)

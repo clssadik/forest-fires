@@ -61,7 +61,14 @@ describe('Cevre', () => {
 })
 
 describe('gerçek çevre yüksekliği', () => {
-  const genis = { veri: new Int16Array(41 * 41).fill(500), satir: 41, sutun: 41, hucreKm: 2 }
+  const genis = {
+    veri: new Int16Array(41 * 41).fill(500),
+    ortu1: new Uint8Array(41 * 41 * 4).fill(255),
+    ortu2: new Uint8Array(41 * 41 * 4),
+    satir: 41,
+    sutun: 41,
+    hucreKm: 2,
+  }
   genis.veri[20 * 41 + 39] = 0
 
   it('kutu içinde bilineer okur, dışında null döner', () => {

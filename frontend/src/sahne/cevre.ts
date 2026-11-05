@@ -23,6 +23,10 @@ const GECIS_KM = 6
 /** Geniş kutunun yüksekliği (m, satır sırasıyla); merkezi karenin merkezi. */
 export interface CevreYuksekligi {
   veri: Int16Array
+  /** RGBA oranlar, 0-255: orman, maki, tarım, su. */
+  ortu1: Uint8Array
+  /** RGBA oranlar, 0-255: ot, yapı, çıplak, boş. */
+  ortu2: Uint8Array
   satir: number
   sutun: number
   hucreKm: number
@@ -201,10 +205,14 @@ export class Cevre {
       const dikis = yumusakBasamak(0, DIKIS_KM, d)
       const hDikisli = hKenar * (1 - dikis) + hGercek * dikis
       const deniz = hGercek <= 0 ? 1 : 0
+      const satir = Math.round(z / genis.hucreKm + genis.satir / 2 - 0.5)
+      const sutun = Math.round(x / genis.hucreKm + genis.sutun / 2 - 0.5)
+      const k = 4 * (Math.min(Math.max(satir, 0), genis.satir - 1) * genis.sutun + Math.min(Math.max(sutun, 0), genis.sutun - 1))
+      const ormanGercek = (genis.ortu1[k] + 0.55 * genis.ortu1[k + 1]) / 255
       return {
         hM: hSahte * (1 - gercek) + (deniz ? -12 : hDikisli) * gercek,
         su: su * (1 - gercek) + deniz * gercek,
-        orman: orman * (1 - gercek),
+        orman: orman * (1 - gercek) + ormanGercek * gercek,
         d,
       }
     }

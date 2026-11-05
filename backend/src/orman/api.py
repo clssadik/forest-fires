@@ -198,13 +198,14 @@ def _altlik_png(ad: str) -> bytes:
 
 
 # Sahnenin görünüm dosyaları (`orman-veri` üretir); yoksa ön yüz sınıf renkleriyle kalır.
-SAHNE_DOSYALARI = {
-    "uydu.dds": "application/octet-stream",
-    "uydu.jpg": "image/jpeg",
-    "uydu_cevre.dds": "application/octet-stream",
-    "uydu_cevre.jpg": "image/jpeg",
-    "cevre_yukseklik.bin": "application/octet-stream",
-}
+SAHNE_DOSYALARI = (
+    "zemin_1.bin",
+    "zemin_2.bin",
+    "zemin_yukseklik.bin",
+    "cevre_1.bin",
+    "cevre_2.bin",
+    "cevre_yukseklik.bin",
+)
 
 
 @app.get("/api/yanginlar/{ad}/sahne/{dosya}")
@@ -213,7 +214,7 @@ def sahne_dosyasi(ad: str, dosya: str) -> FileResponse:
     yol = ISLENMIS_VERI_DIZINI / ad / dosya
     if dosya not in SAHNE_DOSYALARI or not yol.exists():
         raise HTTPException(404, f"Sahne dosyası yok: {dosya}")
-    return FileResponse(yol, media_type=SAHNE_DOSYALARI[dosya])
+    return FileResponse(yol, media_type="application/octet-stream")
 
 
 @app.get("/api/yanginlar/{ad}/gercek_alan")
@@ -372,9 +373,9 @@ def _guncel_olay_paketi(ad: str) -> olay.OlayPaketi:
 
 @app.get("/api/yanginlar/{ad}/olay")
 def olay_bilgisi(ad: str) -> dict:
-    yol = ISLENMIS_VERI_DIZINI / ad / "cevre.json"
-    cevre = json.loads(yol.read_text()) if yol.exists() else None
-    return _guncel_olay_paketi(ad).bilgi | {"cevre": cevre}
+    yol = ISLENMIS_VERI_DIZINI / ad / "sahne.json"
+    sahne = json.loads(yol.read_text()) if yol.exists() else None
+    return _guncel_olay_paketi(ad).bilgi | {"sahne": sahne}
 
 
 @app.get("/api/yanginlar/{ad}/olay/{bant}")
