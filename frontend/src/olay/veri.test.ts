@@ -29,6 +29,7 @@ function ornekVeri() {
       zaman: { ortanca_saat: -0.5, ceyrek_alt_saat: -2, ceyrek_ust_saat: 1, oran_12_saat_icinde: 0.9 },
       deneyler: [{ ad: 'daire', aciklama: 'Daire', iou: 0.4, dice: 0.57 }],
     },
+    cevre: null,
     izgara: {
       satir: 2,
       sutun: 3,

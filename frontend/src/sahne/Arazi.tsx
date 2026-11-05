@@ -1,8 +1,9 @@
 import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { BufferAttribute, BufferGeometry, Color, ImageBitmapLoader, SRGBColorSpace, Texture } from 'three'
+import { BufferAttribute, BufferGeometry, Color, ImageBitmapLoader, SRGBColorSpace, Texture, type CompressedTexture } from 'three'
 import { useOlay } from '../durum/olay'
 import { YOK } from '../olay/api'
+import { bc1Destegi, bc1Dokusu } from './doku'
 import { ORTU_RENKLERI } from './tematikRenkler'
 import { ORMAN_YOGUNLUGU, ORTU_SIRASI, sahneY, type OlayVerisi, type OrtuSinifi } from '../olay/veri'
 import { araziGolgelendirici, YANMADI_SAAT, yanginUniformlari as U } from './yanginMalzemesi'
@@ -57,38 +58,71 @@ export function AraziMalzemesi({ geri = false }: { geri?: boolean }) {
   )
 }
 
+/** Görüntüyü yükler: BC1 varsa doğrudan ekran kartına, yoksa JPEG ayrı iş parçacığında çözülür. */
+async function uyduDokusu(ad: string, dosya: string, bc1: boolean, anizotropi: number) {
+  const yol = `/api/yanginlar/${ad}/sahne/${dosya}`
+  let doku: Texture
+  if (bc1) {
+    const yanit = await fetch(`${yol}.dds`)
+    if (!yanit.ok) throw new Error(dosya)
+    doku = bc1Dokusu(await yanit.arrayBuffer())
+    // Ekran kartına geçince tarayıcıdaki kopya bırakılır.
+    doku.onUpdate = () => {
+      ;(doku as CompressedTexture).mipmaps = []
+    }
+  } else {
+    const bitmap: ImageBitmap = await new ImageBitmapLoader().loadAsync(`${yol}.jpg`)
+    doku = new Texture(bitmap)
+    doku.flipY = false
+    doku.onUpdate = () => bitmap.close()
+  }
+  doku.colorSpace = SRGBColorSpace
+  doku.anisotropy = anizotropi
+  doku.needsUpdate = true
+  return doku
+}
+
 /**
- * Yangının uydu görüntüsünü ortak uniform'lara yükler. Görüntü ayrı iş parçacığında çözülür, ekran
- * kartına geçince tarayıcıdaki kopyası bırakılır; yangın değişince doku serbest kalır. Görüntü
- * yoksa (paket eski) zemin sınıf renkleriyle kalır.
+ * Yangının iki uydu görüntüsünü (kare, çevre) ortak uniform'lara yükler; yangın değişince dokular
+ * serbest kalır. Görüntü yoksa (paket eski) zemin sınıf renkleriyle kalır.
  */
 function useUyduGoruntusu(veri: OlayVerisi) {
-  const anizotropi = useThree((d) => Math.min(d.gl.capabilities.getMaxAnisotropy(), 8))
+  const gl = useThree((d) => d.gl)
   useEffect(() => {
     let iptal = false
-    let doku: Texture | null = null
+    const dokular: Texture[] = []
+    const { ad, cevre } = veri.bilgi
+    const bc1 = bc1Destegi(gl)
+    const anizotropi = Math.min(gl.capabilities.getMaxAnisotropy(), 8)
+    const yukle = (dosya: string, uygula: (d: Texture) => void) =>
+      uyduDokusu(ad, dosya, bc1, anizotropi)
+        .then((d) => {
+          if (iptal) return d.dispose()
+          dokular.push(d)
+          uygula(d)
+        })
+        .catch(() => {})
     U.uSahneBoyu.value.set(veri.genislikKm, veri.yukseklikKm)
-    new ImageBitmapLoader()
-      .loadAsync(`/api/yanginlar/${veri.bilgi.ad}/uydu.jpg`)
-      .then((bitmap: ImageBitmap) => {
-        if (iptal) return bitmap.close()
-        doku = new Texture(bitmap)
-        doku.colorSpace = SRGBColorSpace
-        doku.flipY = false
-        doku.anisotropy = anizotropi
-        doku.onUpdate = () => bitmap.close()
-        doku.needsUpdate = true
-        U.uUydu.value = doku
-        U.uUyduVar.value = 1
+    yukle('uydu', (d) => {
+      U.uUydu.value = d
+      U.uUyduVar.value = 1
+    })
+    if (cevre) {
+      U.uCevreBoyu.value.set(cevre.goruntu_genislik_km, cevre.goruntu_yukseklik_km)
+      yukle('uydu_cevre', (d) => {
+        U.uCevreUydu.value = d
+        U.uCevreVar.value = 1
       })
-      .catch(() => {})
+    }
     return () => {
       iptal = true
       U.uUyduVar.value = 0
+      U.uCevreVar.value = 0
       U.uUydu.value = null
-      doku?.dispose()
+      U.uCevreUydu.value = null
+      dokular.forEach((d) => d.dispose())
     }
-  }, [veri, anizotropi])
+  }, [veri, gl])
 }
 
 /** Gerçek DEM'den arazi örgüsü; köşe başına model varışı, gerçek yanık, olasılık, FIRMS taşır. */

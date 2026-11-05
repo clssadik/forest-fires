@@ -2,10 +2,11 @@ import { fbm, simplexOlustur, sirtliFbm, yumusakBasamak } from '../model/gurultu
 import { ORMAN_YOGUNLUGU, type OlayVerisi } from '../olay/veri'
 
 /**
- * Model ızgarasının (kare) dışındaki görsel çevre: tamamen sahte, yalnızca görünüm için.
- * Kenarda gerçek DEM ve örtüyle birebir başlar; dışarı çıktıkça kenar değeri gittikçe
- * genişleyen bir pencerede yumuşatılır ve gürültülü dağlara, kıyıda denize dönüşür.
- * Model, doğrulama ve sayılar bu araziyi hiç görmez.
+ * Model ızgarasının (kare) dışındaki görsel çevre; yalnızca görünüm için. Yakında kaba gerçek
+ * yükseklikten gelir (`CevreYuksekligi`), ötesi ve gerçek verisi olmayan paketler sahtedir: kenarda
+ * gerçek DEM ve örtüyle başlar, dışarı çıktıkça kenar değeri gittikçe genişleyen bir pencerede
+ * yumuşatılır ve gürültülü dağlara, kıyıda denize dönüşür. Model, doğrulama ve sayılar bu araziyi
+ * hiç görmez.
  */
 
 /** Çevrenin kare kenarından uzanımı (km). Ucu her zaman sisin ötesinde kalır. */
@@ -19,10 +20,38 @@ const UZAK_BUYUME = 1.03
 /** Gerçek araziden sahte araziye geçiş genişliği (km). */
 const GECIS_KM = 6
 
+/** Geniş kutunun yüksekliği (m, satır sırasıyla); merkezi karenin merkezi. */
+export interface CevreYuksekligi {
+  veri: Int16Array
+  satir: number
+  sutun: number
+  hucreKm: number
+}
+
 export type CevreVerisi = Pick<
   OlayVerisi,
   'genislikKm' | 'yukseklikKm' | 'hucreKm' | 'satir' | 'sutun' | 'yukseklikM' | 'ortuKenetli'
->
+> & { cevreYuksekligi?: CevreYuksekligi | null }
+
+/** Karenin dikişi: kaba yükseklik bu uzaklıkta (km) kare kenarının değerine bağlanır. */
+const DIKIS_KM = 1.5
+/** Gerçek kutunun bu kadar içinden itibaren sahte araziye geçilir (km). */
+const GERCEK_BITIS_KM = 12
+
+/** (x, z) noktasında kaba yükseklik (bilineer, m); kutu dışında null. */
+export function cevreYuksekligiOku(c: CevreYuksekligi, x: number, z: number) {
+  const j = x / c.hucreKm + c.sutun / 2 - 0.5
+  const i = z / c.hucreKm + c.satir / 2 - 0.5
+  if (i < 0 || j < 0 || i > c.satir - 1 || j > c.sutun - 1) return null
+  const i0 = Math.min(Math.floor(i), c.satir - 2)
+  const j0 = Math.min(Math.floor(j), c.sutun - 2)
+  const u = j - j0
+  const v = i - i0
+  const k = i0 * c.sutun + j0
+  const a = c.veri[k] * (1 - u) + c.veri[k + 1] * u
+  const b = c.veri[k + c.sutun] * (1 - u) + c.veri[k + c.sutun + 1] * u
+  return a * (1 - v) + b * v
+}
 
 /**
  * Bir çevre örgüsünün köşe çizgileri ve ortasındaki delik (yarı boyutlar, km): delikteki
@@ -153,13 +182,32 @@ export class Cevre {
     // Kenardan uzaklaştıkça karaya hafif eğilim: kenarı yarı su olan yerler göl tarlasına dönmesin
     const kiyi = suKenar + (fbm(this.g3, x / 5, z / 5, 4) * 0.3 - 0.12) * yumusakBasamak(0, 3, d)
     const su = yumusakBasamak(0.42, 0.58, kiyi)
-    const hM = hKara * (1 - su) + (-12 - 6 * d) * su
+    const hSahte = hKara * (1 - su) + (-12 - 6 * d) * su
 
     const ormanSahte =
       yumusakBasamak(-0.85, -0.1, fbm(this.g3, x / 4 + 40, z / 4, 4)) *
       (1 - yumusakBasamak(1500, 2000, hKara)) *
       (0.45 + 0.55 * yumusakBasamak(30, 220, hKara))
     const orman = (ormanKenar * (1 - t) + ormanSahte * t) * (1 - su)
-    return { hM, su, orman, d }
+
+    const genis = v.cevreYuksekligi
+    const hGercek = genis ? cevreYuksekligiOku(genis, x, z) : null
+    if (genis && hGercek !== null) {
+      const kenarUzakligi = Math.min(
+        ((genis.sutun - 1) * genis.hucreKm) / 2 - Math.abs(x),
+        ((genis.satir - 1) * genis.hucreKm) / 2 - Math.abs(z),
+      )
+      const gercek = yumusakBasamak(0, GERCEK_BITIS_KM, kenarUzakligi)
+      const dikis = yumusakBasamak(0, DIKIS_KM, d)
+      const hDikisli = hKenar * (1 - dikis) + hGercek * dikis
+      const deniz = hGercek <= 0 ? 1 : 0
+      return {
+        hM: hSahte * (1 - gercek) + (deniz ? -12 : hDikisli) * gercek,
+        su: su * (1 - gercek) + deniz * gercek,
+        orman: orman * (1 - gercek),
+        d,
+      }
+    }
+    return { hM: hSahte, su, orman, d }
   }
 }

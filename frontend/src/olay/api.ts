@@ -91,6 +91,14 @@ export interface OlayBilgisi {
     /** [boylam, enlem]: sol üst, sağ üst, sağ alt, sol alt */
     koseler: [number, number][]
   }
+  /** Karenin çevresindeki gerçek arazi; eski pakette yok. */
+  cevre: {
+    satir: number
+    sutun: number
+    hucre_km: number
+    goruntu_genislik_km: number
+    goruntu_yukseklik_km: number
+  } | null
   ortu_siniflari: Record<string, string>
   tutusma: { x: number; z: number }
   /** Saatlik seriler; hepsi `saatler` ile aynı uzunlukta. */
@@ -174,6 +182,19 @@ async function iste(yol: string): Promise<Response> {
 export const olayBilgisi = async (ad: string): Promise<OlayBilgisi> => (await iste(`${ad}/olay`)).json()
 
 const bant = async (ad: string, bantAdi: string) => (await iste(`${ad}/olay/${bantAdi}`)).arrayBuffer()
+
+/** Çevredeki gerçek yükseklik (görünüm içindir): alınamazsa çevre sahte araziyle kalır. */
+export async function cevreYuksekligi(ad: string, cevre: OlayBilgisi['cevre']) {
+  if (!cevre) return null
+  const yanit = await fetch(`/api/yanginlar/${ad}/sahne/cevre_yukseklik.bin`).catch(() => null)
+  if (!yanit?.ok) return null
+  return {
+    veri: new Int16Array(await yanit.arrayBuffer()),
+    satir: cevre.satir,
+    sutun: cevre.sutun,
+    hucreKm: cevre.hucre_km,
+  }
+}
 
 export async function olayRasterlari(ad: string): Promise<OlayRasterlari> {
   const [yukseklik, ortu, gercek, olasilik, modelToa, firmsToa, siddet] = await Promise.all(

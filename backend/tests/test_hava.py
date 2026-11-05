@@ -59,9 +59,10 @@ def test_kafes_noktalari_sayi_ve_kose():
     assert len(set(noktalar)) == 12
     # Dört köşe de kafeste olmalı (enlem, boylam sırası)
     for enlem, boylam in [(36.69, 31.19), (36.69, 31.81), (37.13, 31.19), (37.13, 31.81)]:
-        assert any(
-            np.isclose(e, enlem) and np.isclose(b, boylam) for e, b in noktalar
-        ), (enlem, boylam)
+        assert any(np.isclose(e, enlem) and np.isclose(b, boylam) for e, b in noktalar), (
+            enlem,
+            boylam,
+        )
     # Kutunun dışına çıkılmamalı
     assert all(bbox[0] <= b <= bbox[2] and bbox[1] <= e <= bbox[3] for e, b in noktalar)
 

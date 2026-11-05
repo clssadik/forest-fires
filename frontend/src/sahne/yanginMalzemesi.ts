@@ -56,6 +56,10 @@ export const yanginUniformlari = {
   uUyduVar: { value: 0 },
   /** Görüntünün kapladığı kare (km): sahne konumundan doku koordinatı buradan çıkar. */
   uSahneBoyu: { value: new Vector2(1, 1) },
+  /** Karenin dışını da kaplayan kaba görüntü; merkezi aynı. */
+  uCevreUydu: { value: null as Texture | null },
+  uCevreVar: { value: 0 },
+  uCevreBoyu: { value: new Vector2(1, 1) },
 }
 
 /** Değer gürültüsü: ortak dokudan tek okuma (bkz. gurultuDokusu.ts). */
@@ -142,6 +146,9 @@ ${TEMATIK_GLSL}
 uniform sampler2D uUydu;
 uniform float uUyduVar;
 uniform vec2 uSahneBoyu;
+uniform sampler2D uCevreUydu;
+uniform float uCevreVar;
+uniform vec2 uCevreBoyu;
 ${DEGISKENLER.map((d) => `varying float v${d};`).join('\n')}
 varying vec3 vOrtuRengi;
 varying vec3 vDunya;
@@ -175,11 +182,17 @@ renk = mix(renk, suRengi, suM);
 float kopuk = smoothstep(0.42, 0.5, vSu) * (1.0 - smoothstep(0.5, 0.62, vSu)) * smoothstep(0.35, 0.75, yGurultu(yp * 70.0 + uZaman * 0.25));
 renk = mix(renk, vec3(0.85, 0.9, 0.9), kopuk * 0.6);
 
-// Uydu görüntüsü boyalı zeminin ve suyun yerine geçer; karenin kenarında çevre arazisine karışır
+// Uydu görüntüleri boyalı zeminin ve suyun yerine geçer: dışta kaba görüntü, karenin içinde ince
+// görüntü. Kaba görüntü en dışta sahte araziye, ince görüntü kare kenarında kaba görüntüye karışır.
+vec2 cevreUv = vDunya.xz / uCevreBoyu + 0.5;
+vec2 cevreKenar = smoothstep(vec2(0.0), vec2(0.08), min(cevreUv, 1.0 - cevreUv));
+float uydu = uCevreVar * cevreKenar.x * cevreKenar.y;
+renk = mix(renk, texture2D(uCevreUydu, cevreUv).rgb, uydu);
 vec2 uyduUv = vDunya.xz / uSahneBoyu + 0.5;
-vec2 uyduKenar = smoothstep(vec2(0.0), vec2(0.03), min(uyduUv, 1.0 - uyduUv));
-float uydu = uUyduVar * uyduKenar.x * uyduKenar.y;
-renk = mix(renk, texture2D(uUydu, uyduUv).rgb, uydu);
+vec2 uyduKenar = smoothstep(vec2(0.0), vec2(0.02), min(uyduUv, 1.0 - uyduUv));
+float ince = uUyduVar * uyduKenar.x * uyduKenar.y;
+renk = mix(renk, texture2D(uUydu, uyduUv).rgb, ince);
+uydu = max(uydu, ince);
 suM *= 1.0 - uydu;
 
 float toa = vToa + (n1 - 0.5) * 0.6;
@@ -188,7 +201,7 @@ float modelde = step(0.999, vYandi);
 
 // Tutuşma olasılığı: modelin önümüzdeki 12 saatte yakması beklenen yer, tohum oranıyla
 float ileri = -yas;
-if (ileri > 0.0 && ileri < 12.0) renk = mix(renk, vec3(0.86, 0.3, 0.08), uOlasilik * modelde * vOlasilik * 0.75 * pow(1.0 - ileri / 12.0, 1.2));
+if (ileri > 0.0 && ileri < 12.0) renk *= mix(vec3(1.0), vec3(1.5, 0.82, 0.55), uOlasilik * modelde * vOlasilik * pow(1.0 - ileri / 12.0, 1.2));
 
 // Yanmış alan (model)
 float yandi = step(0.0, yas) * modelde;
@@ -196,6 +209,10 @@ vec3 kara = mix(vec3(0.03, 0.025, 0.022), vec3(0.11, 0.09, 0.08), n2 * 0.7 + n3 
 // Taze yanıkta kül lekeleri (açık gri), birkaç saat kızıl kor tonu
 kara = mix(kara, vec3(0.4, 0.38, 0.36), smoothstep(0.6, 0.85, n3 * 0.75 + n2 * 0.25) * 0.4);
 kara = mix(kara, vec3(0.16, 0.05, 0.025), smoothstep(6.0, 0.0, yas) * 0.35);
+// Görüntü varken zemin kaybolmaz: griye çekilip kararır, sırt ve vadi yanığın içinde okunur
+float yanikTon = dot(renk, vec3(0.3, 0.59, 0.11));
+vec3 yanikZemin = vec3(yanikTon) * vec3(0.5, 0.45, 0.42) * (0.75 + 0.5 * n3) + kara * 0.35;
+kara = mix(kara, yanikZemin, uydu);
 renk = mix(renk, kara, yandi * uYayilim);
 
 // İzokronlar: ilk 48 saatte 6 saatte bir, sonra 24 saatte bir

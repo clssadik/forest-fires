@@ -83,7 +83,7 @@ export function Sahne({ veri }: { veri: OlayVerisi }) {
       <Gokyuzu veri={veri} />
       <Arazi veri={veri} />
       <CevreArazisi veri={veri} cevre={cevre} />
-      <Agaclar veri={veri} cevre={cevre} gorunur={gucler.agaclar} />
+      {gucler.agaclar && <Agaclar veri={veri} cevre={cevre} gorunur />}
       <YanginEfektleri veri={veri} gorunur={kip === '3B' && yayilim} duman={gucler.duman > 0} />
       {kip === '3B' && <Bulutlar />}
       <RuzgarCizgileri veri={veri} opaklik={gucler.ruzgar} />
