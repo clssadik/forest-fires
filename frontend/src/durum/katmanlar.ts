@@ -18,7 +18,7 @@ const VARSAYILAN_ANAHTARLAR: Record<HaritaAnahtari, boolean> = {
   izokron: false,
   ruzgar: false,
   duman: true,
-  agaclar: false,
+  agaclar: true,
 }
 
 interface KatmanDurumu {

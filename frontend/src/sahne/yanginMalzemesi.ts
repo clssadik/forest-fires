@@ -191,8 +191,11 @@ renk = mix(renk, texture2D(uCevreUydu, cevreUv).rgb, uydu);
 vec2 uyduUv = vDunya.xz / uSahneBoyu + 0.5;
 vec2 uyduKenar = smoothstep(vec2(0.0), vec2(0.02), min(uyduUv, 1.0 - uyduUv));
 float ince = uUyduVar * uyduKenar.x * uyduKenar.y;
-renk = mix(renk, texture2D(uUydu, uyduUv).rgb, ince);
+vec3 inceRenk = texture2D(uUydu, uyduUv, 0.6).rgb;
+renk = mix(renk, inceRenk, ince);
 uydu = max(uydu, ince);
+// Görüntünün parlaklığı kabartma olur: orman, kaya ve tarla güneşe ve yangın ışığına tepki verir
+float zeminKabarti = dot(inceRenk, vec3(0.3, 0.59, 0.11)) * ince * (1.0 - suM);
 suM *= 1.0 - uydu;
 
 float toa = vToa + (n1 - 0.5) * 0.6;
@@ -203,6 +206,10 @@ float modelde = step(0.999, vYandi);
 float ileri = -yas;
 if (ileri > 0.0 && ileri < 12.0) renk *= mix(vec3(1.0), vec3(1.5, 0.82, 0.55), uOlasilik * modelde * vOlasilik * pow(1.0 - ileri / 12.0, 1.2));
 
+// Cephenin önünde ısıdan kavrulan bitki: yeşil solar, kahverengileşir
+float kavrulma = (1.0 - step(0.0, yas)) * smoothstep(2.5, 0.0, ileri) * modelde * uYayilim;
+renk = mix(renk, renk * vec3(0.72, 0.5, 0.32), kavrulma * 0.8);
+
 // Yanmış alan (model)
 float yandi = step(0.0, yas) * modelde;
 vec3 kara = mix(vec3(0.03, 0.025, 0.022), vec3(0.11, 0.09, 0.08), n2 * 0.7 + n3 * 0.3);
@@ -210,10 +217,16 @@ vec3 kara = mix(vec3(0.03, 0.025, 0.022), vec3(0.11, 0.09, 0.08), n2 * 0.7 + n3 
 kara = mix(kara, vec3(0.4, 0.38, 0.36), smoothstep(0.6, 0.85, n3 * 0.75 + n2 * 0.25) * 0.4);
 kara = mix(kara, vec3(0.16, 0.05, 0.025), smoothstep(6.0, 0.0, yas) * 0.35);
 // Görüntü varken zemin kaybolmaz: griye çekilip kararır, sırt ve vadi yanığın içinde okunur
+// Taze yanık kömür gibi koyu, zamanla kül rengine döner.
 float yanikTon = dot(renk, vec3(0.3, 0.59, 0.11));
-vec3 yanikZemin = vec3(yanikTon) * vec3(0.5, 0.45, 0.42) * (0.75 + 0.5 * n3) + kara * 0.35;
+vec3 yanikTonu = mix(vec3(0.13, 0.115, 0.105), vec3(0.42, 0.39, 0.37), smoothstep(12.0, 72.0, yas));
+vec3 yanikZemin = vec3(yanikTon) * yanikTonu * (0.7 + 0.6 * n3) + kara * 0.3;
 kara = mix(kara, yanikZemin, uydu);
 renk = mix(renk, kara, yandi * uYayilim);
+
+// Dumanın zemine düşen gölgesi: rüzgârla sürüklenir, yalnız etkin yangının çevresinde
+float dumanGolgesi = smoothstep(0.42, 0.72, yGurultu(yp * 0.7 - uRuzgar * uZaman * 0.05));
+renk *= 1.0 - 0.42 * dumanGolgesi * smoothstep(-3.0, 0.0, yas) * smoothstep(10.0, 3.0, yas) * modelde * uYayilim;
 
 // İzokronlar: ilk 48 saatte 6 saatte bir, sonra 24 saatte bir
 float f = vToa < 48.0 ? vToa / 6.0 : 8.0 + (vToa - 48.0) / 24.0;
@@ -268,7 +281,7 @@ roughnessFactor = mix(roughnessFactor, 0.12, suM);`,
 // Su dalgaları ve kara mikro kabartısı: yükseklik alanının ekran türevlerinden normal bozma
 // (Mikkelsen 2010, three.js bumpmap ile aynı yöntem); ek gürültü okuması gerekmez.
 {
-  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.0012 * suM : 0.0) + (n2 * 0.7 + n3 * 0.3) * 0.0016 * (1.0 - suM);
+  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.0012 * suM : 0.0) + (n2 * 0.7 + n3 * 0.3) * 0.0016 * (1.0 - suM) * (1.0 - uydu) + zeminKabarti * 0.012;
   vec3 sx = dFdx(-vViewPosition);
   vec3 sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal);
@@ -289,7 +302,10 @@ totalEmissiveRadiance += duzRenk * uGece * 0.45;
 float parca = smoothstep(0.25, 0.65, yGurultu(yp * 2.2 + 3.7));
 float cephe = yandi * exp(-max(yas, 0.0) / 0.5) * (0.35 + 0.65 * parca);
 float kor = yandi * smoothstep(8.0, 0.0, yas) * smoothstep(0.7, 0.85, n3) * step(0.5, n2) * (0.4 + 0.6 * parca);
-totalEmissiveRadiance += vec3(1.0, 0.28, 0.05) * (cephe * (1.2 + 2.0 * n3) + kor * 0.45) * uYayilim;`,
+totalEmissiveRadiance += vec3(1.0, 0.28, 0.05) * (cephe * (1.2 + 2.0 * n3) + kor * 0.45) * uYayilim;
+// Alevin yere vuran ışığı: cephenin iki yanında, titreyerek; zemin rengiyle çarpılır, gece güçlenir
+float atesIsigi = modelde * exp(-abs(yas) / 0.8) * (0.7 + 0.5 * yGurultu(yp * 5.0 + uZaman * 0.8));
+totalEmissiveRadiance += renk * vec3(1.0, 0.42, 0.14) * atesIsigi * (0.5 + 1.8 * uGece) * uYayilim;`,
     )
 }
 
@@ -307,9 +323,13 @@ export function agacGolgelendirici(s: WebGLProgramParametersWithUniforms) {
 ${UNIFORM_GLSL}
 attribute float aToa;
 attribute float aTac;
+uniform sampler2D uUydu;
+uniform float uUyduVar;
+uniform vec2 uSahneBoyu;
 varying float vYas;
 varying float vTac;
-varying float vFaz;`,
+varying float vFaz;
+varying vec3 vZeminRengi;`,
     )
     .replace(
       '#include <begin_vertex>',
@@ -322,8 +342,11 @@ transformed.xz *= mix(1.0, 1.0 - 0.78 * aTac, yanik);
 transformed.y *= mix(1.0, 1.0 - 0.12 * aTac, yanik);
 #ifdef USE_INSTANCING
   vFaz = dot(instanceMatrix[3].xz, vec2(37.1, 17.3));
+  // Tepe görüntüdeki yerinin rengini alır; koyu benek gibi durmaz, ormanın dokusuna karışır
+  vZeminRengi = textureLod(uUydu, instanceMatrix[3].xz / uSahneBoyu + 0.5, 3.0).rgb;
 #else
   vFaz = 0.0;
+  vZeminRengi = vec3(0.0);
 #endif
 // Rüzgârda salınım: tepeye doğru artar (karesel)
 float sal = 0.75 + 0.25 * sin(uZaman * 1.7 + vFaz) + 0.12 * sin(uZaman * 4.3 + vFaz * 1.7);
@@ -346,11 +369,14 @@ gl_Position = projectionMatrix * mvPosition;`,
 ${UNIFORM_GLSL}
 varying float vYas;
 varying float vTac;
-varying float vFaz;`,
+varying float vFaz;
+varying vec3 vZeminRengi;
+uniform float uUyduVar;`,
     )
     .replace(
       '#include <color_fragment>',
       `#include <color_fragment>
+diffuseColor.rgb = mix(diffuseColor.rgb, vZeminRengi * (0.75 + 0.25 * vColor.g), uUyduVar * vTac * 0.9);
 float yandi = smoothstep(0.0, 0.35, vYas) * uYayilim;
 // Cepheden hemen önce ısıyla kavrulma (yapraklar kahverengileşir)
 float kavrulma = smoothstep(-0.6, 0.0, vYas) * (1.0 - step(0.0, vYas)) * uYayilim * vTac;
