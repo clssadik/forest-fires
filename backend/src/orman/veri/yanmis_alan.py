@@ -258,10 +258,12 @@ def _kirp(href: str, izgara: Izgara, hedef: Path) -> None:
     gecici.replace(hedef)
 
 
-def _sahneyi_indir(sahne, izgara: Izgara, dizin: Path) -> dict[str, Path]:
-    """Sahnenin NIR, SWIR2 ve SCL kırpmalarını ham DN olarak önbelleğe alır."""
+def _sahneyi_indir(
+    sahne, izgara: Izgara, dizin: Path, bantlar: tuple[str, ...] = (NIR, SWIR2, SCL)
+) -> dict[str, Path]:
+    """Sahnenin istenen bantlarının kırpmalarını ham DN olarak önbelleğe alır."""
     yollar = {}
-    for anahtar in (NIR, SWIR2, SCL):
+    for anahtar in bantlar:
         yol = dizin / f"{sahne.id}_{anahtar}.tif"
         if not yol.exists():
             _kirp(sahne.assets[anahtar].href, izgara, yol)

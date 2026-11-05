@@ -47,7 +47,7 @@ cp backend/.env.example backend/.env
 uv --directory backend run orman-veri manavgat_2021
 ```
 
-Çıktılar `data/islenmis/manavgat_2021/` altına yazılır; görsel kontrol için `onizleme/*.png`.
+Çıktılar `data/islenmis/manavgat_2021/` altına yazılır; görsel kontrol için `onizleme/*.png`. 3B sahnenin zemini olan yangın öncesi uydu görüntüsü de buradadır (`uydu.jpg`).
 
 ## Yayılım modeli
 

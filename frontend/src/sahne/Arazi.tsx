@@ -1,11 +1,11 @@
-import type { ThreeEvent } from '@react-three/fiber'
-import { useMemo } from 'react'
-import { BufferAttribute, BufferGeometry, Color } from 'three'
+import { useThree, type ThreeEvent } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import { BufferAttribute, BufferGeometry, Color, ImageBitmapLoader, SRGBColorSpace, Texture } from 'three'
 import { useOlay } from '../durum/olay'
 import { YOK } from '../olay/api'
 import { ORTU_RENKLERI } from './tematikRenkler'
 import { ORMAN_YOGUNLUGU, ORTU_SIRASI, sahneY, type OlayVerisi, type OrtuSinifi } from '../olay/veri'
-import { araziGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
+import { araziGolgelendirici, YANMADI_SAAT, yanginUniformlari as U } from './yanginMalzemesi'
 
 /** Örtü sınıfına göre zemin rengi (yangın katmanlarının önüne geçmeyecek kadar soluk). */
 export const ORTU_RENGI: Record<OrtuSinifi, Color> = {
@@ -57,9 +57,44 @@ export function AraziMalzemesi({ geri = false }: { geri?: boolean }) {
   )
 }
 
+/**
+ * Yangının uydu görüntüsünü ortak uniform'lara yükler. Görüntü ayrı iş parçacığında çözülür, ekran
+ * kartına geçince tarayıcıdaki kopyası bırakılır; yangın değişince doku serbest kalır. Görüntü
+ * yoksa (paket eski) zemin sınıf renkleriyle kalır.
+ */
+function useUyduGoruntusu(veri: OlayVerisi) {
+  const anizotropi = useThree((d) => Math.min(d.gl.capabilities.getMaxAnisotropy(), 8))
+  useEffect(() => {
+    let iptal = false
+    let doku: Texture | null = null
+    U.uSahneBoyu.value.set(veri.genislikKm, veri.yukseklikKm)
+    new ImageBitmapLoader()
+      .loadAsync(`/api/yanginlar/${veri.bilgi.ad}/uydu.jpg`)
+      .then((bitmap: ImageBitmap) => {
+        if (iptal) return bitmap.close()
+        doku = new Texture(bitmap)
+        doku.colorSpace = SRGBColorSpace
+        doku.flipY = false
+        doku.anisotropy = anizotropi
+        doku.onUpdate = () => bitmap.close()
+        doku.needsUpdate = true
+        U.uUydu.value = doku
+        U.uUyduVar.value = 1
+      })
+      .catch(() => {})
+    return () => {
+      iptal = true
+      U.uUyduVar.value = 0
+      U.uUydu.value = null
+      doku?.dispose()
+    }
+  }, [veri, anizotropi])
+}
+
 /** Gerçek DEM'den arazi örgüsü; köşe başına model varışı, gerçek yanık, olasılık, FIRMS taşır. */
 export function Arazi({ veri }: { veri: OlayVerisi }) {
   const imlecAyarla = useOlay((d) => d.imlecAyarla)
+  useUyduGoruntusu(veri)
   const geometri = useMemo(() => {
     const { satir, sutun, r } = veri
     const n = satir * sutun

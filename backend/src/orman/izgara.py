@@ -14,6 +14,12 @@ from rasterio.io import DatasetReader
 from rasterio.warp import Resampling, reproject
 
 BBox = tuple[float, float, float, float]  # (batı, güney, doğu, kuzey), WGS84 derece
+EN_FAZLA_HUCRE = 400  # Olay ekranının kaba ızgarasının en uzun kenarı (hücre)
+
+
+def kaba_carpan(sekil: tuple[int, int], en_fazla: int = EN_FAZLA_HUCRE) -> int:
+    """Kaba ızgaranın bir hücresine düşen ince hücre sayısı (kenar başına)."""
+    return max(1, int(np.ceil(max(sekil) / en_fazla)))
 
 
 @dataclass(frozen=True)

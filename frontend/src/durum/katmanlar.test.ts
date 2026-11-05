@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { anahtarEtkin, katmanGucleri, MOD_GRUPLARI } from './katmanlar'
 
-const hepsiAcik = { izokron: true, ruzgar: true, duman: true }
-const hepsiKapali = { izokron: false, ruzgar: false, duman: false }
+const hepsiAcik = { izokron: true, ruzgar: true, duman: true, agaclar: true }
+const hepsiKapali = { izokron: false, ruzgar: false, duman: false, agaclar: false }
 
 const TEMATIK = ['varis', 'guven', 'hata', 'zamanFarki', 'siddet', 'ortu'] as const
 const MODLAR = MOD_GRUPLARI.flatMap((g) => g.modlar)
@@ -38,6 +38,12 @@ describe('katmanGucleri', () => {
       expect(katmanGucleri(mod, hepsiAcik).ruzgar).toBeGreaterThan(0)
       expect(katmanGucleri(mod, hepsiKapali).ruzgar).toBe(0)
     }
+  })
+
+  it('ağaçlar anahtarla kapanır, tematik modlarda hiç çizilmez', () => {
+    expect(katmanGucleri('yayilim', hepsiAcik).agaclar).toBe(true)
+    expect(katmanGucleri('yayilim', hepsiKapali).agaclar).toBe(false)
+    expect(katmanGucleri('hata', hepsiAcik).agaclar).toBe(false)
   })
 
   it('izokron ve duman yalnızca yayılım modunda etkindir', () => {

@@ -96,6 +96,7 @@ const cizimler: Record<OnizlemeKimligi, Ciz> = {
       c.fillRect(0, 0, BOYUT, BOYUT)
     }
   },
+  agaclar: benekli('#5d6a38', ['#2f5a2e', '#3f6b35', '#27492a', '#4b7a3a'], 90, 3),
 }
 
 export function KatmanOnizleme({ kimlik, soluk }: { kimlik: OnizlemeKimligi; soluk: boolean }) {

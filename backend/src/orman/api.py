@@ -34,7 +34,7 @@ import rasterio
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 
 from orman import __version__, gosterim, olay
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
@@ -195,6 +195,15 @@ def altlik(ad: str) -> Response:
 @lru_cache(maxsize=2)
 def _altlik_png(ad: str) -> bytes:
     return gosterim.png(gosterim.altlik_rgba(_ortam(ad).paket, _harita(ad)))
+
+
+@app.get("/api/yanginlar/{ad}/uydu.jpg")
+def uydu_goruntusu(ad: str) -> FileResponse:
+    _senaryo(ad)
+    yol = ISLENMIS_VERI_DIZINI / ad / "uydu.jpg"
+    if not yol.exists():
+        raise HTTPException(404, f"Uydu görüntüsü yok. Önce: uv --directory backend run orman-veri {ad}")
+    return FileResponse(yol, media_type="image/jpeg")
 
 
 @app.get("/api/yanginlar/{ad}/gercek_alan")

@@ -29,9 +29,9 @@ from pyproj import Transformer
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.dogrulama.kalibrasyon import gecis_anlari
 from orman.dogrulama.olcutler import buyume_egrisi
+from orman.izgara import kaba_carpan
 from orman.model.nem import denge_nemi
 
-EN_FAZLA_HUCRE = 400  # kaba ızgaranın en uzun kenarı (hücre)
 # Basitleştirilmiş örtü sınıfı (sahne rengi ve ağaçlar için); WorldCover kodundan.
 ORTU_SINIFLARI = {0: "diger", 1: "orman", 2: "maki", 3: "ot", 4: "tarim", 5: "su", 6: "yerlesim"}
 _WORLDCOVER_ORTU = {10: 1, 20: 2, 30: 3, 40: 4, 50: 6, 80: 5, 90: 3, 95: 2, 100: 3}
@@ -49,10 +49,6 @@ HIZLI_BUYUME_ARALIK_SAAT = 6
 class OlayPaketi:
     bilgi: dict  # JSON'a çevrilebilir: ızgara, seriler, eksen profili, olaylar
     bantlar: dict[str, np.ndarray]  # hepsi (kaba_satır, kaba_sütun)
-
-
-def kaba_carpan(sekil: tuple[int, int], en_fazla: int = EN_FAZLA_HUCRE) -> int:
-    return max(1, int(np.ceil(max(sekil) / en_fazla)))
 
 
 def _bloklar(a: np.ndarray, k: int) -> np.ndarray:

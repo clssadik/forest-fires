@@ -24,7 +24,7 @@ from rasterio.errors import NotGeoreferencedWarning
 
 from orman.ayarlar import HAM_VERI_DIZINI, ISLENMIS_VERI_DIZINI
 from orman.senaryo import MANAVGAT_2021, MARMARIS_2022, Senaryo
-from orman.veri import arazi_ortusu, dem, engeller, firms, hava, yanmis_alan
+from orman.veri import arazi_ortusu, dem, engeller, firms, hava, uydu_goruntusu, yanmis_alan
 from orman.veri import hava_alani as hava_alani_modulu
 from orman.veri.hava_alani import HavaAlani
 
@@ -148,6 +148,7 @@ def olustur(senaryo: Senaryo) -> dict[str, Path]:
         pd.read_csv(yollar["firms"], parse_dates=["zaman_utc"]),
         _oku(yollar["yakit_sinifi"]),
     )
+    yollar |= uydu_goruntusu.hazirla(senaryo)
     yollar |= onizlemeleri_yaz(yukle(senaryo))
     return yollar
 

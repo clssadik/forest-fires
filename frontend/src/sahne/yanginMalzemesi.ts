@@ -1,4 +1,4 @@
-import { Color, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three'
+import { Color, Vector2, Vector3, type Texture, type WebGLProgramParametersWithUniforms } from 'three'
 import { DOKU_GURULTU_GLSL, gurultuDokusu } from './gurultuDokusu'
 import { HATA_RENKLERI, RAMPALAR, rampaGlsl, renkGlsl } from './tematikRenkler'
 
@@ -51,6 +51,11 @@ export const yanginUniformlari = {
   /** Gece 0–1. */
   uGece: { value: 0 },
   uGurultu: { value: gurultuDokusu },
+  /** Gerçek renkli Sentinel-2 görüntüsü; yüklenene dek `uUyduVar` 0, sınıf renkleri görünür. */
+  uUydu: { value: null as Texture | null },
+  uUyduVar: { value: 0 },
+  /** Görüntünün kapladığı kare (km): sahne konumundan doku koordinatı buradan çıkar. */
+  uSahneBoyu: { value: new Vector2(1, 1) },
 }
 
 /** Değer gürültüsü: ortak dokudan tek okuma (bkz. gurultuDokusu.ts). */
@@ -134,6 +139,9 @@ ${UNIFORM_GLSL}
 ${GURULTU_GLSL}
 ${SU_GLSL}
 ${TEMATIK_GLSL}
+uniform sampler2D uUydu;
+uniform float uUyduVar;
+uniform vec2 uSahneBoyu;
 ${DEGISKENLER.map((d) => `varying float v${d};`).join('\n')}
 varying vec3 vOrtuRengi;
 varying vec3 vDunya;
@@ -166,6 +174,13 @@ vec3 suRengi = mix(vec3(0.09, 0.3, 0.33), vec3(0.025, 0.1, 0.16), smoothstep(0.5
 renk = mix(renk, suRengi, suM);
 float kopuk = smoothstep(0.42, 0.5, vSu) * (1.0 - smoothstep(0.5, 0.62, vSu)) * smoothstep(0.35, 0.75, yGurultu(yp * 70.0 + uZaman * 0.25));
 renk = mix(renk, vec3(0.85, 0.9, 0.9), kopuk * 0.6);
+
+// Uydu görüntüsü boyalı zeminin ve suyun yerine geçer; karenin kenarında çevre arazisine karışır
+vec2 uyduUv = vDunya.xz / uSahneBoyu + 0.5;
+vec2 uyduKenar = smoothstep(vec2(0.0), vec2(0.03), min(uyduUv, 1.0 - uyduUv));
+float uydu = uUyduVar * uyduKenar.x * uyduKenar.y;
+renk = mix(renk, texture2D(uUydu, uyduUv).rgb, uydu);
+suM *= 1.0 - uydu;
 
 float toa = vToa + (n1 - 0.5) * 0.6;
 float yas = uT - toa;

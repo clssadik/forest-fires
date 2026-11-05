@@ -5,16 +5,21 @@ import { create } from 'zustand'
  * Her mod tek bir soruyu yanıtlar; aynı pikselleri boyayan çizimler birlikte açılmaz.
  */
 export type GorunumModu = 'yayilim' | 'varis' | 'guven' | 'hata' | 'zamanFarki' | 'siddet' | 'ortu'
-export type HaritaAnahtari = 'izokron' | 'ruzgar' | 'duman'
+export type HaritaAnahtari = 'izokron' | 'ruzgar' | 'duman' | 'agaclar'
 
 export const MOD_GRUPLARI: { ad: string; modlar: GorunumModu[] }[] = [
   { ad: 'model', modlar: ['yayilim', 'varis', 'guven'] },
   { ad: 'dogruluk', modlar: ['hata', 'zamanFarki'] },
   { ad: 'gercek', modlar: ['siddet', 'ortu'] },
 ]
-export const HARITA_ANAHTARLARI: HaritaAnahtari[] = ['izokron', 'ruzgar', 'duman']
+export const HARITA_ANAHTARLARI: HaritaAnahtari[] = ['izokron', 'ruzgar', 'duman', 'agaclar']
 
-const VARSAYILAN_ANAHTARLAR: Record<HaritaAnahtari, boolean> = { izokron: false, ruzgar: false, duman: true }
+const VARSAYILAN_ANAHTARLAR: Record<HaritaAnahtari, boolean> = {
+  izokron: false,
+  ruzgar: false,
+  duman: true,
+  agaclar: true,
+}
 
 interface KatmanDurumu {
   mod: GorunumModu
@@ -67,6 +72,6 @@ export function katmanGucleri(mod: GorunumModu, anahtarlar: Record<HaritaAnahtar
     ortu: tema('ortu'),
     ruzgar: acik('ruzgar') ? 0.7 : 0,
     duman: acik('duman') ? 1 : 0,
-    agaclar: model,
+    agaclar: acik('agaclar'),
   }
 }
