@@ -1,23 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { gunAyYil } from '../../bicim'
 import { useOlay } from '../../durum/olay'
 import * as api from '../../olay/api'
-import { IkonTakvim } from '../ikonlar'
+import { IkonYangin } from '../ikonlar'
 import { RayDugmesi } from '../RayDugmesi'
 
-export interface OlayBasligi {
-  ad: string
-  konum: string
-  baslangic: number
-  bitis: number
-}
-
 /**
- * Sol raydaki olay düğmesi: açılan kartta gösterilen olayın adı, yeri ve tarih aralığı ile bölge
- * paketi hazır olan geçmiş yangınların listesi.
+ * Sol raydaki yangın düğmesi: açılan kartta bölge paketi hazır olan geçmiş yangınlar
+ * tek tıklamayla seçilebilir radyo listesi olarak gösterilir.
  */
-export function OlaySecici({ baslik }: { baslik: OlayBasligi }) {
+export function OlaySecici({ ad }: { ad: string }) {
   const { t } = useTranslation()
   const secili = useOlay((d) => d.ad)
   const yanginSec = useOlay((d) => d.yukle)
@@ -45,8 +37,8 @@ export function OlaySecici({ baslik }: { baslik: OlayBasligi }) {
   return (
     <div ref={kap}>
       <RayDugmesi
-        ad={baslik.ad}
-        ikon={<IkonTakvim boyut={18} />}
+        ad={ad}
+        ikon={<IkonYangin boyut={18} />}
         ipucu="sag"
         secili={acik}
         aria-haspopup="dialog"
@@ -60,38 +52,49 @@ export function OlaySecici({ baslik }: { baslik: OlayBasligi }) {
         <div
           role="dialog"
           aria-label={t('ustBar.olaySecici')}
-          className="fixed z-50 w-[280px] rounded-md border border-cizgi bg-panel shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
+          className="fixed z-50 w-[238px] rounded-[8px] border border-cizgi bg-panel px-2.5 pt-2.5 pb-2 shadow-[0_8px_24px_rgba(0,0,0,0.72)]"
           style={{ left: konum.sol, top: konum.ust }}
         >
-          <div className="px-3.5 py-3">
-            <div className="text-[14px] font-semibold">{baslik.ad}</div>
-            {baslik.konum && <div className="mt-0.5 text-[12.5px] text-soluk">{baslik.konum}</div>}
-            <div className="mt-2 flex items-center gap-2 text-[12.5px] text-ikincil">
-              <IkonTakvim boyut={13} className="text-soluk" />
-              {gunAyYil(baslik.baslangic)} – {gunAyYil(baslik.bitis)}
-            </div>
-          </div>
-          <ul role="listbox" aria-label={t('ustBar.olaySecici')} className="border-t border-cizgi py-1">
-            {liste === null && <li className="px-3.5 py-1.5 text-[13px] text-soluk">{t('ustBar.olayYukleniyor')}</li>}
+          <div className="px-2 pb-2 text-[11.5px] font-medium text-soluk">{t('ustBar.yanginlar')}</div>
+          <ul role="radiogroup" aria-label={t('ustBar.olaySecici')} className="space-y-0.5">
+            {liste === null && <li className="px-2 py-1.5 text-[13px] text-soluk">{t('ustBar.olayYukleniyor')}</li>}
             {liste
               ?.filter((y) => y.paket_hazir)
-              .map((y) => (
-                <li key={y.ad} role="option" aria-selected={y.ad === secili}>
-                  <button
-                    type="button"
-                    className={`flex w-full flex-col px-3.5 py-1.5 text-left text-[13px] hover:bg-white/[0.07] ${y.ad === secili ? 'font-semibold' : ''}`}
-                    onClick={() => {
-                      setKonum(null)
-                      void yanginSec(y.ad)
-                    }}
-                  >
-                    <span>{y.baslik}</span>
-                    <span className="text-[12px] font-normal text-soluk">
-                      {y.konum}, {gunAyYil(Date.parse(y.tutusma_utc))}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              .map((y) => {
+                const etkin = y.ad === secili
+                return (
+                  <li key={y.ad}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={etkin}
+                      className={`flex w-full items-center justify-between gap-3 rounded-[8px] px-2 py-1.5 text-left ${
+                        etkin ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'
+                      }`}
+                      onClick={() => {
+                        setKonum(null)
+                        void yanginSec(y.ad)
+                      }}
+                    >
+                      <span
+                        className={`min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium ${
+                          etkin ? '' : 'text-ikincil'
+                        }`}
+                      >
+                        {y.baslik}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={`grid size-[16px] shrink-0 place-items-center rounded-full border ${
+                          etkin ? 'border-guclu' : 'border-eksen'
+                        }`}
+                      >
+                        {etkin && <span className="size-2 rounded-full bg-guclu" />}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
           </ul>
         </div>
       )}
