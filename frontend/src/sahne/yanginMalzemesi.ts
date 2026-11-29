@@ -53,20 +53,13 @@ export const yanginUniformlari = {
   /** Yangının Manavgat'a göre boyu (0,4–1): alev ve duman büyüklüğünü ölçekler. */
   uYanginOlcegi: { value: 1 },
   uGurultu: { value: gurultuDokusu },
-  /** Karenin örtü oranları (1: orman, maki, tarım, su; 2: ot, yapı, çıplak) ve yüksekliği (m). */
-  uZemin1: { value: null as Texture | null },
-  uZemin2: { value: null as Texture | null },
+  /** Karenin 30 m yüksekliği (m): yalnız ışık ve eğim; renk modelin ızgarasından gelir. */
   uZeminH: { value: null as Texture | null },
   uZeminVar: { value: 0 },
   /** Yükseklik dokusunda bir hücrenin doku koordinatı. */
   uZeminAdim: { value: new Vector2(1, 1) },
   /** Karenin boyutu (km): sahne konumundan doku koordinatı buradan çıkar. */
   uSahneBoyu: { value: new Vector2(1, 1) },
-  /** Karenin dışını da kaplayan kaba örtü; merkezi aynı. */
-  uCevre1: { value: null as Texture | null },
-  uCevre2: { value: null as Texture | null },
-  uCevreVar: { value: 0 },
-  uCevreBoyu: { value: new Vector2(1, 1) },
 }
 
 /** Değer gürültüsü: ortak dokudan tek okuma (bkz. gurultuDokusu.ts). */
@@ -150,16 +143,10 @@ ${UNIFORM_GLSL}
 ${GURULTU_GLSL}
 ${SU_GLSL}
 ${TEMATIK_GLSL}
-uniform sampler2D uZemin1;
-uniform sampler2D uZemin2;
 uniform sampler2D uZeminH;
 uniform float uZeminVar;
 uniform vec2 uZeminAdim;
 uniform vec2 uSahneBoyu;
-uniform sampler2D uCevre1;
-uniform sampler2D uCevre2;
-uniform float uCevreVar;
-uniform vec2 uCevreBoyu;
 ${DEGISKENLER.map((d) => `varying float v${d};`).join('\n')}
 varying vec3 vOrtuRengi;
 varying vec3 vDunya;
@@ -186,61 +173,21 @@ renk = mix(renk, vec3(0.56, 0.51, 0.45) * katman * (0.85 + 0.3 * n3), kaya * 0.4
 float agac = smoothstep(0.6, 0.9, n1 * 0.35 + n2 * 0.35 + n3 * 0.3 + vOrman * 0.35) * step(0.05, vOrman);
 renk = mix(renk, vec3(0.06, 0.08, 0.035), agac * 0.7);
 
-// Zemin: gerçek örtü oranları ve 30 m yükseklikten piksel başına boyanır. Oran sınırları gürültüyle
-// bükülür, hücre basamağı görünmez. Karenin dışında aynı kurallar kaba dokudan çalışır.
-vec2 buk = vec2(yGurultu(yp * 11.0) - 0.5, yGurultu(yp * 11.0 + 7.3) - 0.5) * 0.09;
-vec2 zUv = (yp + buk) / uSahneBoyu + 0.5;
-vec2 cUv = (yp + buk) / uCevreBoyu + 0.5;
-vec2 zKenar = smoothstep(vec2(0.0), vec2(0.008), min(zUv, 1.0 - zUv));
-vec2 cKenar = smoothstep(vec2(0.0), vec2(0.08), min(cUv, 1.0 - cUv));
-float ince = uZeminVar * zKenar.x * zKenar.y;
-float zeminGuc = max(ince, uCevreVar * cKenar.x * cKenar.y);
-vec4 o1 = mix(texture2D(uCevre1, cUv), texture2D(uZemin1, zUv), ince);
-vec4 o2 = mix(texture2D(uCevre2, cUv), texture2D(uZemin2, zUv), ince);
-
-// Eğim ve çukurluk 30 m yükseklikten: sırtlar, dereler, yamaçlar mesh'in 150 m'sinden incedir
+// Işık ve eğim 30 m yükseklikten: sırtlar, dereler, yamaçlar mesh'in 150 m'sinden incedir.
+// Renk değişmez; zemin rengi modelin ızgarasındaki örtüden gelir.
 vec2 hUv = yp / uSahneBoyu + 0.5;
+vec2 hKenar = smoothstep(vec2(0.0), vec2(0.008), min(hUv, 1.0 - hUv));
+float ince = uZeminVar * hKenar.x * hKenar.y;
 vec2 ad = uZeminAdim;
-float hM = texture2D(uZeminH, hUv).r;
 vec2 hucreM = ad * uSahneBoyu * 2000.0;
 vec2 zeminEgim = vec2(
   texture2D(uZeminH, hUv + vec2(ad.x, 0.0)).r - texture2D(uZeminH, hUv - vec2(ad.x, 0.0)).r,
   texture2D(uZeminH, hUv + vec2(0.0, ad.y)).r - texture2D(uZeminH, hUv - vec2(0.0, ad.y)).r
 ) / hucreM * ince;
-float dik = mix(vEgim * 3.0, length(zeminEgim), ince);
-float cukur = ((textureLod(uZeminH, hUv, 2.0).r - hM) * 0.55 + (textureLod(uZeminH, hUv, 4.0).r - hM) * 0.45) * ince;
 
-// Yüzeyler (doğrusal renk): sıcak, açık kireçtaşı/toprak tabanı koyu çamları ve yanığı ayırır
-float tepeKume = smoothstep(0.35, 0.7, n3 * 0.6 + n2 * 0.4);
-vec3 ormanRengi = mix(vec3(0.032, 0.06, 0.025), vec3(0.085, 0.13, 0.045), tepeKume) * (0.78 + 0.44 * n1);
-vec3 makiRengi = mix(vec3(0.24, 0.22, 0.12), vec3(0.11, 0.14, 0.065), smoothstep(0.4, 0.65, n3));
-vec3 otRengi = mix(vec3(0.52, 0.43, 0.25), vec3(0.39, 0.33, 0.19), n2);
-
-// Tarla parselleri: döndürülmüş ızgarada her parsele ayrı ürün tonu, ince ekim çizgileri
-vec2 pp = mat2(0.86, -0.5, 0.5, 0.86) * (yp + buk * 0.5);
-vec2 parsel = floor(pp * vec2(3.2, 5.6));
-float urun = fract(sin(dot(parsel, vec2(127.1, 311.7))) * 43758.5453);
-vec3 tarlaRengi = urun < 0.35 ? vec3(0.46, 0.36, 0.2) : urun < 0.6 ? vec3(0.2, 0.25, 0.11) : urun < 0.85 ? vec3(0.35, 0.26, 0.16) : vec3(0.54, 0.46, 0.29);
-vec2 parselIci = fract(pp * vec2(3.2, 5.6));
-float sinir = smoothstep(0.0, 0.05, min(min(parselIci.x, 1.0 - parselIci.x), min(parselIci.y, 1.0 - parselIci.y)));
-tarlaRengi *= (0.86 + 0.14 * sinir) * (0.93 + 0.07 * sin(pp.x * 260.0 + urun * 40.0));
-
-vec3 yapiRengi = mix(vec3(0.38, 0.36, 0.33), vec3(0.54, 0.46, 0.4), step(0.5, n3)) * (0.75 + 0.5 * step(0.45, yGurultu(yp * 120.0)));
-float katmanlar = 0.86 + 0.14 * sin(vDunya.y * 160.0 + n1 * 14.0 + n2 * 6.0);
-vec3 kayaRengi = vec3(0.54, 0.49, 0.42) * katmanlar * (0.82 + 0.36 * n3);
-
-float toplam = max(o1.r + o1.g + o1.b + o2.r + o2.g + o2.b, 0.001);
-vec3 boyanan = (ormanRengi * o1.r + makiRengi * o1.g + tarlaRengi * o1.b + otRengi * o2.r + yapiRengi * o2.g + kayaRengi * o2.b) / toplam;
-
-// Dik yamaçta kaya açılır, yükseklerde bitki seyrelir, derelerde ortam kapanması koyulaşır
-boyanan = mix(boyanan, kayaRengi, smoothstep(0.65, 1.2, dik + (n2 - 0.5) * 0.3) * (1.0 - o2.g) * 0.78);
-boyanan *= 0.84 + 0.34 * makro;
-boyanan *= 1.0 - clamp(cukur / 36.0, -0.26, 0.48);
-renk = mix(renk, boyanan, zeminGuc);
-
-// Su: kıyıda sığ turkuaz, açıkta koyu; kıyı çizgisinde köpük. Oran dokusu kıyıyı yumuşak verir
-float suDeger = mix(vSu, o1.a, zeminGuc);
-float suDerin = mix(vSu, textureLod(uZemin1, zUv, 3.0).a * ince + textureLod(uCevre1, cUv, 1.0).a * (1.0 - ince), zeminGuc);
+// Su: kıyıda sığ turkuaz, açıkta koyu; kıyı çizgisinde köpük
+float suDeger = vSu;
+float suDerin = vSu;
 float suM = smoothstep(0.45, 0.55, suDeger);
 vec3 suRengi = mix(vec3(0.09, 0.3, 0.33), vec3(0.018, 0.075, 0.13), smoothstep(0.6, 0.98, suDerin));
 renk = mix(renk, suRengi, suM);
@@ -269,7 +216,7 @@ kara = mix(kara, vec3(0.16, 0.05, 0.025), smoothstep(6.0, 0.0, yas) * 0.35);
 float yanikTon = dot(renk, vec3(0.3, 0.59, 0.11));
 vec3 yanikTonu = mix(vec3(0.13, 0.115, 0.105), vec3(0.42, 0.39, 0.37), smoothstep(12.0, 72.0, yas));
 vec3 yanikZemin = vec3(yanikTon) * yanikTonu * (0.7 + 0.6 * n3) + kara * 0.3;
-kara = mix(kara, yanikZemin, zeminGuc * 0.8);
+kara = mix(kara, yanikZemin, 0.8);
 renk = mix(renk, kara, yandi * uYayilim);
 
 // Dumanın zemine düşen gölgesi: rüzgârla sürüklenir, yalnız etkin yangının çevresinde
@@ -329,7 +276,7 @@ roughnessFactor = mix(roughnessFactor, 0.12, suM);`,
 // Su dalgaları ve kara mikro kabartısı: yükseklik alanının ekran türevlerinden normal bozma
 // (Mikkelsen 2010, three.js bumpmap ile aynı yöntem); ek gürültü okuması gerekmez.
 {
-  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.0012 * suM : 0.0) + (n2 * 0.7 + n3 * 0.3) * (0.0016 + 0.003 * o1.r) * (1.0 - suM);
+  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.0012 * suM : 0.0) + (n2 * 0.7 + n3 * 0.3) * (0.0016 + 0.003 * vOrman) * (1.0 - suM);
   vec3 sx = dFdx(-vViewPosition);
   vec3 sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal);

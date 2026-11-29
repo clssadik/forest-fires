@@ -1,4 +1,4 @@
-import { useThree, type ThreeEvent } from '@react-three/fiber'
+import { type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import {
   BufferAttribute,
@@ -9,9 +9,6 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   RedFormat,
-  RGBAFormat,
-  UnsignedByteType,
-  type Texture,
 } from 'three'
 import { useOlay } from '../durum/olay'
 import * as api from '../olay/api'
@@ -70,53 +67,31 @@ export function AraziMalzemesi({ geri = false }: { geri?: boolean }) {
   )
 }
 
-/** Ham sahne dosyasından doku; ekran kartına geçince tarayıcıdaki kopyası bırakılır. */
-function dokuYap(dizi: Uint8Array | Uint16Array, sutun: number, satir: number, anizotropi: number) {
-  const yukseklik = dizi instanceof Uint16Array
-  const doku = new DataTexture(
-    dizi,
-    sutun,
-    satir,
-    yukseklik ? RedFormat : RGBAFormat,
-    yukseklik ? HalfFloatType : UnsignedByteType,
-  )
+/** Ham yükseklik dosyasından (float16, metre) doku. */
+function yukseklikDokusu(dizi: Uint16Array, sutun: number, satir: number) {
+  const doku = new DataTexture(dizi, sutun, satir, RedFormat, HalfFloatType)
   doku.magFilter = LinearFilter
   doku.minFilter = LinearMipmapLinearFilter
   doku.generateMipmaps = true
-  doku.anisotropy = anizotropi
   doku.needsUpdate = true
   return doku
 }
 
-/** Zeminin ince dokularını ve çevre dokularını ortak uniform'lara yükler; yangın değişince bırakır. */
-function useZeminDokulari(veri: OlayVerisi) {
-  const gl = useThree((d) => d.gl)
+/** Zeminin 30 m yükseklik dokusunu ortak uniform'a yükler (yalnız ışık ve eğim); yangın değişince bırakır. */
+function useZeminYuksekligi(veri: OlayVerisi) {
   useEffect(() => {
     let iptal = false
-    const dokular: Texture[] = []
+    let doku: DataTexture | null = null
     const { ad, sahne } = veri.bilgi
-    const cevre = veri.cevreYuksekligi
-    const aniz = Math.min(gl.capabilities.getMaxAnisotropy(), 8)
     U.uSahneBoyu.value.set(veri.genislikKm, veri.yukseklikKm)
-    const sakla = (d: DataTexture) => {
-      dokular.push(d)
-      return d
-    }
-    if (cevre && sahne) {
-      const { satir, sutun, hucre_km } = sahne.cevre
-      U.uCevreBoyu.value.set(sutun * hucre_km, satir * hucre_km)
-      U.uCevre1.value = sakla(dokuYap(cevre.ortu1, sutun, satir, aniz))
-      U.uCevre2.value = sakla(dokuYap(cevre.ortu2, sutun, satir, aniz))
-      U.uCevreVar.value = 1
-    }
     if (sahne) {
       const { satir, sutun } = sahne.zemin
-      Promise.all([api.sahneDosyasi(ad, 'zemin_1'), api.sahneDosyasi(ad, 'zemin_2'), api.sahneDosyasi(ad, 'zemin_yukseklik')])
-        .then(([bir, iki, yukseklik]) => {
+      api
+        .sahneDosyasi(ad, 'zemin_yukseklik')
+        .then((yukseklik) => {
           if (iptal) return
-          U.uZemin1.value = sakla(dokuYap(new Uint8Array(bir), sutun, satir, aniz))
-          U.uZemin2.value = sakla(dokuYap(new Uint8Array(iki), sutun >> 1, satir >> 1, aniz))
-          U.uZeminH.value = sakla(dokuYap(new Uint16Array(yukseklik), sutun, satir, 1))
+          doku = yukseklikDokusu(new Uint16Array(yukseklik), sutun, satir)
+          U.uZeminH.value = doku
           U.uZeminAdim.value.set(1 / sutun, 1 / satir)
           U.uZeminVar.value = 1
         })
@@ -125,17 +100,16 @@ function useZeminDokulari(veri: OlayVerisi) {
     return () => {
       iptal = true
       U.uZeminVar.value = 0
-      U.uCevreVar.value = 0
-      U.uZemin1.value = U.uZemin2.value = U.uZeminH.value = U.uCevre1.value = U.uCevre2.value = null
-      dokular.forEach((d) => d.dispose())
+      U.uZeminH.value = null
+      doku?.dispose()
     }
-  }, [veri, gl])
+  }, [veri])
 }
 
 /** Gerçek DEM'den arazi örgüsü; köşe başına model varışı, gerçek yanık, olasılık, FIRMS taşır. */
 export function Arazi({ veri }: { veri: OlayVerisi }) {
   const imlecAyarla = useOlay((d) => d.imlecAyarla)
-  useZeminDokulari(veri)
+  useZeminYuksekligi(veri)
   const geometri = useMemo(() => {
     const { satir, sutun, r } = veri
     const n = satir * sutun

@@ -126,13 +126,10 @@ def yanginlar() -> list[dict]:
     ]
 
 
-# Sahnenin görünüm dosyaları (`orman-veri` üretir); yoksa ön yüz sınıf renkleriyle kalır.
+# Sahnenin görünüm dosyaları (`orman-veri` üretir); yoksa ön yüz kaba ışıkla ve sahte çevreyle kalır.
 SAHNE_DOSYALARI = (
-    "zemin_1.bin",
-    "zemin_2.bin",
     "zemin_yukseklik.bin",
     "cevre_1.bin",
-    "cevre_2.bin",
     "cevre_yukseklik.bin",
 )
 

@@ -1,13 +1,12 @@
-"""3B sahnenin zemini: ince örtü ve yükseklik dokuları, çevredeki gerçek arazi.
+"""3B sahnenin zemini: ince yükseklik dokusu ve çevredeki gerçek arazi.
 
-Yalnızca görünüm içindir; model, doğrulama ve sayılar bunları görmez. Ön yüz zemini bu verilerden
-piksel başına boyar: örtü oranları hangi yüzeyin nerede olduğunu, yükseklik ışığı ve eğimi verir.
+Yalnızca görünüm içindir; model, doğrulama ve sayılar bunları görmez. Kare içinde zeminin rengi
+modelin kaba ızgarasından gelir; ince yükseklik yalnızca ışığı ve eğimi verir. Çevrenin örtü
+oranları çevre arazisinin rengini ve ağaçlarını belirler.
 
 Çıktılar `data/islenmis/<ad>/` altında (hepsi satır sırasıyla, küçük-sonlu):
-- zemin_1.bin: 30 m, uint8 RGBA: orman, maki, tarım, su oranı
-- zemin_2.bin: 60 m, uint8 RGBA: ot, yapı, çıplak, boş
 - zemin_yukseklik.bin: 30 m, float16, metre
-- cevre_1.bin, cevre_2.bin: 300 m, aynı kanallar; kutu ızgaradan 100 km taşar
+- cevre_1.bin: 300 m, uint8 RGBA: orman, maki, tarım, su oranı; kutu ızgaradan 100 km taşar
 - cevre_yukseklik.bin: 300 m, int16, metre, deniz 0
 - sahne.json: boyutlar
 
@@ -24,7 +23,7 @@ from affine import Affine
 from rasterio.errors import RasterioIOError
 from rasterio.warp import Resampling, reproject
 
-from orman.ayarlar import HAM_VERI_DIZINI, ISLENMIS_VERI_DIZINI
+from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.izgara import Izgara, kaba_carpan
 from orman.senaryo import Senaryo
 from orman.veri.arazi_ortusu import WORLDCOVER_URL, karo_adlari
@@ -37,7 +36,7 @@ ORTU_KUCULTME = 8  # 10 m karo → yaklaşık 80 m
 ES_ZAMANLI = 6
 GDAL_AYARLARI = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR"}
 
-# Kanal sırası: zemin_1 ve zemin_2 dosyalarındaki sırayla aynı. WorldCover kodları.
+# Kanal sırası; ilk dördü cevre_1 dosyasında aynı sırayla durur. WorldCover kodları.
 KANALLAR: tuple[tuple[int, ...], ...] = (
     (10, 95),  # orman
     (20,),  # maki
@@ -101,22 +100,10 @@ def denizi_isle(oran: np.ndarray, yukseklik: np.ndarray) -> np.ndarray:
     return oran
 
 
-def rgba_dosyalari(oran: np.ndarray, boyut: int = 1) -> tuple[bytes, bytes]:
-    """Oranları iki RGBA dosyasına böler; ikincisi `boyut` kat küçültülür (2 × 2 blok)."""
-    bayt = np.round(np.clip(oran, 0.0, 1.0) * 255).astype(np.uint8)
-    birinci = np.moveaxis(bayt[:4], 0, -1)
-    ikinci = bayt[4:7]
-    if boyut > 1:
-        s, c = ikinci.shape[1] // boyut * boyut, ikinci.shape[2] // boyut * boyut
-        ikinci = (
-            ikinci[:, :s, :c]
-            .reshape(3, s // boyut, boyut, c // boyut, boyut)
-            .mean(axis=(2, 4))
-            .round()
-            .astype(np.uint8)
-        )
-    bos = np.zeros((1, *ikinci.shape[1:]), dtype=np.uint8)
-    return birinci.tobytes(), np.moveaxis(np.concatenate([ikinci, bos]), 0, -1).tobytes()
+def rgba_dosyasi(oran: np.ndarray) -> bytes:
+    """İlk dört kanalın (orman, maki, tarım, su) oranları, RGBA bayt olarak."""
+    bayt = np.round(np.clip(oran[:4], 0.0, 1.0) * 255).astype(np.uint8)
+    return np.moveaxis(bayt, 0, -1).tobytes()
 
 
 def _kucult_oku(href: str, kucultme: int, yontem: Resampling):
@@ -188,21 +175,14 @@ def hazirla(senaryo: Senaryo) -> dict[str, Path]:
     kare = kaba_kutu_izgarasi(izgara)
     with rasterio.open(d / "yukseklik.tif") as ds:
         yukseklik = ds.read(1)[: kare.yukseklik, : kare.genislik]
-    with rasterio.open(HAM_VERI_DIZINI / izgara.ad / "worldcover_2020.tif") as ds:
-        oran = ortu_oranlari(ds.read(1), ds.transform, ds.crs, kare)
-    oran = denizi_isle(oran, np.where(yukseklik == -9999, 1.0, yukseklik))
-    zemin_1, zemin_2 = rgba_dosyalari(oran, boyut=2)
 
     genis = genis_izgara(izgara, CEVRE_HUCRE_M)
     cevre_h = cevre_yuksekligi(genis)
-    cevre_1, cevre_2 = rgba_dosyalari(denizi_isle(cevre_ortusu(genis), cevre_h))
+    cevre_1 = rgba_dosyasi(denizi_isle(cevre_ortusu(genis), cevre_h))
 
     dosyalar = {
-        "zemin_1.bin": zemin_1,
-        "zemin_2.bin": zemin_2,
         "zemin_yukseklik.bin": np.where(yukseklik == -9999, 0, yukseklik).astype("<f2").tobytes(),
         "cevre_1.bin": cevre_1,
-        "cevre_2.bin": cevre_2,
         "cevre_yukseklik.bin": cevre_h.tobytes(),
     }
     yollar = {ad: d / ad for ad in dosyalar}

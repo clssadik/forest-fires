@@ -32,7 +32,7 @@ def test_yangin_listesi():
 def test_bilinmeyen_yangin_404():
     assert client.get("/api/yanginlar/yok_boyle/olay").status_code == 404
     assert client.get("/api/yanginlar/yok_boyle/olay/yukseklik").status_code == 404
-    assert client.get("/api/yanginlar/yok_boyle/sahne/zemin_1.bin").status_code == 404
+    assert client.get("/api/yanginlar/yok_boyle/sahne/zemin_yukseklik.bin").status_code == 404
 
 
 @paket_gerekli

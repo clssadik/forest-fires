@@ -63,8 +63,7 @@ describe('Cevre', () => {
 describe('gerçek çevre yüksekliği', () => {
   const genis = {
     veri: new Int16Array(41 * 41).fill(500),
-    ortu1: new Uint8Array(41 * 41 * 4).fill(255),
-    ortu2: new Uint8Array(41 * 41 * 4),
+    ortu: new Uint8Array(41 * 41 * 4).fill(255),
     satir: 41,
     sutun: 41,
     hucreKm: 2,

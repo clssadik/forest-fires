@@ -191,11 +191,10 @@ export async function sahneDosyasi(ad: string, dosya: string) {
 export async function cevreYuksekligi(ad: string, sahne: OlayBilgisi['sahne']) {
   if (!sahne) return null
   try {
-    const [yukseklik, ortu1, ortu2] = await Promise.all(['cevre_yukseklik', 'cevre_1', 'cevre_2'].map((d) => sahneDosyasi(ad, d)))
+    const [yukseklik, ortu] = await Promise.all(['cevre_yukseklik', 'cevre_1'].map((d) => sahneDosyasi(ad, d)))
     return {
       veri: new Int16Array(yukseklik),
-      ortu1: new Uint8Array(ortu1),
-      ortu2: new Uint8Array(ortu2),
+      ortu: new Uint8Array(ortu),
       satir: sahne.cevre.satir,
       sutun: sahne.cevre.sutun,
       hucreKm: sahne.cevre.hucre_km,

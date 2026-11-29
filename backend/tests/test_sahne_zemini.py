@@ -9,7 +9,7 @@ from orman.veri.sahne_zemini import (
     genis_izgara,
     kaba_kutu_izgarasi,
     ortu_oranlari,
-    rgba_dosyalari,
+    rgba_dosyasi,
 )
 
 
@@ -44,8 +44,8 @@ def test_denizi_isle_acik_denizi_suya_cevirir():
     assert sonuc[SU_KANALI, 0, 1] == 0
 
 
-def test_rgba_dosyalari_boyutlari():
+def test_rgba_dosyasi_ilk_dort_kanali_yazar():
     oran = np.ones((7, 4, 6), dtype="float32")
-    bir, iki = rgba_dosyalari(oran, boyut=2)
-    assert len(bir) == 4 * 6 * 4
-    assert len(iki) == 2 * 3 * 4
+    oran[1] = 0.5
+    bayt = np.frombuffer(rgba_dosyasi(oran), dtype=np.uint8).reshape(4, 6, 4)
+    assert bayt[0, 0].tolist() == [255, 128, 255, 255]
