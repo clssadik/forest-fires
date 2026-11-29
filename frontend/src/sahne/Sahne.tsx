@@ -80,7 +80,7 @@ export function Sahne({ veri }: { veri: OlayVerisi }) {
   }, [kabartma])
 
   return (
-    <Canvas flat dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: 'high-performance' }} className="!absolute inset-0">
+    <Canvas flat shadows dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: 'high-performance' }} className="!absolute inset-0">
       <Gokyuzu veri={veri} />
       <Arazi veri={veri} />
       <CevreArazisi veri={veri} cevre={cevre} />

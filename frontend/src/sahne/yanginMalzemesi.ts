@@ -166,13 +166,10 @@ float kaya = smoothstep(0.22, 0.42, vEgim + (n2 - 0.5) * 0.18);
 float katman = 0.9 + 0.1 * sin(vDunya.y * 160.0 + n1 * 14.0 + n2 * 6.0);
 renk = mix(renk, vec3(0.56, 0.51, 0.45) * katman * (0.85 + 0.3 * n3), kaya * 0.45);
 
-// Taç örtüsü: ormanda zemini neredeyse kapatır, makide yarı yarıya, ot ve tarlada seyrek.
-// Kapanmayan yerden toprak görünür; dik kayalık yamaçta taç seyrelir.
-float tacKapali = vOrman * 0.88 * (1.0 - kaya * 0.5);
-float tacDeger = n1 * 0.4 + n2 * 0.35 + n3 * 0.25;
-float agac = smoothstep(0.92 - tacKapali, 1.08 - tacKapali, tacDeger) * step(0.05, vOrman);
-vec3 tacRengi = mix(vec3(0.03, 0.05, 0.022), vec3(0.07, 0.1, 0.038), smoothstep(0.35, 0.75, n3)) * (0.85 + 0.3 * n1);
-renk = mix(renk, tacRengi, agac);
+// Zemin yeşile boyanmaz: ormanı üstündeki ağaçlar gösterir. Orman altı yalnızca hafif koyu ve
+// ince benekli (iğne döküntüsü, gölge).
+float dokuntu = smoothstep(0.55, 0.8, n2 * 0.5 + n3 * 0.5) * vOrman;
+renk *= 1.0 - 0.18 * dokuntu;
 
 // Işık ve eğim 30 m yükseklikten: sırtlar, dereler, yamaçlar mesh'in 150 m'sinden incedir.
 // Renk değişmez; zemin rengi modelin ızgarasındaki örtüden gelir.

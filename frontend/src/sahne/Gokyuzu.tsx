@@ -18,6 +18,7 @@ import { yanginUniformlari as U } from './yanginMalzemesi'
 const DUMAN_RENGI = new Color('#9a7458')
 /** Bulanıklığın tam olduğu yanma hızı (ha/sa). */
 const DUMAN_DOYGUNLUK_HA_SA = 2500
+const GOLGE_MERKEZ = new Vector3()
 
 export function Gokyuzu({ veri }: { veri: OlayVerisi }) {
   const kip = useHarita((d) => d.kip)
@@ -91,7 +92,18 @@ export function Gokyuzu({ veri }: { veri: OlayVerisi }) {
         durum.isikYonu.y = hedefY
       }
       durum.isikYonu.normalize()
-      isik.position.copy(durum.isikYonu).multiplyScalar(100)
+      // Gölge yalnızca bakılan noktanın çevresinde: kutu uzaklıkla büyür, yakında ağaç gölgesi keskin
+      const bakilan = (controls as unknown as { target?: Vector3 } | null)?.target ?? GOLGE_MERKEZ
+      const yaricap = Math.min(Math.max(camera.position.distanceTo(bakilan) * 0.9, 0.6), 9)
+      const k = isik.shadow.camera
+      if (k.right !== yaricap) {
+        k.left = k.bottom = -yaricap
+        k.right = k.top = yaricap
+        k.updateProjectionMatrix()
+      }
+      isik.target.position.copy(bakilan)
+      isik.target.updateMatrixWorld()
+      isik.position.copy(durum.isikYonu).multiplyScalar(60).add(bakilan)
       isik.color.copy(r.isik)
       isik.intensity = r.isikSiddeti * (1 - durum.dumanli * 0.25)
     }
@@ -119,7 +131,15 @@ export function Gokyuzu({ veri }: { veri: OlayVerisi }) {
   return (
     <>
       <hemisphereLight ref={ortam} />
-      <directionalLight ref={gunes} />
+      <directionalLight
+        ref={gunes}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.01}
+        shadow-camera-near={1}
+        shadow-camera-far={140}
+      />
       {/* Kubbe kamerayla taşınır ve en uzak derinliğe çizilir: hiçbir şeyi örtmez, ucu görünmez. */}
       <mesh frustumCulled={false} renderOrder={-1}>
         <sphereGeometry args={[1, 48, 24]} />
