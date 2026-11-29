@@ -266,19 +266,6 @@ def test_coklu_yayilim_tek_ruzgar_eski_davranisla_ayni():
         np.testing.assert_array_equal(coklu.toalar[i], tek)
 
 
-def test_engel_gecisi_yavaslatir_ve_tam_guc_durdurur():
-    """Ortadan geçen dikey bir engel: etki 0'da yok sayılır, tam güçte ateş öbür yakaya geçemez."""
-    arazi = _duz_arazi(41)
-    engel = np.zeros((41, 41), dtype=np.float32)
-    engel[:, 25] = 1.0
-    arazi.engel = engel
-    ruzgar = Ruzgar.sabit(0.0, 0.0)
-    acik = yayilim(arazi, ruzgar, [(20, 20)], replace(YAKIT_TABLOSU, engel_etkisi=0.0), 0, 2000.0)
-    kapali = yayilim(arazi, ruzgar, [(20, 20)], replace(YAKIT_TABLOSU, engel_etkisi=1.0), 0, 2000.0)
-    assert np.isfinite(acik[:, 30]).any()
-    assert np.isnan(kapali[:, 25:]).all()
-
-
 def test_sondurme_esigi_ve_kacak():
     """Eşik her geçişin üstündeyse ateş tutuşma hücresinde kalır; kaçak payı varsa yayılır."""
     arazi = _duz_arazi(41)

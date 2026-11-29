@@ -86,7 +86,7 @@ uv --directory backend run orman-duyarlilik
 
 ## Web API
 
-Arka uç ön yüze şunları sunar (`backend/src/orman/api.py`): yangın listesi, bölge bilgisi, harita altlığı (PNG), gerçek yanmış alan ve FIRMS (GeoJSON), Web Mercator'a yansıtılmış zaman rasterları (uint16 dakika) ve simülasyon. `POST /api/yanginlar/<ad>/simulasyon` model v1'i 20 tohumla çalıştırır (~5 sn) ve sonucu `data/islenmis/<ad>/web/` altına yazar. Olay ekranı sonuç yoksa simülasyonu kendiliğinden başlatır. Tarayıcı sonucu bir kez indirip kendisi oynatır. Etkileşimli belgeler: http://127.0.0.1:8000/docs
+Arka uç ön yüze şunları sunar (`backend/src/orman/api.py`): sunucu sağlığı (`/api/saglik`), yangın listesi (`/api/yanginlar`), Olay ekranı paketi (`/api/yanginlar/<ad>/olay` ve `/api/yanginlar/<ad>/olay/<bant>`) ve 3B zemin/çevre dokuları (`/api/yanginlar/<ad>/sahne/<dosya>`). İlk Olay isteğinde simülasyon sonucu yoksa model v1 20 tohumla kendiliğinden çalıştırılır (~5 sn) ve `data/islenmis/<ad>/web/` altına yazılır. Tarayıcı sonucu bir kez indirip kendisi oynatır. Etkileşimli belgeler: http://127.0.0.1:8000/docs
 
 ## Testler
 

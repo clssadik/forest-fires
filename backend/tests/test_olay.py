@@ -17,6 +17,13 @@ def test_kaba_carpan_en_uzun_kenari_sinirlar():
     assert olay.kaba_carpan((300, 200)) == 1
 
 
+def test_dakika_kodla_nan_yok_negatif_sifir():
+    dakika = np.array([np.nan, -5.0, 0.4, 12.6, 1e9], dtype=np.float32)
+    kod = olay.dakika_kodla(dakika)
+    assert kod.dtype == np.uint16
+    assert kod.tolist() == [olay.YOK, 0, 0, 13, olay.YOK - 1]
+
+
 def test_kaba_ortalama_nan_atlar_ve_artani_kirpar():
     a = np.array([[1, 3, 9], [np.nan, 5, 9], [9, 9, 9]], dtype=np.float32)
     sonuc = olay.kaba_ortalama(a, 2)

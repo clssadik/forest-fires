@@ -1,8 +1,10 @@
+import json
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from orman import api
+from orman import api, olay
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.dogrulama.calistir import DENEYLER, GUNCEL_MODEL
 
@@ -28,60 +30,42 @@ def test_yangin_listesi():
 
 
 def test_bilinmeyen_yangin_404():
-    assert client.get("/api/yanginlar/yok_boyle").status_code == 404
-    assert client.post("/api/yanginlar/yok_boyle/simulasyon").status_code == 404
+    assert client.get("/api/yanginlar/yok_boyle/olay").status_code == 404
+    assert client.get("/api/yanginlar/yok_boyle/olay/yukseklik").status_code == 404
+    assert client.get("/api/yanginlar/yok_boyle/sahne/zemin_1.bin").status_code == 404
 
 
 @paket_gerekli
-def test_yangin_bilgisi_ve_rasterlar():
-    bilgi = client.get(f"/api/yanginlar/{AD}").json()
-    assert 53_000 < bilgi["gercek_ha"] < 54_000
-    genislik, yukseklik = bilgi["harita"]["genislik"], bilgi["harita"]["yukseklik"]
-    assert len(bilgi["harita"]["koseler"]) == 4
-
-    gercek = client.get(f"/api/yanginlar/{AD}/raster/gercek")
-    assert gercek.headers["x-veri-turu"] == "uint8"
-    maske = np.frombuffer(gercek.content, np.uint8)
-    assert maske.size == genislik * yukseklik
-    # Mercator'a yansıtma alanı korur (hücre yerde ~30 m).
-    assert abs(np.count_nonzero(maske) * 0.09 - bilgi["gercek_ha"]) / bilgi["gercek_ha"] < 0.01
-
-    firms = np.frombuffer(client.get(f"/api/yanginlar/{AD}/raster/firms_varis").content, np.uint16)
-    assert firms.size == genislik * yukseklik
-    assert np.all(maske[firms != api.gosterim.YOK] == 1)  # FIRMS varışı yalnızca gerçek alanda
-
-    assert client.get(f"/api/yanginlar/{AD}/raster/bilinmeyen").status_code == 404
-
-
-@paket_gerekli
-def test_vektorler_ve_altlik():
-    sinir = client.get(f"/api/yanginlar/{AD}/gercek_alan").json()
-    assert sinir["features"][0]["geometry"]["type"] in ("Polygon", "MultiPolygon")
-    firms = client.get(f"/api/yanginlar/{AD}/firms").json()
-    assert len(firms["features"]) > 1000
-    altlik = client.get(f"/api/yanginlar/{AD}/altlik.png")
-    assert altlik.headers["content-type"] == "image/png"
-
-
-@paket_gerekli
-def test_simulasyon_kaydeder_ve_sonucu_verir(tmp_path, monkeypatch):
+def test_olay_ilk_istekte_simulasyonu_calistirir(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "_web_dizini", lambda ad: tmp_path / ad)
-    assert client.get(f"/api/yanginlar/{AD}/sonuc").status_code == 404
-    assert client.get(f"/api/yanginlar/{AD}/raster/model_toa").status_code == 404
+    asil_calistir = api._simulasyon_calistir
+    monkeypatch.setattr(
+        api, "_simulasyon_calistir", lambda ad, calisma=20: asil_calistir(ad, calisma=2)
+    )
+    api._olay_paketi.cache_clear()
+    try:
+        olay_yaniti = client.get(f"/api/yanginlar/{AD}/olay")
+        assert olay_yaniti.status_code == 200
+        bilgi = olay_yaniti.json()
+        assert bilgi["model"]["ad"] == GUNCEL_MODEL
+        assert bilgi["model"]["calisma_sayisi"] == 2
+        assert 0 < bilgi["model"]["esit_alan"]["iou"] < 1
 
-    kayit = client.post(f"/api/yanginlar/{AD}/simulasyon?calisma=2").json()
-    assert kayit["calisma_sayisi"] == 2
-    assert kayit["model"] == GUNCEL_MODEL
-    assert kayit["parametreler"]["c1"] == DENEYLER[GUNCEL_MODEL][1].c1
-    assert 0 < kayit["olcutler"]["esit_alan"]["iou"] < 1
-    assert len(kayit["buyume_ha"]) == len(kayit["buyume_saatleri"])
-    assert client.get(f"/api/yanginlar/{AD}/sonuc").json() == kayit
+        d = tmp_path / AD
+        assert (d / "model_toa.tif").exists()
+        assert (d / "model_olasilik.tif").exists()
+        sonuc = json.loads((d / "sonuc.json").read_text())
+        assert sonuc["calisma_sayisi"] == 2
+        assert sonuc["parametreler"]["c1"] == DENEYLER[GUNCEL_MODEL][1].c1
 
-    toa = np.frombuffer(client.get(f"/api/yanginlar/{AD}/raster/model_toa").content, np.uint16)
-    yanan = toa[toa != api.gosterim.YOK]
-    assert yanan.size > 0 and yanan.max() <= 159 * 60  # model bitişte duruyor
+        toa_yanit = client.get(f"/api/yanginlar/{AD}/olay/model_toa")
+        assert toa_yanit.status_code == 200
+        assert toa_yanit.headers["x-veri-turu"] == "uint16"
+        toa = np.frombuffer(toa_yanit.content, np.uint16)
+        assert toa.size == bilgi["izgara"]["satir"] * bilgi["izgara"]["sutun"]
+        yanan = toa[toa != olay.YOK]
+        assert yanan.size > 0 and yanan.max() <= 159 * 60
 
-
-def test_simulasyon_calisma_sinirlari():
-    assert client.post(f"/api/yanginlar/{AD}/simulasyon?calisma=0").status_code == 422
-    assert client.post(f"/api/yanginlar/{AD}/simulasyon?calisma=500").status_code == 422
+        assert client.get(f"/api/yanginlar/{AD}/sahne/yok.bin").status_code == 404
+    finally:
+        api._olay_paketi.cache_clear()

@@ -1,6 +1,5 @@
 {
   "uygulama": {
-    "ad": "Orman Yangını Analizi",
     "logo": "FIRE"
   },
   "sunucu": {
@@ -27,7 +26,6 @@
   },
   "harita": {
     "kuzey": "K",
-    "pusula": "Pusula",
     "tamEkran": "Tam ekran",
     "kip2B": "2B",
     "kip3B": "3B",
@@ -42,8 +40,6 @@
     "sagaDon": "Sağa döndür",
     "eg": "Eğ (ufka bak)",
     "dik": "Dikleş (tepeden bak)",
-    "ipucu3B": "<tus>⇧ Shift</tus>",
-    "ipucu2B": "Sürükle: kaydır, iki parmak veya tekerlek: yakınlaş",
     "izokron": "{{saat}}. saat"
   },
   "sagPanel": {
@@ -128,16 +124,7 @@
     }
   },
   "hava": {
-    "baslik": "Hava ve Yangın",
-    "ruzgar": "Rüzgâr",
-    "sicaklik": "Sıcaklık",
-    "nem": "Nem",
-    "yakitNemi": "Yakıt Nemi",
-    "yon": "{{yon}} ({{derece}}°)",
-    "baslamadi": "—",
-    "kaynakTutusma": "(tutuşmada)",
-    "cepheHizi": "Cephe",
-    "modelAlan": "Model alan"
+    "baslamadi": "—"
   },
   "zaman": {
     "simulasyonuBaslat": "Simülasyonu Başlat",
@@ -145,15 +132,6 @@
     "simulasyonuDurdur": "Simülasyonu Durdur",
     "durduruldu": "Durduruldu",
     "imlec": "Zaman imleci"
-  },
-  "grafikler": {
-    "yananAlan": "Yanan Alan",
-    "yananAlanBirim": "(ha)",
-    "yayilmaHizi": "Yayılma Hızı",
-    "yayilmaHiziBirim": "(m/dk)",
-    "profil": "Yükseklik Profili",
-    "profilAlt": "(ana yayılım ekseni)",
-    "km": "{{deger}} km"
   },
   "olaylar": {
     "baslik": "Olaylar",
@@ -178,7 +156,6 @@
   "olayDuzeni": {
     "ray": "Olay ekranı panelleri",
     "kapat": "Kapat",
-    "seciliAn": "Seçili an",
     "saatSayaci": "{{saat}}. saat",
     "sureAciklama": "Tutuşmadan bu yana geçen süre",
     "yakitNemi": "Yakıt nemi",
@@ -188,11 +165,7 @@
       "kmSa": "km/sa"
     },
     "uyduAlani": "Uydu (FIRMS)",
-    "olayKarti": {
-      "kapat": "Kapat"
-    },
     "seritler": {
-      "olaylar": "Olaylar",
       "yananAlan": "Yanan alan",
       "cepheHizi": "Cephe hızı",
       "ruzgar": "Rüzgâr",

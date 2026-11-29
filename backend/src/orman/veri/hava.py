@@ -22,7 +22,6 @@ from orman.ayarlar import HAM_VERI_DIZINI, ISLENMIS_VERI_DIZINI
 from orman.izgara import BBox, Izgara
 
 ARSIV_API = "https://archive-api.open-meteo.com/v1/archive"
-# ECMWF IFS 0,25° topluluğu: 51 üye (kontrol + 50), 15 güne kadar, 6 saatte bir güncellenir.
 DEGISKENLER = {
     "temperature_2m": "sicaklik_c",
     "relative_humidity_2m": "bagil_nem",

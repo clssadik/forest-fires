@@ -9,15 +9,15 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.162.0",
-    "geopandas>=1.2.0",
     "matplotlib>=3.11.2",
     "numba>=0.68.0",
     "numpy>=2.5.4",
     "pandas>=3.1.0",
+    "pyproj>=3.8.0",
     "pystac-client>=0.9.1",
     "rasterio>=1.5.2",
     "requests>=2.34.2",
-    "rioxarray>=0.23.0",
+    "shapely>=2.2.0",
     "uvicorn[standard]>=0.54.0",
 ]
 

@@ -107,14 +107,12 @@ describe('OlayVerisi', () => {
     expect(baki).toBeCloseTo(270)
   })
 
-  it('rasterlardan örtü, varış, olasılık, gerçek alan', () => {
+  it('rasterlardan örtü ve varış', () => {
     expect(v.ortu(-1, -0.5)).toBe('orman')
     expect(v.ortu(1, -0.5)).toBe('su')
     expect(v.toaSaat(0, -0.5)).toBe(1)
     expect(v.toaSaat(1, -0.5)).toBe(Infinity)
     expect(v.firmsSaat(-1, -0.5)).toBe(1.5)
-    expect(v.olasilik(0, -0.5)).toBeCloseTo(0.2)
-    expect(v.gercek(-1, -0.5)).toBe(1)
   })
 
   it('seriler zamanda doğrusal, tutuşmadan önce sıfır', () => {

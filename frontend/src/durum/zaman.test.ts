@@ -41,11 +41,4 @@ describe('zaman durumu', () => {
     useZaman.getState().aralikAyarla(2 * SAAT, 5 * SAAT, 9 * SAAT)
     expect(useZaman.getState()).toMatchObject({ baslangic: 2 * SAAT, bitis: 5 * SAAT, t: 5 * SAAT, oynatiliyor: false })
   })
-
-  it('hız ayarlanabilir', () => {
-    useZaman.getState().hizAyarla(240)
-    useZaman.getState().oynatDuraklat()
-    useZaman.getState().ilerlet(1000)
-    expect(useZaman.getState().t).toBe(4 * SAAT)
-  })
 })

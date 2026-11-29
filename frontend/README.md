@@ -14,10 +14,11 @@ npm run build   # tip denetimi + üretim derlemesi
 
 | Klasör | İçerik |
 |---|---|
-| `src/durum/` | Zustand durumları. `zaman.ts` tek zaman kaynağıdır; harita, grafikler ve listeler buradan türetilir |
-| `src/bilesenler/` | Üst bar, sağ panel (katmanlar, olay özeti, hava), alt şerit (zaman çubuğu, grafikler, olaylar), harita kontrolleri |
-| `src/sahne/` | 3B sahne: arazi, ağaçlar, su, yangın shader'ı, rüzgâr çizgileri, etiketler, kamera |
-| `src/model/`, `src/veri/` | **Örnek (sahte) veri ve modeller.** Yayılım modeli tamamlanınca arka uç çıktısıyla değiştirilecek |
+| `src/durum/` | Zustand durumları. `zaman.ts` tek zaman kaynağıdır; harita, katmanlar ve olay buradan türetilir |
+| `src/bilesenler/` | Üst bar, sol menü, sağ çekmece (özet, katmanlar, analiz), zaman paneli, harita kontrolleri |
+| `src/sahne/` | 3B sahne: arazi, çevre arazisi, ağaçlar, bulutlar, gökyüzü, yangın shader'ı, rüzgâr çizgileri, etiketler, kamera |
+| `src/olay/` | API istemcisi (`api.ts`), `OlayVerisi` (`veri.ts`) ve ölçek yardımcıları (`olcek.ts`) |
+| `src/model/gurultu.ts` | Tohumlu sözde rastgele üreteç ve 2B gürültü yardımcıları |
 | `src/i18n/` | Arayüz metinleri (`tr.json`) |
 
 Arayüz metinleri `src/i18n/tr.json` içindedir; koda gömülü metin yazmayın.

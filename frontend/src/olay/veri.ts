@@ -232,18 +232,6 @@ export class OlayVerisi {
     return k < 0 || dizi[k] === YOK ? Infinity : dizi[k] / 60
   }
 
-  /** Modelin yanma olasılığı (tohumların yaktığı oran) 0–1. */
-  olasilik(x: number, z: number) {
-    const k = this.indeks(x, z)
-    return k < 0 ? 0 : this.r.olasilik[k] / 255
-  }
-
-  /** Hücrenin gerçekte (Sentinel-2) yanmış oranı 0–1. */
-  gercek(x: number, z: number) {
-    const k = this.indeks(x, z)
-    return k < 0 ? 0 : this.r.gercek[k] / 255
-  }
-
   /**
    * Uydu geçişinin yeni tespit ettiği FIRMS varış aralığı (saat, alt açık, üst kapalı): önceki
    * geçişten bu geçişe. Arka uç olay saatini 2 ondalığa yuvarladığı için uçlar biraz kaydırılır.
@@ -275,8 +263,6 @@ export class OlayVerisi {
   yananAlanHa = (t: number) => (t < this.tutusmaMs ? 0 : this.seri('model_ha', t))
   /** FIRMS'in t anına kadar gördüğü gerçek alan (ha). */
   firmsAlanHa = (t: number) => (t < this.tutusmaMs ? 0 : this.seri('firms_ha', t))
-  /** Baş cephenin tutuşmaya uzaklığı (m). */
-  cepheM = (t: number) => (t < this.tutusmaMs ? 0 : this.seri('cephe_m', t))
   /** Baş cephe yayılma hızı (m/dk). */
   hizMDk = (t: number) => (t < this.tutusmaMs ? 0 : this.seri('hiz_m_dk', t))
 

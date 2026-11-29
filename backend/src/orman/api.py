@@ -1,24 +1,17 @@
-"""HTTP API. Ön yüz bu uç noktalardan veri ve simülasyon sonuçlarını alır.
+"""HTTP API. Ön yüz bu uç noktalardan Olay ekranı verilerini alır.
 
-Yaklaşım "önce hesapla, sonra oynat": simülasyon istek üzerine Python'da baştan sona çalışır
-(~5 sn), sonuç diske yazılır; tarayıcı varış zamanı (TOA) rasterını bir kez indirip zaman
+Yaklaşım "önce hesapla, sonra oynat": simülasyon ilk istekte yoksa Python'da baştan sona
+çalışır (~5 sn), sonuç diske yazılır; tarayıcı kaba ızgara bantlarını bir kez indirip zaman
 kaydırıcısıyla kendisi oynatır. Adım adım akış (WebSocket) gerekmez.
 
 Uç noktalar (`{ad}` = senaryo adı, ör. `manavgat_2021`):
-    GET  /api/yanginlar                      senaryo listesi
-    GET  /api/yanginlar/{ad}                 bölge bilgisi, harita köşeleri, baseline ölçütleri
-    GET  /api/yanginlar/{ad}/altlik.png      gölgeli arazi + bitki örtüsü altlığı
-    GET  /api/yanginlar/{ad}/gercek_alan     gerçek yanmış alan sınırı (GeoJSON)
-    GET  /api/yanginlar/{ad}/firms           FIRMS tespitleri (GeoJSON)
-    GET  /api/yanginlar/{ad}/raster/{katman} model_toa | firms_varis (uint16 dk) | gercek (uint8)
-    GET  /api/yanginlar/{ad}/sonuc           son simülasyonun ölçütleri
-    POST /api/yanginlar/{ad}/simulasyon      modeli çalıştırır, ölçütleri döndürür
-
-Olay ekranı (3B; `olay.py`; simülasyon yoksa ilk istekte çalıştırılır):
-    GET  /api/yanginlar/{ad}/olay            kaba ızgara, saatlik seriler, eksen profili, olaylar
-    GET  /api/yanginlar/{ad}/olay/{bant}     yukseklik (float32 m) | ortu | gercek | olasilik | siddet
-                                             (uint8; son ikisi 0–255 oran) | model_toa | firms_toa
-                                             (uint16 dk)
+    GET  /api/saglik                       sunucu durumu
+    GET  /api/yanginlar                    senaryo listesi
+    GET  /api/yanginlar/{ad}/olay          kaba ızgara, saatlik seriler, eksen profili, olaylar
+    GET  /api/yanginlar/{ad}/olay/{bant}   yukseklik (float32 m) | ortu | gercek | olasilik | siddet
+                                           (uint8; son ikisi 0–255 oran) | model_toa | firms_toa
+                                           (uint16 dk)
+    GET  /api/yanginlar/{ad}/sahne/{dosya} 3B zemin ve çevre doku ikilileri
 """
 
 import json
@@ -31,12 +24,12 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, Response
 
-from orman import __version__, gosterim, olay
+from orman import __version__, olay
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.dogrulama.calistir import (
     BUYUME_SAATLERI,
@@ -62,9 +55,7 @@ app.add_middleware(
 # Zaman rasterları büyük ama çoğu "YOK"; sıkıştırma boyutu ~10 kat küçültür.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-RASTER_KATMANLARI = ("model_toa", "firms_varis", "gercek")
 OLAY_BANTLARI = ("yukseklik", "ortu", "gercek", "olasilik", "model_toa", "firms_toa", "siddet")
-EN_FAZLA_CALISMA = 50
 _simulasyon_kilidi = threading.Lock()
 
 
@@ -87,27 +78,6 @@ def _senaryo(ad: str) -> Senaryo:
 def _ortam(ad: str) -> DeneyOrtami:
     """Paket, referans, arazi, rüzgâr; ilk istekte bir kez yüklenir (birkaç saniye)."""
     return DeneyOrtami.hazirla(SENARYOLAR[ad])
-
-
-@lru_cache(maxsize=2)
-def _harita(ad: str):
-    return gosterim.harita_izgarasi(SENARYOLAR[ad].izgara)
-
-
-@lru_cache(maxsize=8)
-def _raster_baytlari(ad: str, katman: str, surum: float) -> bytes:
-    """Harita ızgarasına yansıtılmış raster; `surum` (dosya zamanı) değişince önbellek yenilenir."""
-    izgara, harita = SENARYOLAR[ad].izgara, _harita(ad)
-    if katman == "gercek":
-        gercek = _ortam(ad).referans.gercek.astype(np.uint8)
-        return gosterim.haritaya_yansit(gercek, izgara, harita, 0).tobytes()
-    if katman == "firms_varis":
-        dakika = _ortam(ad).referans.firms_toa
-    else:
-        with rasterio.open(_web_dizini(ad) / "model_toa.tif") as ds:
-            dakika = ds.read(1)
-    yansitilmis = gosterim.haritaya_yansit(dakika.astype(np.float32), izgara, harita, np.nan)
-    return gosterim.dakika_kodla(yansitilmis).tobytes()
 
 
 def _baseline_ozeti(ad: str) -> dict | None:
@@ -156,47 +126,6 @@ def yanginlar() -> list[dict]:
     ]
 
 
-@app.get("/api/yanginlar/{ad}")
-def yangin(ad: str) -> dict:
-    senaryo = _senaryo(ad)
-    harita = _harita(ad)
-    referans = _ortam(ad).referans
-    return {
-        "ad": ad,
-        "baslik": senaryo.baslik or ad,
-        "konum": senaryo.konum,
-        "tutusma_utc": senaryo.tutusma_utc.isoformat(),
-        "bitis_utc": senaryo.model_bitis_utc.isoformat(),
-        "tutusma_konumu": {"enlem": senaryo.tutusma_konumu[0], "boylam": senaryo.tutusma_konumu[1]},
-        "izgara": {
-            "crs": senaryo.izgara.crs,
-            "cozunurluk_m": senaryo.izgara.cozunurluk,
-            "genislik": senaryo.izgara.genislik,
-            "yukseklik": senaryo.izgara.yukseklik,
-        },
-        "harita": {
-            "genislik": harita.genislik,
-            "yukseklik": harita.yukseklik,
-            "koseler": gosterim.koseler(harita),
-            "sinirlar": senaryo.izgara.wgs84_sinirlari(),
-        },
-        "gercek_ha": round(referans.gercek_ha),
-        "tespit_sayisi": len(_ortam(ad).paket.tespitler),
-        "baseline": _baseline_ozeti(ad),
-    }
-
-
-@app.get("/api/yanginlar/{ad}/altlik.png")
-def altlik(ad: str) -> Response:
-    _senaryo(ad)
-    return Response(_altlik_png(ad), media_type="image/png")
-
-
-@lru_cache(maxsize=2)
-def _altlik_png(ad: str) -> bytes:
-    return gosterim.png(gosterim.altlik_rgba(_ortam(ad).paket, _harita(ad)))
-
-
 # Sahnenin görünüm dosyaları (`orman-veri` üretir); yoksa ön yüz sınıf renkleriyle kalır.
 SAHNE_DOSYALARI = (
     "zemin_1.bin",
@@ -217,59 +146,7 @@ def sahne_dosyasi(ad: str, dosya: str) -> FileResponse:
     return FileResponse(yol, media_type="application/octet-stream")
 
 
-@app.get("/api/yanginlar/{ad}/gercek_alan")
-def gercek_alan(ad: str) -> dict:
-    _senaryo(ad)
-    return _gercek_alan_geojson(ad)
-
-
-@lru_cache(maxsize=2)
-def _gercek_alan_geojson(ad: str) -> dict:
-    referans = _ortam(ad).referans
-    return gosterim.sinir_geojson(referans.gercek & referans.kapsam, SENARYOLAR[ad].izgara)
-
-
-@app.get("/api/yanginlar/{ad}/firms")
-def firms(ad: str) -> dict:
-    senaryo = _senaryo(ad)
-    return gosterim.firms_geojson(_ortam(ad).paket.tespitler, senaryo.tutusma_utc)
-
-
-@app.get("/api/yanginlar/{ad}/raster/{katman}")
-def raster(ad: str, katman: str) -> Response:
-    """Harita ızgarasında ham dizi (satır sırasıyla, küçük-sonlu). Boyut: `/api/yanginlar/{ad}`."""
-    _senaryo(ad)
-    if katman not in RASTER_KATMANLARI:
-        raise HTTPException(404, f"Bilinmeyen katman: {katman}")
-    surum = 0.0
-    if katman == "model_toa":
-        yol = _web_dizini(ad) / "model_toa.tif"
-        if not yol.exists():
-            raise HTTPException(404, "Henüz simülasyon çalıştırılmadı.")
-        surum = yol.stat().st_mtime
-    harita = _harita(ad)
-    return Response(
-        _raster_baytlari(ad, katman, surum),
-        media_type="application/octet-stream",
-        headers={
-            "X-Veri-Turu": "uint8" if katman == "gercek" else "uint16",
-            "X-Genislik": str(harita.genislik),
-            "X-Yukseklik": str(harita.yukseklik),
-        },
-    )
-
-
-@app.get("/api/yanginlar/{ad}/sonuc")
-def sonuc(ad: str) -> dict:
-    _senaryo(ad)
-    yol = _web_dizini(ad) / "sonuc.json"
-    if not yol.exists():
-        raise HTTPException(404, "Henüz simülasyon çalıştırılmadı.")
-    return json.loads(yol.read_text())
-
-
-@app.post("/api/yanginlar/{ad}/simulasyon")
-def simulasyon(ad: str, calisma: int = Query(20, ge=1, le=EN_FAZLA_CALISMA)) -> dict:
+def _simulasyon_calistir(ad: str, calisma: int = 20) -> dict:
     """Güncel modeli (`GUNCEL_MODEL`) `calisma` tohumla çalıştırır, topluluk TOA'sını ve ölçütleri kaydeder."""
     senaryo = _senaryo(ad)
     if not _simulasyon_kilidi.acquire(blocking=False):
@@ -367,7 +244,7 @@ def _guncel_olay_paketi(ad: str) -> olay.OlayPaketi:
     d = _web_dizini(ad)
     # Olasılık rasterı Adım 7'de eklendi; eski simülasyonlarda yok, o zaman yeniden çalıştırılır.
     if not all((d / f).exists() for f in ("model_toa.tif", "model_olasilik.tif", "sonuc.json")):
-        simulasyon(ad, calisma=20)
+        _simulasyon_calistir(ad, calisma=20)
     return _olay_paketi(ad, (d / "model_toa.tif").stat().st_mtime)
 
 
@@ -385,7 +262,7 @@ def olay_bandi(ad: str, bant: str) -> Response:
         raise HTTPException(404, f"Bilinmeyen bant: {bant}")
     veri = _guncel_olay_paketi(ad).bantlar[bant]
     if bant in ("model_toa", "firms_toa"):
-        veri = gosterim.dakika_kodla(veri)
+        veri = olay.dakika_kodla(veri)
     elif bant in ("gercek", "olasilik", "siddet"):
         veri = np.round(np.nan_to_num(veri, nan=0.0) * 255).astype(np.uint8)
     elif bant == "yukseklik":

@@ -43,6 +43,15 @@ SIRT_EN_AZ_HA = 50.0
 SIRT_OLAY_SAYISI = 2
 HIZLI_BUYUME_SAYISI = 3
 HIZLI_BUYUME_ARALIK_SAAT = 6
+YOK = np.iinfo(np.uint16).max  # uint16 zaman rasterlarında "yanmadı / veri yok"
+
+
+def dakika_kodla(dakika: np.ndarray) -> np.ndarray:
+    """Dakika cinsinden zaman rasterını uint16'ya çevirir: NaN → YOK, negatif → 0."""
+    sonuc = np.full(dakika.shape, YOK, dtype=np.uint16)
+    var = np.isfinite(dakika)
+    sonuc[var] = np.clip(np.round(dakika[var]), 0, YOK - 1)
+    return sonuc
 
 
 @dataclass
