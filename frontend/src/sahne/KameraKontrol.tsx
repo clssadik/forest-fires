@@ -31,6 +31,10 @@ const UCUS_MS = 1200
 const DONUS_MS = 450
 const EN_DIK = 0.12 // rad; tepeden bakışa en fazla bu kadar yaklaşılır
 const EN_EGIK = Math.PI * 0.46 // MapControls'taki maxPolarAngle ile aynı
+/** 3B'de bakılan noktaya en yakın uzaklık (km): ağaçlar tek tek seçilsin. */
+const EN_YAKIN_KM = 0.35
+/** Kameranın altındaki zeminden en az yüksekliği (sahne birimi): yamaçların içine girmesin. */
+const ZEMIN_PAYI = 0.06
 
 const yumusat = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
@@ -156,6 +160,15 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
       }
     }
 
+    // Yakın ve alçak bakışta kamera yamacın içine girmesin: zeminin üstüne itilir.
+    if (camera instanceof PerspektifKamera) {
+      const taban = veri.araziY(camera.position.x, camera.position.z) + ZEMIN_PAYI
+      if (camera.position.y < taban) {
+        camera.position.y = taban
+        kontrol?.update()
+      }
+    }
+
     let zoom = 1
     let pikselBasinaM = 1
     if (camera instanceof PerspektifKamera) {
@@ -215,7 +228,7 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
         screenSpacePanning={false}
         zoomToCursor
         maxPolarAngle={Math.PI * 0.46}
-        minDistance={2}
+        minDistance={EN_YAKIN_KM}
         maxDistance={70}
       />
     </>
