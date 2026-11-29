@@ -28,6 +28,7 @@ function UniformGuncelleyici({ veri }: { veri: OlayVerisi }) {
   useFrame((_, dt) => {
     U.uHataEsik.value = veri.bilgi.model.esit_alan_esik_dk / 60
     U.uVarisUst.value = Math.max(veri.enGecVarisSaat, 1)
+    U.uYanginOlcegi.value = veri.yanginOlcegi
     U.uZaman.value += Math.min(dt, 0.1)
     const t = useZaman.getState().t
     const tutusmaMs = veri.tutusmaMs
@@ -94,7 +95,7 @@ export function Sahne({ veri }: { veri: OlayVerisi }) {
       <UniformGuncelleyici veri={veri} />
       <KameraKontrol veri={veri} />
       <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.92} luminanceSmoothing={0.15} />
+        <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.95} luminanceSmoothing={0.18} />
       </EffectComposer>
     </Canvas>
   )

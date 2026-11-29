@@ -81,12 +81,19 @@ export function Gokyuzu({ veri }: { veri: OlayVerisi }) {
     if (isik) {
       if (g.yukseklik > -4) durum.isikYonu.copy(durum.yon)
       else durum.isikYonu.set(-durum.yon.x, Math.max(-durum.yon.y, 0.6), -durum.yon.z).normalize()
-      // Ufka çok yakın ışık arazide uzun, gerçekdışı gölge çizgileri bırakır.
-      durum.isikYonu.y = Math.max(durum.isikYonu.y, 0.12)
+      // Çok dik öğle güneşi kabartmayı düzleştirir, çok yatay ışık arazide sert karanlık bırakır.
+      const yatay = Math.hypot(durum.isikYonu.x, durum.isikYonu.z)
+      if (yatay > 1e-4) {
+        const hedefY = Math.min(Math.max(durum.isikYonu.y, 0.24), 0.66)
+        const hedefYatay = Math.sqrt(1 - hedefY * hedefY)
+        durum.isikYonu.x = (durum.isikYonu.x / yatay) * hedefYatay
+        durum.isikYonu.z = (durum.isikYonu.z / yatay) * hedefYatay
+        durum.isikYonu.y = hedefY
+      }
       durum.isikYonu.normalize()
       isik.position.copy(durum.isikYonu).multiplyScalar(100)
       isik.color.copy(r.isik)
-      isik.intensity = r.isikSiddeti * (1 - durum.dumanli * 0.3)
+      isik.intensity = r.isikSiddeti * (1 - durum.dumanli * 0.25)
     }
     if (ortam.current) {
       ortam.current.color.copy(r.ortamGok)
@@ -94,12 +101,12 @@ export function Gokyuzu({ veri }: { veri: OlayVerisi }) {
       ortam.current.intensity = r.ortamSiddeti
     }
 
-    // Sis: bakılan noktaya uzaklıkla ölçeklenir; çevrenin uzak ucu her zaman sisin içinde.
+    // Sis: bakılan noktaya uzaklıkla ölçeklenir; uzak dağ sıraları katman katman ufukta erir.
     const hedef = (controls as unknown as { target?: Vector3 } | null)?.target
     const uzaklik = hedef ? camera.position.distanceTo(hedef) : 25
     if (kip === '3B') {
-      durum.sis.near = uzaklik * (1.6 - durum.dumanli * 0.3) + 10
-      durum.sis.far = uzaklik * 1.5 + 140 - durum.dumanli * 20
+      durum.sis.near = uzaklik * (1.15 - durum.dumanli * 0.25) + 4
+      durum.sis.far = uzaklik * 2.2 + 65 - durum.dumanli * 15
     } else {
       durum.sis.near = 1000
       durum.sis.far = 2000

@@ -50,6 +50,8 @@ export const yanginUniformlari = {
   uDuman: { value: 0 },
   /** Gece 0–1. */
   uGece: { value: 0 },
+  /** Yangının Manavgat'a göre boyu (0,4–1): alev ve duman büyüklüğünü ölçekler. */
+  uYanginOlcegi: { value: 1 },
   uGurultu: { value: gurultuDokusu },
   /** Karenin örtü oranları (1: orman, maki, tarım, su; 2: ot, yapı, çıplak) ve yüksekliği (m). */
   uZemin1: { value: null as Texture | null },
@@ -206,34 +208,34 @@ vec2 zeminEgim = vec2(
   texture2D(uZeminH, hUv + vec2(0.0, ad.y)).r - texture2D(uZeminH, hUv - vec2(0.0, ad.y)).r
 ) / hucreM * ince;
 float dik = mix(vEgim * 3.0, length(zeminEgim), ince);
-float cukur = (textureLod(uZeminH, hUv, 3.0).r - hM) * ince;
+float cukur = ((textureLod(uZeminH, hUv, 2.0).r - hM) * 0.55 + (textureLod(uZeminH, hUv, 4.0).r - hM) * 0.45) * ince;
 
-// Yüzeyler (doğrusal renk)
+// Yüzeyler (doğrusal renk): sıcak, açık kireçtaşı/toprak tabanı koyu çamları ve yanığı ayırır
 float tepeKume = smoothstep(0.35, 0.7, n3 * 0.6 + n2 * 0.4);
-vec3 ormanRengi = mix(vec3(0.03, 0.055, 0.022), vec3(0.075, 0.115, 0.04), tepeKume) * (0.75 + 0.5 * n1);
-vec3 makiRengi = mix(vec3(0.17, 0.17, 0.08), vec3(0.075, 0.1, 0.045), smoothstep(0.4, 0.65, n3));
-vec3 otRengi = mix(vec3(0.42, 0.33, 0.17), vec3(0.3, 0.26, 0.13), n2);
+vec3 ormanRengi = mix(vec3(0.032, 0.06, 0.025), vec3(0.085, 0.13, 0.045), tepeKume) * (0.78 + 0.44 * n1);
+vec3 makiRengi = mix(vec3(0.24, 0.22, 0.12), vec3(0.11, 0.14, 0.065), smoothstep(0.4, 0.65, n3));
+vec3 otRengi = mix(vec3(0.52, 0.43, 0.25), vec3(0.39, 0.33, 0.19), n2);
 
 // Tarla parselleri: döndürülmüş ızgarada her parsele ayrı ürün tonu, ince ekim çizgileri
 vec2 pp = mat2(0.86, -0.5, 0.5, 0.86) * (yp + buk * 0.5);
 vec2 parsel = floor(pp * vec2(3.2, 5.6));
 float urun = fract(sin(dot(parsel, vec2(127.1, 311.7))) * 43758.5453);
-vec3 tarlaRengi = urun < 0.35 ? vec3(0.4, 0.3, 0.16) : urun < 0.6 ? vec3(0.16, 0.21, 0.08) : urun < 0.85 ? vec3(0.29, 0.2, 0.12) : vec3(0.47, 0.4, 0.24);
+vec3 tarlaRengi = urun < 0.35 ? vec3(0.46, 0.36, 0.2) : urun < 0.6 ? vec3(0.2, 0.25, 0.11) : urun < 0.85 ? vec3(0.35, 0.26, 0.16) : vec3(0.54, 0.46, 0.29);
 vec2 parselIci = fract(pp * vec2(3.2, 5.6));
 float sinir = smoothstep(0.0, 0.05, min(min(parselIci.x, 1.0 - parselIci.x), min(parselIci.y, 1.0 - parselIci.y)));
 tarlaRengi *= (0.86 + 0.14 * sinir) * (0.93 + 0.07 * sin(pp.x * 260.0 + urun * 40.0));
 
-vec3 yapiRengi = mix(vec3(0.33, 0.31, 0.29), vec3(0.5, 0.42, 0.36), step(0.5, n3)) * (0.75 + 0.5 * step(0.45, yGurultu(yp * 120.0)));
+vec3 yapiRengi = mix(vec3(0.38, 0.36, 0.33), vec3(0.54, 0.46, 0.4), step(0.5, n3)) * (0.75 + 0.5 * step(0.45, yGurultu(yp * 120.0)));
 float katmanlar = 0.86 + 0.14 * sin(vDunya.y * 160.0 + n1 * 14.0 + n2 * 6.0);
-vec3 kayaRengi = vec3(0.46, 0.42, 0.36) * katmanlar * (0.8 + 0.4 * n3);
+vec3 kayaRengi = vec3(0.54, 0.49, 0.42) * katmanlar * (0.82 + 0.36 * n3);
 
 float toplam = max(o1.r + o1.g + o1.b + o2.r + o2.g + o2.b, 0.001);
 vec3 boyanan = (ormanRengi * o1.r + makiRengi * o1.g + tarlaRengi * o1.b + otRengi * o2.r + yapiRengi * o2.g + kayaRengi * o2.b) / toplam;
 
-// Dik yamaçta kaya açılır, yükseklerde bitki seyrelir, derelerde koyulaşır
-boyanan = mix(boyanan, kayaRengi, smoothstep(0.75, 1.3, dik + (n2 - 0.5) * 0.3) * (1.0 - o2.g) * 0.75);
-boyanan *= 0.8 + 0.4 * makro;
-boyanan *= 1.0 - clamp(cukur / 45.0, -0.22, 0.42);
+// Dik yamaçta kaya açılır, yükseklerde bitki seyrelir, derelerde ortam kapanması koyulaşır
+boyanan = mix(boyanan, kayaRengi, smoothstep(0.65, 1.2, dik + (n2 - 0.5) * 0.3) * (1.0 - o2.g) * 0.78);
+boyanan *= 0.84 + 0.34 * makro;
+boyanan *= 1.0 - clamp(cukur / 36.0, -0.26, 0.48);
 renk = mix(renk, boyanan, zeminGuc);
 
 // Su: kıyıda sığ turkuaz, açıkta koyu; kıyı çizgisinde köpük. Oran dokusu kıyıyı yumuşak verir
@@ -335,8 +337,8 @@ roughnessFactor = mix(roughnessFactor, 0.12, suM);`,
   float det = dot(sx, r1);
   vec3 grad = sign(det) * (dFdx(kabarti) * r1 + dFdy(kabarti) * r2);
   normal = normalize(abs(det) * normal - grad);
-  // 30 m eğim ışığa girer; 2B'de de sırtlar seçilsin diye en az 0,8 abartı kalır
-  float abarti = max(2.0 * uKabartma, 0.8);
+  // 30 m eğim ışığa girer; 2B'de de sırtlar seçilsin diye en az 0,9 abartı kalır
+  float abarti = max(2.6 * uKabartma, 0.9);
   vec3 zeminNormali = normalize(vec3(-zeminEgim.x * abarti, 1.0, -zeminEgim.y * abarti));
   normal = normalize(mix(normal, (viewMatrix * vec4(zeminNormali, 0.0)).xyz, ince * (1.0 - suM)));
 }`,
@@ -349,13 +351,15 @@ float fres = 0.03 + 0.97 * pow(1.0 - max(dot(normal, normalize(vViewPosition)), 
 totalEmissiveRadiance += mix(uUfuk, uGok, 0.35) * fres * suM * 0.85;
 // Tematik renkler gece de okunsun
 totalEmissiveRadiance += duzRenk * uGece * 0.45;
-float parca = smoothstep(0.25, 0.65, yGurultu(yp * 2.2 + 3.7));
-float cephe = yandi * exp(-max(yas, 0.0) / 0.5) * (0.35 + 0.65 * parca);
-float kor = yandi * smoothstep(8.0, 0.0, yas) * smoothstep(0.7, 0.85, n3) * step(0.5, n2) * (0.4 + 0.6 * parca);
-totalEmissiveRadiance += vec3(1.0, 0.28, 0.05) * (cephe * (1.2 + 2.0 * n3) + kor * 0.45) * uYayilim;
+float parca = smoothstep(0.22, 0.68, yGurultu(yp * 2.6 + 3.7));
+float cepheDar = yandi * exp(-max(yas, 0.0) / 0.28) * (0.45 + 0.55 * parca);
+float cepheGenis = yandi * exp(-max(yas, 0.0) / 0.85) * (0.35 + 0.65 * parca);
+float kor = yandi * smoothstep(10.0, 0.0, yas) * smoothstep(0.62, 0.84, n3 * 0.7 + n2 * 0.3) * (0.45 + 0.55 * parca);
+vec3 cepheRengi = vec3(1.0, 0.52, 0.1) * cepheDar * (1.35 + 1.4 * n3) + vec3(1.0, 0.22, 0.03) * (cepheGenis * (0.7 + 1.0 * n3) + kor * 0.75);
+totalEmissiveRadiance += cepheRengi * uYayilim;
 // Alevin yere vuran ışığı: cephenin iki yanında, titreyerek; zemin rengiyle çarpılır, gece güçlenir
-float atesIsigi = modelde * exp(-abs(yas) / 0.8) * (0.7 + 0.5 * yGurultu(yp * 5.0 + uZaman * 0.8));
-totalEmissiveRadiance += renk * vec3(1.0, 0.42, 0.14) * atesIsigi * (0.5 + 1.8 * uGece) * uYayilim;`,
+float atesIsigi = modelde * exp(-abs(yas) / 0.75) * (0.7 + 0.5 * yGurultu(yp * 5.0 + uZaman * 0.8));
+totalEmissiveRadiance += renk * vec3(1.0, 0.42, 0.14) * atesIsigi * (0.45 + 1.6 * uGece) * uYayilim;`,
     )
 }
 

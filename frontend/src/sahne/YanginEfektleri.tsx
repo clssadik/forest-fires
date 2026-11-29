@@ -47,6 +47,7 @@ uniform vec3 uGunesYonu;
 uniform vec3 uIsikRengi;
 uniform vec3 uOrtamRengi;
 uniform float uGece;
+uniform float uYanginOlcegi;
 `
 
 const ALEV_VERTEX = /* glsl */ `
@@ -66,8 +67,9 @@ void main() {
   vGuc = guc;
   vRastgele = aRastgele;
   if (guc < 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float olcek = mix(0.42, 1.0, uYanginOlcegi);
   float titreme = 0.85 + 0.15 * sin(uZaman * (9.0 + aRastgele * 5.0) + aRastgele * 40.0);
-  float boy = (0.12 + 0.2 * aRastgele * aRastgele) * (0.45 + 0.55 * guc) * titreme;
+  float boy = (0.065 + 0.11 * aRastgele * aRastgele) * olcek * (0.45 + 0.55 * guc) * titreme;
   vec3 merkez = aMerkez;
   merkez.y *= uKabartma;
   // Silindirik ilan: hep dik, kameraya döner
@@ -102,11 +104,10 @@ void main() {
   float sicaklik = smoothstep(0.15, 0.85, yogun);
   vec3 renk = mix(vec3(0.55, 0.05, 0.0), vec3(1.0, 0.33, 0.03), smoothstep(0.0, 0.4, sicaklik));
   renk = mix(renk, vec3(1.0, 0.72, 0.28), smoothstep(0.45, 0.85, sicaklik));
-  float a = alev * vGuc * 0.9;
-  // Önceden çarpılmış renk: gece eklemeli (karanlıkta parlar), gündüz zemini örter; aydınlık
-  // zemine eklenen turuncu beyaza kaçıp kayboluyordu.
-  float ortu = (1.0 - uGece) * 0.85;
-  gl_FragColor = vec4(renk * (0.45 + 0.5 * sicaklik) * a * mix(1.3, 1.0, uGece), a * ortu);
+  float a = alev * vGuc * 0.78;
+  // Önceden çarpılmış renk: gece kısmen eklemeli (aşırı beyazlamadan parlar), gündüz zemini örter.
+  float ortu = mix(0.85, 0.28, uGece);
+  gl_FragColor = vec4(renk * (0.45 + 0.5 * sicaklik) * a * mix(1.25, 0.95, uGece), a * ortu);
 }
 `
 
@@ -137,14 +138,15 @@ void main() {
   vYas = f;
   float alevli = smoothstep(-0.02, 0.06, yas) * (1.0 - smoothstep(aSure * 0.35, aSure, yas));
   vKizil = alevli * pow(1.0 - f, 4.0);
-  // Yükselir, yukarıda rüzgârla daha çok sürüklenir, büyür
-  float h = (1.4 + 1.8 * aRastgele) * pow(f, 0.75) * (0.5 + 0.5 * yogunluk);
+  // Yükselir, yukarıda rüzgârla daha çok sürüklenir, büyür; küçük yangında aynı oranda küçülür
+  float olcek = mix(0.42, 1.0, uYanginOlcegi);
+  float h = (1.0 + 1.3 * aRastgele) * olcek * pow(f, 0.75) * (0.5 + 0.5 * yogunluk);
   vec3 merkez = aMerkez;
   merkez.y *= uKabartma;
-  vec3 p = merkez + vec3(0.0, 0.05 + h, 0.0);
-  p.xz += uRuzgar * (0.3 + 4.5 * pow(f, 1.4));
-  p.xz += vec2(sin(aRastgele * 31.0 + f * 3.0), cos(aRastgele * 17.0 + f * 2.0)) * 0.15 * f;
-  float boy = (0.22 + 1.7 * f) * (0.6 + 0.8 * aRastgele);
+  vec3 p = merkez + vec3(0.0, 0.04 * olcek + h, 0.0);
+  p.xz += uRuzgar * (0.25 + 3.4 * pow(f, 1.4)) * olcek;
+  p.xz += vec2(sin(aRastgele * 31.0 + f * 3.0), cos(aRastgele * 17.0 + f * 2.0)) * 0.12 * olcek * f;
+  float boy = (0.16 + 1.05 * f) * olcek * (0.6 + 0.75 * aRastgele);
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   // Kameranın içine giren bulut ekranı kaplamasın
   vAlfa = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.5, 1.0, f)) * yogunluk * smoothstep(boy * 0.6, boy * 2.5, -mvPosition.z);
@@ -185,8 +187,8 @@ void main() {
   vec3 renk = taban * (uOrtamRengi * 0.5 + uIsikRengi * (0.2 + 0.9 * isik));
   // Alttan alev ışığı
   renk += vec3(1.0, 0.35, 0.06) * vKizil * smoothstep(0.6, -0.8, q.y) * 0.8;
-  // Gündüz daha ince: altındaki alevler ve tespitler görünsün
-  gl_FragColor = vec4(renk, yogun * kenar * mix(0.6, 1.0, uGece));
+  // İnce, saydam duman: altındaki arazi, sırtlar ve yayılım çizgileri okunur kalsın
+  gl_FragColor = vec4(renk, yogun * kenar * mix(0.32, 0.52, uGece));
   #include <fog_fragment>
 }
 `
