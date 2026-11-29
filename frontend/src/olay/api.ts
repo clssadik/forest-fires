@@ -1,4 +1,5 @@
 /** Olay ekranı uç noktaları (backend/src/orman/olay.py, api.py) ve yanıt tipleri. */
+import { DataUtils } from 'three'
 
 export class ApiHatasi extends Error {
   durum: number
@@ -185,6 +186,29 @@ export async function sahneDosyasi(ad: string, dosya: string) {
   const yanit = await fetch(`/api/yanginlar/${ad}/sahne/${dosya}.bin`)
   if (!yanit.ok) throw new ApiHatasi(yanit.status, dosya)
   return yanit.arrayBuffer()
+}
+
+/** Karenin 30 m yüksekliği: ham float16 (doku için) ve çözülmüş metre (örgü ve yükseklik sorguları için). */
+export interface ZeminYuksekligi {
+  ham: Uint16Array
+  veri: Float32Array
+  satir: number
+  sutun: number
+}
+
+/** Karenin ince yüksekliği: alınamazsa arazi kaba ızgarayla kalır. */
+export async function zeminYuksekligi(ad: string, sahne: OlayBilgisi['sahne']): Promise<ZeminYuksekligi | null> {
+  if (!sahne) return null
+  try {
+    const ham = new Uint16Array(await sahneDosyasi(ad, 'zemin_yukseklik'))
+    const { satir, sutun } = sahne.zemin
+    if (ham.length !== satir * sutun) return null
+    const veri = new Float32Array(ham.length)
+    for (let i = 0; i < ham.length; i++) veri[i] = DataUtils.fromHalfFloat(ham[i])
+    return { ham, veri, satir, sutun }
+  } catch {
+    return null
+  }
 }
 
 /** Çevredeki gerçek arazi: alınamazsa çevre sahte araziyle kalır. */

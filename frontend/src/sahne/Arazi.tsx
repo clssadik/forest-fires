@@ -11,7 +11,6 @@ import {
   RedFormat,
 } from 'three'
 import { useOlay } from '../durum/olay'
-import * as api from '../olay/api'
 import { YOK } from '../olay/api'
 import { ORTU_RENKLERI } from './tematikRenkler'
 import { ORMAN_YOGUNLUGU, ORTU_SIRASI, sahneY, type OlayVerisi, type OrtuSinifi } from '../olay/veri'
@@ -81,115 +80,194 @@ function yukseklikDokusu(dizi: Uint16Array, sutun: number, satir: number) {
   return doku
 }
 
-/** Zeminin 30 m yükseklik dokusunu ortak uniform'a yükler (yalnız ışık ve eğim); yangın değişince bırakır. */
+/** Zeminin 30 m yükseklik dokusunu ortak uniform'a yükler (ışık ve eğim); yangın değişince bırakır. */
 function useZeminYuksekligi(veri: OlayVerisi) {
   useEffect(() => {
-    let iptal = false
-    let doku: DataTexture | null = null
-    const { ad, sahne } = veri.bilgi
     U.uSahneBoyu.value.set(veri.genislikKm, veri.yukseklikKm)
-    if (sahne) {
-      const { satir, sutun } = sahne.zemin
-      api
-        .sahneDosyasi(ad, 'zemin_yukseklik')
-        .then((yukseklik) => {
-          if (iptal) return
-          doku = yukseklikDokusu(new Uint16Array(yukseklik), sutun, satir)
-          U.uZeminH.value = doku
-          U.uZeminAdim.value.set(1 / sutun, 1 / satir)
-          U.uZeminVar.value = 1
-        })
-        .catch(() => {})
-    }
+    const ince = veri.inceYukseklik
+    if (!ince) return
+    const doku = yukseklikDokusu(ince.ham, ince.sutun, ince.satir)
+    U.uZeminH.value = doku
+    U.uZeminAdim.value.set(1 / ince.sutun, 1 / ince.satir)
+    U.uZeminVar.value = 1
     return () => {
-      iptal = true
       U.uZeminVar.value = 0
       U.uZeminH.value = null
-      doku?.dispose()
+      doku.dispose()
     }
   }, [veri])
+}
+
+/** Satır sırasıyla dizili köşe ızgarasının üçgen indisleri. */
+function izgaraIndisi(satir: number, sutun: number) {
+  const indis = new Uint32Array((satir - 1) * (sutun - 1) * 6)
+  let p = 0
+  for (let i = 0; i < satir - 1; i++) {
+    for (let j = 0; j < sutun - 1; j++) {
+      const a = i * sutun + j
+      const b = a + 1
+      const d = a + sutun
+      const e = d + 1
+      indis.set([a, d, b, b, d, e], p)
+      p += 6
+    }
+  }
+  return indis
+}
+
+/**
+ * Görünen arazi örgüsü. İnce (30 m) yükseklik varsa köşeler kaba hücrenin yarısı aralıkla (Manavgat'ta
+ * 75 m) dizilir ve yükseklik ondan okunur; yoksa köşeler kaba hücre merkezleridir. Model ve gözlem
+ * değerleri kaba ızgaradan bilineer okunur. Yanmayan komşusu olan köşede varış zamanı
+ * karıştırılmaz (en yakın hücre), yoksa cephe yanmayan hücreye doğru yayılırdı.
+ */
+function araziGeometrisi(veri: OlayVerisi) {
+  const bol = veri.inceYukseklik ? 2 : 1
+  const adim = veri.hucreKm / bol
+  const satir = veri.satir * bol
+  const sutun = veri.sutun * bol
+  const n = satir * sutun
+  const { r } = veri
+  const konum = new Float32Array(n * 3)
+  const renk = new Float32Array(n * 3)
+  const toa = new Float32Array(n)
+  const yandi = new Float32Array(n)
+  const gercek = new Float32Array(n)
+  const olasilik = new Float32Array(n)
+  const firms = new Float32Array(n)
+  const firmsVar = new Float32Array(n)
+  const siddet = new Float32Array(n)
+  const ortuRengi = new Float32Array(n * 3)
+  const orman = new Float32Array(n)
+  const su = new Float32Array(n)
+  const c = new Color()
+  const tema = new Color()
+  const gecici = new Color()
+  const yM = (x: number, z: number) => veri.yukseklikM(x, z)
+  const agirlik = [0, 0, 0, 0]
+  const komsu = [0, 0, 0, 0]
+  const zaman = (dizi: Uint16Array, en: number) => {
+    let toplam = 0
+    for (let q = 0; q < 4; q++) {
+      if (dizi[komsu[q]] === YOK) return dizi[en] === YOK ? -1 : dizi[en] / 60
+      toplam += (dizi[komsu[q]] / 60) * agirlik[q]
+    }
+    return toplam
+  }
+  for (let i = 0; i < satir; i++) {
+    for (let j = 0; j < sutun; j++) {
+      const k = i * sutun + j
+      const x = (j + 0.5) * adim - veri.genislikKm / 2
+      const z = (i + 0.5) * adim - veri.yukseklikKm / 2
+      const { k00, k01, k10, k11, a, b } = veri.komsular(x, z)
+      komsu[0] = k00
+      komsu[1] = k01
+      komsu[2] = k10
+      komsu[3] = k11
+      agirlik[0] = (1 - a) * (1 - b)
+      agirlik[1] = (1 - a) * b
+      agirlik[2] = a * (1 - b)
+      agirlik[3] = a * b
+      const en = komsu[agirlik.indexOf(Math.max(...agirlik))]
+      c.setRGB(0, 0, 0)
+      tema.setRGB(0, 0, 0)
+      let suOran = 0
+      let ormanOran = 0
+      let g = 0
+      let o = 0
+      let sd = 0
+      for (let q = 0; q < 4; q++) {
+        const kq = komsu[q]
+        const w = agirlik[q]
+        const ortu = ORTU_SIRASI[r.ortu[kq]] ?? 'diger'
+        c.add(gecici.copy(ORTU_RENGI[ortu]).multiplyScalar(w))
+        const t = ORTU_RENKLERI[ortu]
+        if (t) tema.add(gecici.set(t).multiplyScalar(w))
+        if (ortu === 'su') suOran += w
+        ormanOran += ORMAN_YOGUNLUGU[ortu] * w
+        g += r.gercek[kq] * w
+        o += r.olasilik[kq] * w
+        sd += r.siddet[kq] * w
+      }
+      const h = veri.yukseklikM(x, z)
+      const suMu = suOran > 0.5
+      konum.set([x, suMu ? Math.max(sahneY(h), 0) : sahneY(h), z], k * 3)
+      const { egim } = veri.egimVeBaki(x, z)
+      zeminRengi(c, c, h, egim, cukurluk(yM, x, z), suMu).toArray(renk, k * 3)
+      tema.toArray(ortuRengi, k * 3)
+      su[k] = suOran
+      orman[k] = ormanOran
+      gercek[k] = g / 255
+      olasilik[k] = o / 255
+      siddet[k] = sd / 255
+      const model = zaman(r.modelToa, en)
+      toa[k] = model < 0 ? YANMADI_SAAT : model
+      yandi[k] = model < 0 ? 0 : 1
+      const f = zaman(r.firmsToa, en)
+      firms[k] = f < 0 ? YANMADI_SAAT : f
+      firmsVar[k] = f < 0 ? 0 : 1
+    }
+  }
+  const geo = new BufferGeometry()
+  geo.setIndex(new BufferAttribute(izgaraIndisi(satir, sutun), 1))
+  geo.setAttribute('position', new BufferAttribute(konum, 3))
+  geo.setAttribute('color', new BufferAttribute(renk, 3))
+  geo.setAttribute('aToa', new BufferAttribute(toa, 1))
+  geo.setAttribute('aYandi', new BufferAttribute(yandi, 1))
+  geo.setAttribute('aGercek', new BufferAttribute(gercek, 1))
+  geo.setAttribute('aOlasilik', new BufferAttribute(olasilik, 1))
+  geo.setAttribute('aFirms', new BufferAttribute(firms, 1))
+  geo.setAttribute('aFirmsVar', new BufferAttribute(firmsVar, 1))
+  geo.setAttribute('aSiddet', new BufferAttribute(siddet, 1))
+  geo.setAttribute('aOrtuRengi', new BufferAttribute(ortuRengi, 3))
+  geo.setAttribute('aOrman', new BufferAttribute(orman, 1))
+  geo.setAttribute('aSu', new BufferAttribute(su, 1))
+  geo.computeVertexNormals()
+  geo.computeBoundingSphere()
+  return geo
+}
+
+/** İmleç için kaba örgü (kaba hücre merkezleri): sık örgüde her fare hareketinde ışın atmak pahalı. */
+function isinGeometrisi(veri: OlayVerisi) {
+  const { satir, sutun } = veri
+  const konum = new Float32Array(satir * sutun * 3)
+  for (let i = 0; i < satir; i++) {
+    for (let j = 0; j < sutun; j++) {
+      const { x, z } = veri.hucreKonumu(i, j)
+      konum.set([x, veri.araziY(x, z), z], (i * sutun + j) * 3)
+    }
+  }
+  const geo = new BufferGeometry()
+  geo.setIndex(new BufferAttribute(izgaraIndisi(satir, sutun), 1))
+  geo.setAttribute('position', new BufferAttribute(konum, 3))
+  geo.computeBoundingSphere()
+  return geo
 }
 
 /** Gerçek DEM'den arazi örgüsü; köşe başına model varışı, gerçek yanık, olasılık, FIRMS taşır. */
 export function Arazi({ veri }: { veri: OlayVerisi }) {
   const imlecAyarla = useOlay((d) => d.imlecAyarla)
   useZeminYuksekligi(veri)
-  const geometri = useMemo(() => {
-    const { satir, sutun, r } = veri
-    const n = satir * sutun
-    const konum = new Float32Array(n * 3)
-    const renk = new Float32Array(n * 3)
-    const toa = new Float32Array(n)
-    const yandi = new Float32Array(n)
-    const gercek = new Float32Array(n)
-    const olasilik = new Float32Array(n)
-    const firms = new Float32Array(n)
-    const firmsVar = new Float32Array(n)
-    const siddet = new Float32Array(n)
-    const ortuRengi = new Float32Array(n * 3)
-    const orman = new Float32Array(n)
-    const su = new Float32Array(n)
-    const c = new Color()
-    const yM = (x: number, z: number) => veri.yukseklikM(x, z)
-    for (let i = 0; i < satir; i++) {
-      for (let j = 0; j < sutun; j++) {
-        const k = i * sutun + j
-        const { x, z } = veri.hucreKonumu(i, j)
-        const h = r.yukseklik[k]
-        const ortu = ORTU_SIRASI[r.ortu[k]] ?? 'diger'
-        konum.set([x, ortu === 'su' ? Math.max(sahneY(h), 0) : sahneY(h), z], k * 3)
-        const { egim } = veri.egimVeBaki(x, z)
-        zeminRengi(c, ORTU_RENGI[ortu], h, egim, cukurluk(yM, x, z), ortu === 'su').toArray(renk, k * 3)
-        su[k] = ortu === 'su' ? 1 : 0
-        const model = r.modelToa[k]
-        toa[k] = model === YOK ? YANMADI_SAAT : model / 60
-        yandi[k] = model === YOK ? 0 : 1
-        gercek[k] = r.gercek[k] / 255
-        olasilik[k] = r.olasilik[k] / 255
-        firms[k] = r.firmsToa[k] === YOK ? YANMADI_SAAT : r.firmsToa[k] / 60
-        firmsVar[k] = r.firmsToa[k] === YOK ? 0 : 1
-        siddet[k] = r.siddet[k] / 255
-        const tema = ORTU_RENKLERI[ortu]
-        if (tema) c.set(tema).toArray(ortuRengi, k * 3)
-        orman[k] = ORMAN_YOGUNLUGU[ortu]
-      }
-    }
-    const indis = new Uint32Array((satir - 1) * (sutun - 1) * 6)
-    let p = 0
-    for (let i = 0; i < satir - 1; i++) {
-      for (let j = 0; j < sutun - 1; j++) {
-        const a = i * sutun + j
-        const b = a + 1
-        const d = a + sutun
-        const e = d + 1
-        indis.set([a, d, b, b, d, e], p)
-        p += 6
-      }
-    }
-    const g = new BufferGeometry()
-    g.setIndex(new BufferAttribute(indis, 1))
-    g.setAttribute('position', new BufferAttribute(konum, 3))
-    g.setAttribute('color', new BufferAttribute(renk, 3))
-    g.setAttribute('aToa', new BufferAttribute(toa, 1))
-    g.setAttribute('aYandi', new BufferAttribute(yandi, 1))
-    g.setAttribute('aGercek', new BufferAttribute(gercek, 1))
-    g.setAttribute('aOlasilik', new BufferAttribute(olasilik, 1))
-    g.setAttribute('aFirms', new BufferAttribute(firms, 1))
-    g.setAttribute('aFirmsVar', new BufferAttribute(firmsVar, 1))
-    g.setAttribute('aSiddet', new BufferAttribute(siddet, 1))
-    g.setAttribute('aOrtuRengi', new BufferAttribute(ortuRengi, 3))
-    g.setAttribute('aOrman', new BufferAttribute(orman, 1))
-    g.setAttribute('aSu', new BufferAttribute(su, 1))
-    g.computeVertexNormals()
-    g.computeBoundingSphere()
-    return g
-  }, [veri])
+  const geometri = useMemo(() => araziGeometrisi(veri), [veri])
+  const isin = useMemo(() => isinGeometrisi(veri), [veri])
+  useEffect(
+    () => () => {
+      geometri.dispose()
+      isin.dispose()
+    },
+    [geometri, isin],
+  )
 
   const imlec = (e: ThreeEvent<PointerEvent>) => imlecAyarla({ x: e.point.x, z: e.point.z })
 
   return (
-    <mesh geometry={geometri} receiveShadow onPointerMove={imlec} onPointerOut={() => imlecAyarla(null)}>
-      <AraziMalzemesi />
-    </mesh>
+    <>
+      <mesh geometry={geometri} receiveShadow raycast={() => null}>
+        <AraziMalzemesi />
+      </mesh>
+      <mesh geometry={isin} onPointerMove={imlec} onPointerOut={() => imlecAyarla(null)}>
+        <meshBasicMaterial visible={false} />
+      </mesh>
+    </>
   )
 }

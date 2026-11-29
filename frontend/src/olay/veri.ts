@@ -1,4 +1,4 @@
-import type { HamOlay, OlayBilgisi, OlayRasterlari, OlayTuru } from './api'
+import type { HamOlay, OlayBilgisi, OlayRasterlari, OlayTuru, ZeminYuksekligi } from './api'
 import type { CevreYuksekligi } from '../sahne/cevre'
 import { YOK } from './api'
 
@@ -110,11 +110,19 @@ export class OlayVerisi {
   readonly r: OlayRasterlari
   /** Karenin çevresindeki gerçek yükseklik; eski pakette yok. */
   readonly cevreYuksekligi: CevreYuksekligi | null
+  /** Karenin 30 m yüksekliği; varsa yükseklik sorguları ve arazi örgüsü bunu kullanır. */
+  readonly inceYukseklik: ZeminYuksekligi | null
 
-  constructor(bilgi: OlayBilgisi, r: OlayRasterlari, cevreYuksekligi: CevreYuksekligi | null = null) {
+  constructor(
+    bilgi: OlayBilgisi,
+    r: OlayRasterlari,
+    cevreYuksekligi: CevreYuksekligi | null = null,
+    inceYukseklik: ZeminYuksekligi | null = null,
+  ) {
     this.bilgi = bilgi
     this.r = r
     this.cevreYuksekligi = cevreYuksekligi
+    this.inceYukseklik = inceYukseklik
     const g = bilgi.izgara
     this.satir = g.satir
     this.sutun = g.sutun
@@ -178,8 +186,40 @@ export class OlayVerisi {
     return this.indeks(x, z) >= 0
   }
 
-  /** Deniz seviyesine göre yükseklik (m), bilineer. */
+  /**
+   * Bir noktayı çevreleyen dört kaba hücre ve bilineer ağırlıkları: k00 sol üst, k01 sağ üst,
+   * k10 sol alt, k11 sağ alt; `a` satır, `b` sütun yönündeki kesir.
+   */
+  komsular(x: number, z: number) {
+    const { i, j } = this.ic(x, z)
+    const i0 = Math.floor(i)
+    const j0 = Math.floor(j)
+    const i1 = Math.min(i0 + 1, this.satir - 1)
+    const j1 = Math.min(j0 + 1, this.sutun - 1)
+    const s = this.sutun
+    return { k00: i0 * s + j0, k01: i0 * s + j1, k10: i1 * s + j0, k11: i1 * s + j1, a: i - i0, b: j - j0 }
+  }
+
+  /** Deniz seviyesine göre yükseklik (m), bilineer; ince yükseklik varsa 30 m'den. */
   yukseklikM(x: number, z: number): number {
+    const ince = this.inceYukseklik
+    if (ince) {
+      const hx = this.genislikKm / ince.sutun
+      const hz = this.yukseklikKm / ince.satir
+      const j = Math.min(Math.max((x + this.genislikKm / 2) / hx - 0.5, 0), ince.sutun - 1)
+      const i = Math.min(Math.max((z + this.yukseklikKm / 2) / hz - 0.5, 0), ince.satir - 1)
+      const i0 = Math.floor(i)
+      const j0 = Math.floor(j)
+      const i1 = Math.min(i0 + 1, ince.satir - 1)
+      const j1 = Math.min(j0 + 1, ince.sutun - 1)
+      const a = i - i0
+      const b = j - j0
+      const h = ince.veri
+      const s = ince.sutun
+      const ust = h[i0 * s + j0] * (1 - b) + h[i0 * s + j1] * b
+      const alt = h[i1 * s + j0] * (1 - b) + h[i1 * s + j1] * b
+      return ust * (1 - a) + alt * a
+    }
     const { i, j } = this.ic(x, z)
     const i0 = Math.floor(i)
     const j0 = Math.floor(j)
