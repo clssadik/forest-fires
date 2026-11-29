@@ -208,13 +208,14 @@ renk = mix(renk, renk * vec3(0.72, 0.5, 0.32), kavrulma * 0.8);
 
 // Yanmış alan (model)
 float yandi = step(0.0, yas) * modelde;
-vec3 kara = mix(vec3(0.03, 0.025, 0.022), vec3(0.11, 0.09, 0.08), n2 * 0.7 + n3 * 0.3);
+// Bordo-kahve yanık: kabartma ışıkla okunmaya devam eder
+vec3 kara = mix(vec3(0.07, 0.028, 0.02), vec3(0.16, 0.07, 0.045), n2 * 0.7 + n3 * 0.3);
 // Taze yanıkta kül lekeleri (açık gri), birkaç saat kızıl kor tonu
 kara = mix(kara, vec3(0.4, 0.38, 0.36), smoothstep(0.6, 0.85, n3 * 0.75 + n2 * 0.25) * 0.4);
 kara = mix(kara, vec3(0.16, 0.05, 0.025), smoothstep(6.0, 0.0, yas) * 0.35);
 // Zemin yanığın içinde okunur: taze yanık kömür gibi koyu, zamanla kül rengine döner
 float yanikTon = dot(renk, vec3(0.3, 0.59, 0.11));
-vec3 yanikTonu = mix(vec3(0.13, 0.115, 0.105), vec3(0.42, 0.39, 0.37), smoothstep(12.0, 72.0, yas));
+vec3 yanikTonu = mix(vec3(0.22, 0.095, 0.065), vec3(0.38, 0.22, 0.17), smoothstep(12.0, 72.0, yas));
 vec3 yanikZemin = vec3(yanikTon) * yanikTonu * (0.7 + 0.6 * n3) + kara * 0.3;
 kara = mix(kara, yanikZemin, 0.8);
 renk = mix(renk, kara, yandi * uYayilim);

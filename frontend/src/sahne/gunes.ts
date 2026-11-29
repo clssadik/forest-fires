@@ -57,9 +57,9 @@ const ANAHTARLAR: { y: number; tepe: string; ufuk: string; isik: string; s: numb
   { y: -8, tepe: '#0b1530', ufuk: '#2a2c48', isik: '#a9b4d8', s: 0.6, gok: '#7f8cb4', zemin: '#2a2428', o: 0.6 },
   { y: -2, tepe: '#1e3360', ufuk: '#b0604a', isik: '#e0906a', s: 0.9, gok: '#8a8eb0', zemin: '#3d3029', o: 0.62 },
   { y: 3, tepe: '#3a5f96', ufuk: '#f0a066', isik: '#ffab6b', s: 1.8, gok: '#a6a9c0', zemin: '#4f4033', o: 0.65 },
-  { y: 12, tepe: '#4a7cbc', ufuk: '#e6c7a4', isik: '#ffd9a8', s: 2.7, gok: '#c4cfdd', zemin: '#5e4e3b', o: 0.68 },
-  { y: 30, tepe: '#3d77c6', ufuk: '#bcd2e6', isik: '#fff1dc', s: 3.1, gok: '#dbe4ee', zemin: '#62513d', o: 0.7 },
-  { y: 90, tepe: '#2f6cc4', ufuk: '#aecbe6', isik: '#ffffff', s: 3.2, gok: '#e2eaf3', zemin: '#665540', o: 0.72 },
+  { y: 12, tepe: '#4a7cbc', ufuk: '#e6c7a4', isik: '#ffd9a8', s: 3.0, gok: '#c4cfdd', zemin: '#5e4e3b', o: 0.52 },
+  { y: 30, tepe: '#3d77c6', ufuk: '#bcd2e6', isik: '#fff1dc', s: 3.6, gok: '#dbe4ee', zemin: '#62513d', o: 0.46 },
+  { y: 90, tepe: '#2f6cc4', ufuk: '#aecbe6', isik: '#ffffff', s: 3.7, gok: '#e2eaf3', zemin: '#665540', o: 0.48 },
 ]
 
 const gecici = { a: new Color(), b: new Color() }

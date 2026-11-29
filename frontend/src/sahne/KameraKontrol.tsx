@@ -16,8 +16,8 @@ import type { OlayVerisi } from '../olay/veri'
  * (yalnızca belirgin değişimde, gereksiz yeniden çizimi önlemek için).
  */
 
-/** Açılışta kameranın bakılan noktaya göre konumu (km): kuzeybatıdan, sırtları ve ufku gösteren alçak açı. */
-const BASLANGIC_KAYMA = new Vector3(-13.5, 8.8, -13.5)
+/** Açılışta kameranın bakılan noktaya göre konumu (km): kuzeybatıdan, yangını ekrana dolduran yakın ve alçak açı. */
+const BASLANGIC_KAYMA = new Vector3(-8.5, 5.8, -8.5)
 const FOV = 38
 const VARSAYILAN_UZAKLIK = BASLANGIC_KAYMA.length()
 const VARSAYILAN_ORTO_ZOOM = 14
