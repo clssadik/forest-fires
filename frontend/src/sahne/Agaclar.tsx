@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, Fog, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
-import { rastgeleUreteci } from '../model/gurultu'
+import { fbm, rastgeleUreteci, simplexOlustur, yumusakBasamak } from '../model/gurultu'
 import { ORMAN_YOGUNLUGU, sahneY, type OlayVerisi } from '../olay/veri'
+import { cukurluk } from './Arazi'
 import { agacGeometrisi, basitAgacGeometrisi, type AgacTuru } from './agacGeometrisi'
 import type { Cevre } from './cevre'
 import { agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
@@ -12,6 +13,9 @@ import { agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
  * yükseklerde servi/göknar, makilikte çalı. Ölçek stilize: ağaçlar görünür olsun diye
  * gerçeğinden büyüktür; konumları gerçek örtüden gelir. Karenin dışındaki çevre şeridine de
  * sahte örtü yoğunluğuna göre ağaç dikilir (onlar hiç yanmaz).
+ *
+ * Ağaçlar eşit serpilmez, kümelenir: geniş gürültü koruluklar ve açıklıklar açar, kuzeye bakan
+ * gölgeli yamaçlar ve vadiler daha sık. Ortalama sayı aynı kalır, yalnızca yeri değişir.
  *
  * Ağaçlar karolara bölünür: görüş alanı dışındaki ve sisin ötesindeki karolar hiç çizilmez,
  * uzak karolar basit modelle çizilir (ayrıntı düzeyi).
@@ -40,6 +44,21 @@ interface Ornekler {
 const TURLER: AgacTuru[] = ['cam', 'servi', 'maki']
 const TON = ['#ffffff', '#e8efe0', '#f4f0dc', '#d9e2cf', '#fff6e4'].map((c) => new Color(c))
 
+/** Ağaç boyu çarpanı (stilize; gerçeğinden büyük). */
+const BOY = 0.95
+
+/**
+ * Bir noktada ağaç sıklığı çarpanı (ortalaması yaklaşık 1): koruluk gürültüsü, ve `baki` verilirse
+ * kuzey yamaç ile vadi tercihi.
+ */
+function kumeCarpani(g: (x: number, y: number) => number, x: number, z: number, egim?: number, baki?: number, cukurM?: number) {
+  const koru = yumusakBasamak(-0.35, 0.35, fbm(g, x / 1.3, z / 1.3, 3))
+  let c = 0.25 + 1.5 * koru
+  if (egim !== undefined && baki !== undefined) c *= 1 + 0.3 * Math.cos((baki * Math.PI) / 180) * yumusakBasamak(4, 18, egim)
+  if (cukurM !== undefined) c *= 1 + Math.min(Math.max(cukurM / 60, -0.3), 0.4)
+  return c
+}
+
 /** Yoğunluk ve yükseklikten tür seçimi. */
 function turSec(yogunluk: number, hM: number, r: () => number): AgacTuru {
   if (yogunluk < 0.8) return r() < 0.68 ? 'maki' : 'cam'
@@ -53,13 +72,15 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
 
   const ornekler = useMemo(() => {
     const r = rastgeleUreteci(2021)
+    const g = simplexOlustur(77)
+    const yM = (x: number, z: number) => veri.yukseklikM(x, z)
     const karolar = new Map<string, Ornekler>()
     const m = new Matrix4()
     const q = new Quaternion()
     const yukari = new Vector3(0, 1, 0)
     const ekle = (x: number, y: number, z: number, yogunluk: number, hM: number, toa: number) => {
       const tur = turSec(yogunluk, hM, r)
-      const s = 0.75 * (0.6 + r() * 0.75) * (tur === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
+      const s = BOY * (0.6 + r() * 0.75) * (tur === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
       q.setFromAxisAngle(yukari, r() * Math.PI * 2)
       m.compose(new Vector3(x, y - 0.01, z), q, new Vector3(s, s * (0.85 + r() * 0.4), s))
       const anahtar = `${tur}:${Math.floor(x / KARO_KM)}:${Math.floor(z / KARO_KM)}`
@@ -77,7 +98,9 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
       const x = (r() - 0.5) * G
       const z = (r() - 0.5) * Y
       const yogunluk = ORMAN_YOGUNLUGU[veri.ortu(x, z)]
-      if (r() > yogunluk * yogunluk) continue
+      if (yogunluk <= 0) continue
+      const { egim, baki } = veri.egimVeBaki(x, z)
+      if (r() > yogunluk * yogunluk * kumeCarpani(g, x, z, egim, baki, cukurluk(yM, x, z))) continue
       const v = veri.toaSaat(x, z)
       ekle(x, veri.araziY(x, z), z, yogunluk, veri.yukseklikM(x, z), Number.isFinite(v) ? v : YANMADI_SAAT)
     }
@@ -95,7 +118,7 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
       // Uzaklaştıkça seyrelir (uzak ağaçlar sisin içinde zaten görünmez)
       if (r() > 1 - (d / DISARI_SERIT_KM) * 0.6) continue
       const p = cevre.nokta(x, z)
-      if (p.su > 0.3 || r() > p.orman * p.orman) continue
+      if (p.su > 0.3 || r() > p.orman * p.orman * kumeCarpani(g, x, z)) continue
       ekle(x, sahneY(p.hM), z, p.orman > 0.75 ? 1 : 0.55, p.hM, YANMADI_SAAT)
       adet++
     }
