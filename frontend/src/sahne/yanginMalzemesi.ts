@@ -161,20 +161,18 @@ float n2 = yGurultu(yp * 33.0);
 float n3 = yGurultu(yp * 90.0);
 vec3 renk = diffuseColor.rgb;
 
-// Arazi ayrıntısı: geniş renk lekeleri, kuru ot, dik yamaçta katmanlı kaya
-float makro = yGurultu(yp * 0.9) * 0.55 + yGurultu(yp * 3.1) * 0.45;
-renk *= 0.84 + 0.3 * makro;
-// Toprak yerden yere değişir: geniş lekelerle kızıl kahve (terra rossa) ile gri bej (kireçtaşı) arası
-float toprak = smoothstep(0.3, 0.7, yGurultu(yp * 0.35 + 11.0) * 0.7 + yGurultu(yp * 1.7) * 0.3);
-renk *= mix(vec3(0.95, 0.98, 1.02), vec3(1.07, 0.93, 0.86), toprak);
-renk = mix(renk, renk * vec3(1.05, 1.0, 0.9), smoothstep(0.55, 0.85, n2) * (1.0 - vOrman) * 0.35);
+// Arazi ayrıntısı: dik yamaçta katmanlı kaya
 float kaya = smoothstep(0.22, 0.42, vEgim + (n2 - 0.5) * 0.18);
 float katman = 0.9 + 0.1 * sin(vDunya.y * 160.0 + n1 * 14.0 + n2 * 6.0);
 renk = mix(renk, vec3(0.56, 0.51, 0.45) * katman * (0.85 + 0.3 * n3), kaya * 0.45);
 
-// Bitki örtüsü benekleri (WorldCover orman / maki)
-float agac = smoothstep(0.6, 0.9, n1 * 0.35 + n2 * 0.35 + n3 * 0.3 + vOrman * 0.35) * step(0.05, vOrman);
-renk = mix(renk, vec3(0.06, 0.08, 0.035), agac * 0.7);
+// Taç örtüsü: ormanda zemini neredeyse kapatır, makide yarı yarıya, ot ve tarlada seyrek.
+// Kapanmayan yerden toprak görünür; dik kayalık yamaçta taç seyrelir.
+float tacKapali = vOrman * 0.88 * (1.0 - kaya * 0.5);
+float tacDeger = n1 * 0.4 + n2 * 0.35 + n3 * 0.25;
+float agac = smoothstep(0.92 - tacKapali, 1.08 - tacKapali, tacDeger) * step(0.05, vOrman);
+vec3 tacRengi = mix(vec3(0.03, 0.05, 0.022), vec3(0.07, 0.1, 0.038), smoothstep(0.35, 0.75, n3)) * (0.85 + 0.3 * n1);
+renk = mix(renk, tacRengi, agac);
 
 // Işık ve eğim 30 m yükseklikten: sırtlar, dereler, yamaçlar mesh'in 150 m'sinden incedir.
 // Renk değişmez; zemin rengi modelin ızgarasındaki örtüden gelir.
