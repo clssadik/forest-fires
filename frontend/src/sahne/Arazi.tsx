@@ -18,15 +18,16 @@ import { ORMAN_YOGUNLUGU, ORTU_SIRASI, sahneY, type OlayVerisi, type OrtuSinifi 
 import { araziGolgelendirici, YANMADI_SAAT, yanginUniformlari as U } from './yanginMalzemesi'
 
 /**
- * Örtü sınıfına göre zemin rengi. Zemin her yerde sıcak toprak tonudur; ormanı ve makiyi yeşil
- * boya değil üstündeki ağaçlar gösterir, altları yalnızca biraz koyu ve gölgeli.
+ * Örtü sınıfına göre zemin rengi. Ormanı ve makiyi yeşil boya değil üstündeki ağaçlar gösterir;
+ * zemin örtüye göre değişen toprak tonudur: orman altı koyu kahve (iğne yaprak döküntüsü), maki
+ * kızıl kahve (kireçtaşı üstünde terra rossa), ot soluk gri bej, tarla açık kahve.
  */
 export const ORTU_RENGI: Record<OrtuSinifi, Color> = {
-  diger: new Color('#bba680'),
-  orman: new Color('#9a8460'),
-  maki: new Color('#ab946a'),
-  ot: new Color('#c6ad7d'),
-  tarim: new Color('#cbb282'),
+  diger: new Color('#a89c8a'),
+  orman: new Color('#7b6a56'),
+  maki: new Color('#9a7b62'),
+  ot: new Color('#b2a487'),
+  tarim: new Color('#a99272'),
   su: new Color('#3f6f80'),
   yerlesim: new Color('#a9a198'),
 }
