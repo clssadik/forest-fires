@@ -14,9 +14,9 @@ export type AgacTuru = 'cam' | 'servi' | 'maki'
 
 const GOVDE = new Color('#5a3f2c')
 /** Taç renkleri: alt (gölgede kalan iç) ve üst (güneş alan uç). */
-const CAM = ['#26391a', '#7d9b4a']
+const CAM = ['#1f3f19', '#6c9e40']
 const SERVI = ['#1c3417', '#5b8a3d']
-const MAKI = ['#3a4521', '#929955']
+const MAKI = ['#34481e', '#83a04c']
 
 interface Parca {
   g: BufferGeometry

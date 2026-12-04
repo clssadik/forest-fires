@@ -39,11 +39,13 @@ void main() {
   p.xz += uRuzgar * uZaman * 0.04;
   p.xz = mod(p.xz + ${ALAN_KM}.0, ${ALAN_KM * 2}.0) - ${ALAN_KM}.0;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
-  vYakinlik = smoothstep(aBoy * 0.8, aBoy * 4.0, -mvPosition.z);
+  vYakinlik = smoothstep(aBoy * 3.0, aBoy * 12.0, -mvPosition.z);
   // Parça merkezinin ekrandaki yeri: ortaya yakınsa bütün parça birlikte solar
   vec4 merkezEkran = projectionMatrix * mvPosition;
   vec2 ndc = merkezEkran.xy / max(merkezEkran.w, 1e-3);
-  vYakinlik *= smoothstep(0.7, 1.2, length(ndc * vec2(1.0, 1.2)));
+  vYakinlik *= smoothstep(0.8, 1.3, length(ndc * vec2(1.0, 1.2)));
+  // Ekranın alt yarısı ön plandır: orada bulut yangını ve yanığı örter
+  vYakinlik *= smoothstep(-0.1, 0.35, ndc.y);
   mvPosition.xy += position.xy * aBoy;
   vAlt = position.y;
   vIsikGorus = normalize((viewMatrix * vec4(uGunesYonu, 0.0)).xyz);
@@ -76,7 +78,7 @@ void main() {
   vec3 renk = vec3(1.0) * (uOrtamRengi * (0.45 + 0.25 * taban) + uIsikRengi * (0.35 + 0.75 * isik) * (0.6 + 0.4 * taban));
   // Bloom eşiğinin altında kalsın: yalnızca yangın parlasın
   renk = min(renk, vec3(1.05));
-  gl_FragColor = vec4(renk, yogun * 0.85 * vYakinlik);
+  gl_FragColor = vec4(renk, yogun * 0.75 * vYakinlik);
   #include <fog_fragment>
 }
 `
