@@ -17,6 +17,18 @@ const ETEK_ALTI = 0.03
 /** Uzak örgünün eteği kaba olduğu için ince örgünün vadilerinden taşmasın diye çok daha derinde. */
 const UZAK_ETEK_ALTI = 0.8
 const KAYA = new Color('#9a9488')
+/** Açık deniz: kıyıdan uzaklaştıkça su bu koyu, hafif yeşilimsi laciverde döner (km). */
+const DERIN_DENIZ = new Color('#163846')
+const DERIN_DENIZ_KM = 12
+/** Deniz yüzeyinin dalga eğimi (normal sapması); düz, tek renk bir levha gibi durmasın. */
+const DALGA = 0.06
+
+/** Deniz normaline iki yönlü, ölçekleri farklı uzun dalgalar (yalnızca ışık; yükseklik düz kalır). */
+function dalgaNormali(x: number, z: number): [number, number] {
+  const ex = Math.sin(x * 1.9 + z * 0.7) * 0.6 + Math.sin(x * 0.55 - z * 1.3 + 1.7) * 0.4
+  const ez = Math.sin(z * 2.3 - x * 0.4 + 0.5) * 0.6 + Math.sin(z * 0.8 + x * 1.1 + 2.9) * 0.4
+  return [ex * DALGA, ez * DALGA]
+}
 
 export function CevreArazisi({ veri, cevre }: { veri: OlayVerisi; cevre: Cevre }) {
   const yakin = useMemo(() => orguKur(veri, cevre, cevre.yakin, ETEK_ALTI), [veri, cevre])
@@ -79,6 +91,11 @@ function orguKur(veri: OlayVerisi, cevre: Cevre, orgu: CevreOrgusu, etekAlti: nu
       const dydz = (yAl(i1 * nx + j) - yAl(i0 * nx + j)) / (zs[i1] - zs[i0])
       const l = Math.hypot(dydx, 1, dydz)
       normal.set([-dydx / l, 1 / l, -dydz / l], k * 3)
+      if (suDizi[k] > 0.5 && d > 0) {
+        const [ex, ez] = dalgaNormali(x, z)
+        const ld = Math.hypot(ex, 1, ez)
+        normal.set([ex / ld, 1 / ld, ez / ld], k * 3)
+      }
 
       // Renk: kenarda gerçek örtünün rengi, dışarıda yoğunluktan sahte örtü
       const o = ormanDizi[k]
@@ -87,7 +104,8 @@ function orguKur(veri: OlayVerisi, cevre: Cevre, orgu: CevreOrgusu, etekAlti: nu
       sahte.copy(hDizi[k] < 120 ? ORTU_RENGI.tarim : ORTU_RENGI.ot).lerp(KAYA, yumusakBasamak(900, 1700, hDizi[k]) * 0.6)
       sahte.lerp(ORTU_RENGI.maki, yumusakBasamak(0.1, 0.5, o))
       sahte.lerp(ORTU_RENGI.orman, yumusakBasamak(0.5, 0.9, o))
-      if (su) sahte.copy(ORTU_RENGI.su)
+      // Deniz kıyıda veri alanının su rengiyle başlar, açıkta koyulaşır (pus uzakta mavi-griye çeker).
+      if (su) sahte.copy(ORTU_RENGI.su).multiplyScalar(0.8).lerp(DERIN_DENIZ, yumusakBasamak(0, DERIN_DENIZ_KM, d))
       c.copy(ORTU_RENGI[veri.ortuKenetli(x, z)]).lerp(sahte, yumusakBasamak(0, 3, d))
       const egim = (Math.atan(Math.hypot(dydx, dydz) / 2) * 180) / Math.PI // sahneY ×2 abartıyı geri al
       const ort4 = (hDizi[i * nx + j0] + hDizi[i * nx + j1] + hDizi[i0 * nx + j] + hDizi[i1 * nx + j]) / 4

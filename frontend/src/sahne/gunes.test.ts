@@ -38,4 +38,20 @@ describe('gokRenkleri', () => {
     expect(gun.isikSiddeti).toBeGreaterThan(gece.isikSiddeti * 3)
     expect(gun.ufuk.getHSL({ h: 0, s: 0, l: 0 }).l).toBeGreaterThan(gun.tepe.getHSL({ h: 0, s: 0, l: 0 }).l)
   })
+
+  it('gündüz pusu mavi-gri: ufuktan daha az doygun, mavisi kırmızısından fazla', () => {
+    const gun = gokRenkleri(45)
+    const hsl = { h: 0, s: 0, l: 0 }
+    const pusDoygunluk = gun.pus.getHSL(hsl).s
+    expect(pusDoygunluk).toBeLessThan(gun.ufuk.getHSL(hsl).s)
+    expect(gun.pus.b).toBeGreaterThan(gun.pus.r)
+    // Ufkun üstündeki bant sıcak (kırmızı mavi kadar ya da fazla)
+    expect(gun.ufukSicak.r).toBeGreaterThanOrEqual(gun.ufukSicak.b)
+  })
+
+  it('gölgedeki yarıküre ışığı güneşe göre zayıf ama sıfır değil', () => {
+    const gun = gokRenkleri(40)
+    expect(gun.ortamSiddeti / gun.isikSiddeti).toBeGreaterThan(0.08)
+    expect(gun.ortamSiddeti / gun.isikSiddeti).toBeLessThan(0.2)
+  })
 })

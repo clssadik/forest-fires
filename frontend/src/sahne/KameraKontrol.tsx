@@ -4,22 +4,31 @@ import { useEffect, useMemo, useRef } from 'react'
 import { OrthographicCamera as OrtoKamera, PerspectiveCamera as PerspektifKamera, Spherical, Vector3 } from 'three'
 import { useHarita } from '../durum/harita'
 import type { OlayVerisi } from '../olay/veri'
+import { kadrajHesapla, yanginDikdortgeni, yanginKutusu, type Kutu } from './kadraj'
 
 /**
  * 3B: eğik perspektif kamera. 2B: aynı sahneye tepeden ortografik bakış.
  * Fare, Google Haritalar'daki gibi: sol tuşla sürükleme zeminde kaydırır, sağ tuş (ya da
  * ⇧ Shift / ⌘ / Ctrl + sol tuş; trackpad için kolay yol) 3B'de döndürüp eğer, tekerlek ve
  * iki parmak imlecin olduğu yere yakınlaşır. Döndürme düğmeleri ve pusula `donme` isteği verir.
- * Açılışta tutuşma ile ana yayılım ekseni arasına bakılır. Bakılan nokta karenin biraz dışına (sahte
+ * Açılışta yangının bitişteki kapsamı eğik açıyla ekrana sığdırılır (bkz. kadraj). Bakılan nokta karenin biraz dışına (sahte
  * çevre arazisine) çıkabilir, sonra görünmez bir duvara dayanır. "Tutuşmaya git" isteği yumuşak bir uçuşla uygulanır.
  * Her karede pusula yönü, yakınlaştırma ve ölçek harita durumuna yazılır
  * (yalnızca belirgin değişimde, gereksiz yeniden çizimi önlemek için).
  */
 
-/** Açılışta kameranın bakılan noktaya göre konumu (km): kuzeybatıdan, yangını ekrana dolduran yakın ve alçak açı. */
-const BASLANGIC_KAYMA = new Vector3(-8.5, 5.8, -8.5)
+/** Zoom göstergesinin ve odak uzaklığının ölçüsü (km): eski açılış uzaklığı. */
+const VARSAYILAN_UZAKLIK = Math.hypot(8.5, 5.8, 8.5)
 const FOV = 38
-const VARSAYILAN_UZAKLIK = BASLANGIC_KAYMA.length()
+/** Genel bakışın yataydan eğimi (derece). */
+const GENEL_EGIM = 32
+/** Genel bakış ana yayılım yönüne bu kadar (derece) açıyla bakar: eksen ekranda çapraz okunsun. */
+const GENEL_YON_SAPMASI = 30
+/** Eksen yoksa bakış yönü: kuzeybatıdan güneydoğuya. */
+const VARSAYILAN_YON = { x: 1, z: 1 }
+/** 2B genel bakışta kutunun kaplayacağı ekran oranı (en, boy). */
+const ORTO_DOLULUK = [0.86, 0.74]
+const EN_UZAK_KM = 70
 const VARSAYILAN_ORTO_ZOOM = 14
 /** Bakılan noktanın karenin (model ızgarası) en fazla ne kadar dışına çıkabileceği (km): görünmez duvar. */
 const DISARI_KM = 8
@@ -64,19 +73,41 @@ interface ControlsBenzeri {
 
 export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
   const kip = useHarita((d) => d.kip)
-  const acilisHedefi = useMemo(() => {
-    const t = veri.bilgi.tutusma
-    const e = veri.bilgi.eksen?.son ?? t
-    const x = t.x + (e.x - t.x) * 0.35
-    const z = t.z + (e.z - t.z) * 0.35
-    return new Vector3(x, veri.araziY(x, z), z)
+  const kutu = useMemo(() => yanginKutusu(veri), [veri])
+  // Bakış yönü: ana eksen, kuzeye doğru biraz döndürülmüş.
+  const genelYon = useMemo(() => {
+    const e = veri.bilgi.eksen
+    const dx = e ? e.son.x - e.bas.x : 0
+    const dz = e ? e.son.z - e.bas.z : 0
+    if (Math.hypot(dx, dz) < 1e-3) return VARSAYILAN_YON
+    const a = Math.atan2(dz, dx)
+    const sapma = (GENEL_YON_SAPMASI * Math.PI) / 180
+    // İki yandan kuzeyi (−z) ekranın üstüne daha yakın getireni seç.
+    const b = Math.sin(a - sapma) < Math.sin(a + sapma) ? a - sapma : a + sapma
+    return { x: Math.cos(b), z: Math.sin(b) }
   }, [veri])
-  // Genel bakış küçük yangında yaklaşır (bkz. OlayVerisi.yanginOlcegi)
-  const acilisKaymasi = useMemo(() => BASLANGIC_KAYMA.clone().multiplyScalar(veri.yanginOlcegi), [veri])
-  const acilisOrtoZoom = VARSAYILAN_ORTO_ZOOM / veri.yanginOlcegi
+  const ekran = useThree((d) => d.size)
+  const getir = useThree((d) => d.get)
+  const koseler = useMemo(() => yanginDikdortgeni(veri, genelYon), [veri, genelYon])
+  // Açılış kadrajı yalnızca bağlanırken kurulur (ekran boyu değişince kamera yerinden oynamasın).
+  const acilis = useMemo(() => {
+    const boyut = getir().size
+    return kadrajHesapla({
+      koseler,
+      y: veri.araziY((kutu.x0 + kutu.x1) / 2, (kutu.z0 + kutu.z1) / 2),
+      fovDerece: FOV,
+      enBoy: boyut.width / Math.max(boyut.height, 1),
+      egimDerece: GENEL_EGIM,
+      yon: genelYon,
+      enYakin: EN_YAKIN_KM,
+      enUzak: EN_UZAK_KM,
+    })
+  }, [veri, kutu, koseler, genelYon, getir])
+  const acilisHedefi = acilis.hedef
+  const kutuMerkezi = new Vector3((kutu.x0 + kutu.x1) / 2, 0, (kutu.z0 + kutu.z1) / 2)
+  const acilisOrtoZoom = useMemo(() => ortoKadrajZoom(kutu, getir().size), [kutu, getir])
   const sinirX = veri.genislikKm / 2 + DISARI_KM
   const sinirZ = veri.yukseklikKm / 2 + DISARI_KM
-  const ekran = useThree((d) => d.size)
   const ortoEnAzZoom =
     Math.max(ekran.width, ekran.height) / 2 / (Math.max(veri.genislikKm, veri.yukseklikKm) / 2 + ORTO_DIS_PAY_KM)
   const son = useRef({ zoom: 0, yon: 0, pikselBasinaM: 0 })
@@ -199,14 +230,14 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
       <>
         <OrthographicCamera
           makeDefault
-          position={[acilisHedefi.x, 200, acilisHedefi.z + 0.001]}
+          position={[kutuMerkezi.x, 200, kutuMerkezi.z + 0.001]}
           zoom={acilisOrtoZoom}
           near={1}
           far={600}
         />
         <MapControls
           makeDefault
-          target={[acilisHedefi.x, 0, acilisHedefi.z]}
+          target={[kutuMerkezi.x, 0, kutuMerkezi.z]}
           enableRotate={false}
           screenSpacePanning
           zoomToCursor
@@ -218,7 +249,7 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
   }
   return (
     <>
-      <PerspectiveCamera makeDefault position={acilisHedefi.clone().add(acilisKaymasi).toArray()} fov={FOV} near={0.1} far={1200} />
+      <PerspectiveCamera makeDefault position={acilis.kamera.toArray()} fov={FOV} near={0.1} far={1200} />
       {/* MapControls: sol tuş kaydırır, sağ tuş döndürür; kaydırma zemin düzleminde. */}
       <MapControls
         makeDefault
@@ -229,8 +260,15 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
         zoomToCursor
         maxPolarAngle={Math.PI * 0.46}
         minDistance={EN_YAKIN_KM}
-        maxDistance={70}
+        maxDistance={EN_UZAK_KM}
       />
     </>
   )
+}
+
+/** 2B'de kutuyu ekrana sığdıran ortografik zoom (km başına piksel). */
+function ortoKadrajZoom(kutu: Kutu, ekran: { width: number; height: number }) {
+  const en = Math.max(kutu.x1 - kutu.x0, 0.5)
+  const boy = Math.max(kutu.z1 - kutu.z0, 0.5)
+  return Math.min((ekran.width * ORTO_DOLULUK[0]) / en, (ekran.height * ORTO_DOLULUK[1]) / boy)
 }

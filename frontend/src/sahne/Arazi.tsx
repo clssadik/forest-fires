@@ -9,6 +9,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   RedFormat,
+  UnsignedByteType,
 } from 'three'
 import { useOlay } from '../durum/olay'
 import { YOK } from '../olay/api'
@@ -18,20 +19,78 @@ import { araziGolgelendirici, YANMADI_SAAT, yanginUniformlari as U } from './yan
 
 /**
  * Örtü sınıfına göre zemin rengi. Ormanı ve makiyi yeşil boya değil üstündeki ağaçlar gösterir;
- * zemin örtüye göre değişen toprak tonudur: orman altı koyu kahve (iğne yaprak döküntüsü), maki
- * kızıl kahve (kireçtaşı üstünde terra rossa), ot soluk gri bej, tarla açık kahve.
+ * zemin örtüye göre değişen toprak tonudur: orman altı koyu zeytin kahve (tac gölgesi ve iğne
+ * döküntüsü; ağaçların arası boşluk gibi değil kesintisiz örtü gibi okunsun), maki kızıl kahve
+ * (kireçtaşı üstünde terra rossa), ot kuru altın sarısı, tarla açık kahve. Güneşe bakan yamacın
+ * sıcak, gölgedekinin serin tonu gölgelendiricide eklenir.
  */
 export const ORTU_RENGI: Record<OrtuSinifi, Color> = {
-  diger: new Color('#a89c8a'),
-  orman: new Color('#7b6a56'),
-  maki: new Color('#9a7b62'),
-  ot: new Color('#b2a487'),
-  tarim: new Color('#a99272'),
-  su: new Color('#3f6f80'),
-  yerlesim: new Color('#a9a198'),
+  diger: new Color('#a48f6c'),
+  orman: new Color('#5a5236'),
+  maki: new Color('#86673f'),
+  ot: new Color('#b8985a'),
+  tarim: new Color('#b08a57'),
+  su: new Color('#2c4a4c'),
+  yerlesim: new Color('#a29a8e'),
 }
-const kaya = new Color('#a39a8c')
-const yuksek = new Color('#b19a7e')
+const kaya = new Color('#a39682')
+const yuksek = new Color('#b39a72')
+
+/**
+ * Su maskesi (0–1, kaba ızgara): birkaç hücrelik su lekeleri (8 komşulukla `enAzHucre`'den küçük
+ * bileşenler) silinir, kalan su 3 × 3 binom süzgeçle yumuşatılır. Gölgelendirici 0,5 eş çizgisini
+ * doğrusal süzgeçli dokudan okur: kıyı piksel basamağı değil düzgün eğri olur.
+ */
+export function suMaskesi(ortu: ArrayLike<number>, satir: number, sutun: number, suKodu: number, enAzHucre = 12) {
+  const n = satir * sutun
+  const ham = new Uint8Array(n)
+  const goruldu = new Uint8Array(n)
+  const yigin: number[] = []
+  const bilesen: number[] = []
+  for (let k0 = 0; k0 < n; k0++) {
+    if (ortu[k0] !== suKodu || goruldu[k0]) continue
+    goruldu[k0] = 1
+    yigin.push(k0)
+    bilesen.length = 0
+    while (yigin.length) {
+      const k = yigin.pop()!
+      bilesen.push(k)
+      const i = Math.floor(k / sutun)
+      const j = k - i * sutun
+      for (let di = -1; di <= 1; di++) {
+        for (let dj = -1; dj <= 1; dj++) {
+          const ii = i + di
+          const jj = j + dj
+          if (ii < 0 || jj < 0 || ii >= satir || jj >= sutun) continue
+          const kk = ii * sutun + jj
+          if (ortu[kk] === suKodu && !goruldu[kk]) {
+            goruldu[kk] = 1
+            yigin.push(kk)
+          }
+        }
+      }
+    }
+    if (bilesen.length >= enAzHucre) for (const k of bilesen) ham[k] = 1
+  }
+  const maske = new Float32Array(n)
+  const w = [1, 2, 1]
+  for (let i = 0; i < satir; i++) {
+    for (let j = 0; j < sutun; j++) {
+      let t = 0
+      for (let di = -1; di <= 1; di++) {
+        const ii = Math.min(Math.max(i + di, 0), satir - 1)
+        for (let dj = -1; dj <= 1; dj++) {
+          const jj = Math.min(Math.max(j + dj, 0), sutun - 1)
+          t += ham[ii * sutun + jj] * w[di + 1] * w[dj + 1]
+        }
+      }
+      maske[i * sutun + j] = t / 16
+    }
+  }
+  return maske
+}
+
+const SU_KODU = ORTU_SIRASI.indexOf('su')
 
 /**
  * Köşe rengi: örtü, yükseklik ve eğim; vadiler biraz koyu, sırtlar biraz açık (eğrilikten
@@ -80,6 +139,31 @@ function yukseklikDokusu(dizi: Uint16Array, sutun: number, satir: number) {
   return doku
 }
 
+/** Su maskesinden doğrusal süzgeçli doku (kıyı çizgisi parça başına buradan okunur). */
+function suDokusu(maske: Float32Array, sutun: number, satir: number) {
+  const bayt = new Uint8Array(maske.length)
+  for (let k = 0; k < maske.length; k++) bayt[k] = Math.round(maske[k] * 255)
+  const doku = new DataTexture(bayt, sutun, satir, RedFormat, UnsignedByteType)
+  doku.magFilter = LinearFilter
+  doku.minFilter = LinearFilter
+  doku.needsUpdate = true
+  return doku
+}
+
+/** Su maskesini ortak uniform'a yükler; yangın değişince bırakır. */
+function useSuMaskesi(veri: OlayVerisi, maske: Float32Array) {
+  useEffect(() => {
+    const doku = suDokusu(maske, veri.sutun, veri.satir)
+    U.uSuDoku.value = doku
+    U.uSuVar.value = 1
+    return () => {
+      U.uSuVar.value = 0
+      U.uSuDoku.value = null
+      doku.dispose()
+    }
+  }, [veri, maske])
+}
+
 /** Zeminin 30 m yükseklik dokusunu ortak uniform'a yükler (ışık ve eğim); yangın değişince bırakır. */
 function useZeminYuksekligi(veri: OlayVerisi) {
   useEffect(() => {
@@ -121,7 +205,7 @@ function izgaraIndisi(satir: number, sutun: number) {
  * değerleri kaba ızgaradan bilineer okunur. Yanmayan komşusu olan köşede varış zamanı
  * karıştırılmaz (en yakın hücre), yoksa cephe yanmayan hücreye doğru yayılırdı.
  */
-function araziGeometrisi(veri: OlayVerisi) {
+function araziGeometrisi(veri: OlayVerisi, suMaske: Float32Array) {
   const bol = veri.inceYukseklik ? 2 : 1
   const adim = veri.hucreKm / bol
   const satir = veri.satir * bol
@@ -180,10 +264,12 @@ function araziGeometrisi(veri: OlayVerisi) {
         const kq = komsu[q]
         const w = agirlik[q]
         const ortu = ORTU_SIRASI[r.ortu[kq]] ?? 'diger'
-        c.add(gecici.copy(ORTU_RENGI[ortu]).multiplyScalar(w))
+        // Maskeden silinen küçük su lekesi zemine karışır (dere kenarı çalılık rengi)
+        const renkOrtu = ortu === 'su' && suMaske[kq] < 0.5 ? 'maki' : ortu
+        c.add(gecici.copy(ORTU_RENGI[renkOrtu]).multiplyScalar(w))
         const t = ORTU_RENKLERI[ortu]
         if (t) tema.add(gecici.set(t).multiplyScalar(w))
-        if (ortu === 'su') suOran += w
+        suOran += suMaske[kq] * w
         ormanOran += ORMAN_YOGUNLUGU[ortu] * w
         g += r.gercek[kq] * w
         o += r.olasilik[kq] * w
@@ -248,7 +334,9 @@ function isinGeometrisi(veri: OlayVerisi) {
 export function Arazi({ veri }: { veri: OlayVerisi }) {
   const imlecAyarla = useOlay((d) => d.imlecAyarla)
   useZeminYuksekligi(veri)
-  const geometri = useMemo(() => araziGeometrisi(veri), [veri])
+  const suMaske = useMemo(() => suMaskesi(veri.r.ortu, veri.satir, veri.sutun, SU_KODU), [veri])
+  useSuMaskesi(veri, suMaske)
+  const geometri = useMemo(() => araziGeometrisi(veri, suMaske), [veri, suMaske])
   const isin = useMemo(() => isinGeometrisi(veri), [veri])
   useEffect(
     () => () => {

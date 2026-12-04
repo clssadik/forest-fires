@@ -27,7 +27,7 @@ export function SeciliOlayIsareti({ veri, kabartma }: { veri: OlayVerisi; kabart
         <span className="absolute -top-[9px] -left-[9px] size-[18px] rounded-full border-2 border-black/60 bg-sari shadow-[0_0_12px_4px_rgba(242,184,74,0.55)]" />
         {olay && (
           <div className="absolute top-[-13px] left-[18px] rounded-[5px] bg-sari px-2 py-1 text-[12.5px] leading-[16px] font-semibold whitespace-nowrap text-zemin shadow-[0_2px_10px_rgba(0,0,0,0.5)]">
-            {t(`olaylar.turler.${olay.tur}`)} <span className="font-normal opacity-70">· {saat(olay.zaman)}</span>
+            {t(`olaylar.turler.${olay.tur}`)} <span className="ml-1 font-normal opacity-70">{saat(olay.zaman)}</span>
             <div className="text-[11.5px] font-normal tabular-nums opacity-70">
               {derece(k.enlem)}° K, {derece(k.boylam)}° D
             </div>

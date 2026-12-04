@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { etiketlerCakisir, sonGecilenSaat } from './etiketYerlesimi'
+import { etiketlerCakisir, sonGecilenSaat, yazilacakEtiketler } from './etiketYerlesimi'
 
 describe('sonGecilenSaat', () => {
   it('geçilen izokronlardan en sonuncusunu verir', () => {
@@ -22,5 +22,17 @@ describe('etiketlerCakisir', () => {
   it('tek eksende uzak olmak yeter', () => {
     expect(etiketlerCakisir(400, 10)).toBe(false)
     expect(etiketlerCakisir(10, 100)).toBe(false)
+  })
+})
+
+describe('yazilacakEtiketler', () => {
+  it('önceliği yüksek etiketle çakışan etiketi düşürür', () => {
+    const k = yazilacakEtiketler([{ x: 0, y: 0 }, { x: 50, y: 10 }, { x: 400, y: 0 }])
+    expect(k).toEqual([true, false, true])
+  })
+
+  it('düşen etiket yer tutmaz, gösterilmeyen etiket atlanır', () => {
+    const k = yazilacakEtiketler([{ x: 0, y: 0 }, null, { x: 100, y: 0 }, { x: 200, y: 0 }])
+    expect(k).toEqual([true, false, false, true])
   })
 })

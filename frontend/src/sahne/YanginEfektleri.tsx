@@ -28,9 +28,17 @@ import { yanginUniformlari as U } from './yanginMalzemesi'
  * güneşle aydınlanır, altı alevle kızarır. Yalnızca 3B'de (tepeden bakışta ilan anlamsız).
  */
 
-/** Yakıt sınıfına göre alevli yanma süresi (saat). */
+/** Yakıt sınıfına göre alevli yanma süresi (saat); duman ve yangın ışığı bunu kullanır. */
 const YANMA_SURESI: Record<string, number> = { orman: 1.0, maki: 0.6, ot: 0.3, tarim: 0.3, diger: 0.4, yerlesim: 0.5, su: 0 }
-const HUCRE_BASINA_ALEV = 3
+/**
+ * Görünür alevin süresi (saat): yalnızca cephe alev çizgisi olarak okunsun diye yanma
+ * süresinden kısa. Uzun tutulunca saatlik yanan bant baştan sona alevle doluyor, eğimli
+ * yamaçlarda üst üste binen ilanlar dik bir perde gibi görünüyordu. İç kısım zemindeki
+ * korla ve dumanla anlatılır.
+ */
+const ALEV_SURESI: Record<string, number> = { orman: 0.5, maki: 0.35, ot: 0.2, tarim: 0.2, diger: 0.25, yerlesim: 0.3, su: 0 }
+/** Hücre başına alev (150 m hücre için); küçük ve sık alevler kesintisiz bir çizgi verir. */
+const HUCRE_BASINA_ALEV = 6
 const DUMAN_ORANI = 0.18
 const KUME_BASINA_DUMAN = 4
 /** Alevli yanmadan sonra dumanın tütmeye devam ettiği süre (saat); gölgelendiricideki `aSure + 6.0` ile aynı. */
@@ -62,21 +70,26 @@ varying float vRastgele;
 void main() {
   float yas = uT - aToa;
   // Hızlı tutuşur, yanma süresinin sonuna doğru söner
-  float guc = smoothstep(-0.02, 0.06, yas) * (1.0 - smoothstep(aSure * 0.35, aSure, yas)) * uYayilim * uGorunur;
+  float guc = smoothstep(-0.02, 0.04, yas) * (1.0 - smoothstep(aSure * 0.3, aSure, yas)) * uYayilim * uGorunur;
   vUv = uv;
   vGuc = guc;
   vRastgele = aRastgele;
   if (guc < 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float olcek = mix(0.42, 1.0, uYanginOlcegi);
   float titreme = 0.85 + 0.15 * sin(uZaman * (9.0 + aRastgele * 5.0) + aRastgele * 40.0);
-  float boy = (0.065 + 0.11 * aRastgele * aRastgele) * olcek * (0.45 + 0.55 * guc) * titreme;
   vec3 merkez = aMerkez;
   merkez.y *= uKabartma;
+  // Boy kamera uzaklığıyla ölçeklenir: genel bakışta ekranda birkaç piksellik ince bir
+  // çizgi, yakında gerçekçi (onlarca metre) alev. Üst sınır büyük lekeleri önler.
+  float uzak = length(cameraPosition - merkez);
+  float olcek = clamp(uzak * 0.0065, 0.016, 0.085) * mix(0.6, 1.0, uYanginOlcegi);
+  float boy = olcek * (0.55 + 0.6 * aRastgele * aRastgele) * (0.4 + 0.6 * guc) * titreme;
+  // Taban zemine gömülür: dik yamaçta ilanın alt kenarı havada kalmasın
+  merkez.y -= boy * 0.15;
   // Silindirik ilan: hep dik, kameraya döner
   vec3 bakis = cameraPosition - merkez;
   bakis.y = 0.0;
   vec3 sag = normalize(vec3(bakis.z, 0.0, -bakis.x) + vec3(1e-5, 0.0, 0.0));
-  vec3 p = merkez + sag * position.x * boy * 0.9 + vec3(0.0, position.y * boy, 0.0);
+  vec3 p = merkez + sag * position.x * boy * 1.1 + vec3(0.0, position.y * boy, 0.0);
   // Rüzgârda yatar
   p.xz += uRuzgar * position.y * position.y * boy * 0.8;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -102,12 +115,13 @@ void main() {
   float yogun = govde * (0.25 + d * 1.5) - y * 0.85 + 0.05;
   float alev = smoothstep(-0.04, 0.45, yogun) * smoothstep(0.0, 0.08, y);
   float sicaklik = smoothstep(0.15, 0.85, yogun);
-  vec3 renk = mix(vec3(0.55, 0.05, 0.0), vec3(1.0, 0.33, 0.03), smoothstep(0.0, 0.4, sicaklik));
-  renk = mix(renk, vec3(1.0, 0.72, 0.28), smoothstep(0.45, 0.85, sicaklik));
-  float a = alev * vGuc * 0.78;
-  // Önceden çarpılmış renk: gece kısmen eklemeli (aşırı beyazlamadan parlar), gündüz zemini örter.
-  float ortu = mix(0.85, 0.28, uGece);
-  gl_FragColor = vec4(renk * (0.45 + 0.5 * sicaklik) * a * mix(1.25, 0.95, uGece), a * ortu);
+  vec3 renk = mix(vec3(0.9, 0.18, 0.02), vec3(1.0, 0.42, 0.05), smoothstep(0.0, 0.4, sicaklik));
+  renk = mix(renk, vec3(1.0, 0.78, 0.35), smoothstep(0.45, 0.85, sicaklik));
+  float a = alev * vGuc * 0.85;
+  // Önceden çarpılmış renk, çoğunlukla eklemeli: alev parlar, koyu kızıl bir perde gibi
+  // zemini örtmez. Gündüz biraz örter ki güneşli zeminde soluk kalmasın.
+  float ortu = mix(0.45, 0.15, uGece);
+  gl_FragColor = vec4(renk * (0.7 + 0.6 * sicaklik) * a * mix(1.3, 1.0, uGece), a * ortu);
 }
 `
 
@@ -129,7 +143,7 @@ void main() {
   float yas = uT - aToa;
   // Alevli yanmada yoğun, sonra saatlerce incelen tütme
   float aktif = smoothstep(-0.02, 0.15, yas) * (1.0 - smoothstep(aSure, aSure + 6.0, yas));
-  float yogunluk = aktif * mix(1.0, 0.22, smoothstep(aSure * 0.5, aSure * 2.0, yas)) * uYayilim * uGorunur;
+  float yogunluk = aktif * mix(1.0, 0.12, smoothstep(aSure * 0.5, aSure * 2.0, yas)) * uYayilim * uGorunur;
   vUv = uv;
   vRastgele = aRastgele;
   if (yogunluk < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -149,7 +163,9 @@ void main() {
   float boy = (0.16 + 1.05 * f) * olcek * (0.6 + 0.75 * aRastgele);
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   // Kameranın içine giren bulut ekranı kaplamasın
-  vAlfa = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.5, 1.0, f)) * yogunluk * smoothstep(boy * 0.6, boy * 2.5, -mvPosition.z);
+  // Kaynakta saydam başlar: yanık alan ve cephe dumanın altında okunur kalır, duman
+  // yükselip rüzgârla sürüklendikçe görünür olur.
+  vAlfa = smoothstep(0.04, 0.3, f) * (1.0 - smoothstep(0.5, 1.0, f)) * yogunluk * smoothstep(boy * 0.6, boy * 2.5, -mvPosition.z);
   if (vAlfa < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float aci = aRastgele * 6.283 + f * (aRastgele - 0.5) * 2.0;
   vec2 k = mat2(cos(aci), -sin(aci), sin(aci), cos(aci)) * position.xy;
@@ -188,7 +204,7 @@ void main() {
   // Alttan alev ışığı
   renk += vec3(1.0, 0.35, 0.06) * vKizil * smoothstep(0.6, -0.8, q.y) * 0.8;
   // İnce, saydam duman: altındaki arazi, sırtlar ve yayılım çizgileri okunur kalsın
-  gl_FragColor = vec4(renk, yogun * kenar * mix(0.32, 0.52, uGece));
+  gl_FragColor = vec4(renk, yogun * kenar * mix(0.28, 0.48, uGece));
   #include <fog_fragment>
 }
 `
@@ -199,6 +215,7 @@ interface Hucre {
   z: number
   toa: number
   sure: number
+  alev: number
 }
 
 function yananHucreler(veri: OlayVerisi): Hucre[] {
@@ -210,7 +227,7 @@ function yananHucreler(veri: OlayVerisi): Hucre[] {
       if (r.modelToa[k] === YOK) continue
       const { x, z } = veri.hucreKonumu(i, j)
       const ortu = ORTU_SIRASI[r.ortu[k]] ?? 'diger'
-      h.push({ x, z, y: sahneY(r.yukseklik[k]), toa: r.modelToa[k] / 60, sure: YANMA_SURESI[ortu] ?? 0.5 })
+      h.push({ x, z, y: sahneY(r.yukseklik[k]), toa: r.modelToa[k] / 60, sure: YANMA_SURESI[ortu] ?? 0.5, alev: ALEV_SURESI[ortu] ?? 0.3 })
     }
   }
   return h
@@ -338,9 +355,9 @@ export function YanginEfektleri({ veri, gorunur, duman }: { veri: OlayVerisi; go
       for (let a = 0; a < alevSayilari[hi]; a++, k++) {
         const x = h.x + (r() * 2 - 1) * yari
         const z = h.z + (r() * 2 - 1) * yari
-        merkez.set([x, veri.araziY(x, z) - 0.004, z], k * 3)
-        toa[k] = h.toa + r() * 0.15
-        sure[k] = h.sure * (0.6 + r() * 0.8)
+        merkez.set([x, veri.araziY(x, z), z], k * 3)
+        toa[k] = h.toa + r() * 0.08
+        sure[k] = h.alev * (0.7 + r() * 0.6)
         rast[k] = r()
       }
     })
@@ -351,7 +368,7 @@ export function YanginEfektleri({ veri, gorunur, duman }: { veri: OlayVerisi; go
       alevTaban,
       { aMerkez: merkez, aToa: toa, aSure: sure, aRastgele: rast },
       { aMerkez: 3 },
-      enUzunYanma,
+      Math.max(...Object.values(ALEV_SURESI)) * 1.3,
       0.05,
     )
 

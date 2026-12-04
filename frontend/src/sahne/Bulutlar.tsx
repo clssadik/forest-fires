@@ -74,6 +74,8 @@ void main() {
   // Alt taraf gölgede (kümülüsün düz, koyu tabanı)
   float taban = smoothstep(-0.9, 0.3, vAlt);
   vec3 renk = vec3(1.0) * (uOrtamRengi * (0.45 + 0.25 * taban) + uIsikRengi * (0.35 + 0.75 * isik) * (0.6 + 0.4 * taban));
+  // Bloom eşiğinin altında kalsın: yalnızca yangın parlasın
+  renk = min(renk, vec3(1.05));
   gl_FragColor = vec4(renk, yogun * 0.85 * vYakinlik);
   #include <fog_fragment>
 }

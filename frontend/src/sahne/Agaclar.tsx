@@ -3,20 +3,28 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Color,
   DynamicDrawUsage,
+  Euler,
   Fog,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  MeshDepthMaterial,
   Quaternion,
+  RGBADepthPacking,
   Vector3,
 } from 'three'
-import { fbm, rastgeleUreteci, simplexOlustur, yumusakBasamak } from '../model/gurultu'
+import { rastgeleUreteci, simplexOlustur, yumusakBasamak } from '../model/gurultu'
 import { ORMAN_YOGUNLUGU, sahneY, type OlayVerisi } from '../olay/veri'
-import { cukurluk } from './Arazi'
 import { agacGeometrisi, basitAgacGeometrisi, type AgacTuru } from './agacGeometrisi'
+import { araziSikligi, golgePayi, korulukCarpani, tonIndeksi, TONLAR, vadiDegeri } from './agacYerlesimi'
 import type { Cevre } from './cevre'
-import { agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
+import { agacGolgeDerinligi, agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
+
+/** Gölge geçişi de yanma, salınım ve 2B basıklığını uygulasın (yoksa yanmış ağaçlar tam boy gölge düşürür). */
+const AGAC_DERINLIK = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
+AGAC_DERINLIK.onBeforeCompile = agacGolgeDerinligi
+AGAC_DERINLIK.customProgramCacheKey = () => 'agac-derinlik'
 
 /**
  * WorldCover orman ve maki hücrelerine serpilmiş ağaçlar (örneklenmiş çizim): kızılçam,
@@ -24,8 +32,9 @@ import { agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
  * gerçeğinden büyüktür; konumları gerçek örtüden gelir. Karenin dışındaki çevre şeridine de
  * sahte örtü yoğunluğuna göre ağaç dikilir (onlar hiç yanmaz).
  *
- * Ağaçlar eşit serpilmez, kümelenir: geniş gürültü koruluklar ve açıklıklar açar, kuzeye bakan
- * gölgeli yamaçlar ve vadiler daha sık. Ortalama sayı aynı kalır, yalnızca yeri değişir.
+ * Ağaçlar eşit serpilmez, araziyi izler (`agacYerlesimi`): vadilerde ve gölgeli yamaçlarda sık,
+ * birbirine değen bir taç örtüsü; sırtta ve dik kayalıkta seyrek; makilikte dağınık. Küçük
+ * gürültü yalnızca koruluk ve açıklık açar. Vadideki ve gölgedeki ağaçlar daha koyu tondadır.
  *
  * Kameranın baktığı yerin çevresine ayrıca sık bir katman dikilir (`YakinAgaclar`): ormanın yeşilini
  * zemin boyası değil ağaçlar versin. Bu katman 1 km'lik karolardan, kamera kaydıkça yeniden kurulur.
@@ -39,8 +48,8 @@ import { agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
  * ağaç. Sabit toplam değil: küçük bir karede ağaçlar sıklaşıp halı gibi görünüyordu. Kare içi
  * yoğunluk 2026-11-29'da ikiye katlandı: zemin yeşile boyanmıyor, ormanı ağaçlar gösteriyor.
  */
-const ICERI_DENEME_KM2 = 55
-const DISARI_AGAC_KM2 = 7.17
+const ICERI_DENEME_KM2 = 95
+const DISARI_AGAC_KM2 = 11
 /** Çevrede ağaç dikilen şeridin genişliği (km); ötesini sis ve zemin benekleri taşır. */
 const DISARI_SERIT_KM = 14
 /** Karo kenarı (km). */
@@ -55,29 +64,39 @@ interface Ornekler {
 }
 
 const TURLER: AgacTuru[] = ['cam', 'servi', 'maki']
-const TON = ['#ffffff', '#e8efe0', '#f4f0dc', '#d9e2cf', '#fff6e4'].map((c) => new Color(c))
+/** Ağaç boyu çarpanı (stilize; gerçeğinden büyük, ama genel görünümde araziyi ezmeyecek kadar). */
+const BOY = 0.68
 
-/** Ağaç boyu çarpanı (stilize; gerçeğinden büyük). */
-const BOY = 0.95
+interface Yer {
+  /** Sıklık çarpanı (ortalama ~1). */
+  carpan: number
+  /** Ton için karanlık payı 0–1 (vadi ve gölge). */
+  karanlik: number
+}
 
-/**
- * Bir noktada ağaç sıklığı çarpanı (ortalaması yaklaşık 1): koruluk gürültüsü, ve `baki` verilirse
- * kuzey yamaç ile vadi tercihi.
- */
-function kumeCarpani(
-  g: (x: number, y: number) => number,
-  x: number,
-  z: number,
-  egim?: number,
-  baki?: number,
-  cukurM?: number,
-) {
-  const koru = yumusakBasamak(-0.35, 0.35, fbm(g, x / 1.3, z / 1.3, 3))
-  let c = 0.25 + 1.5 * koru
-  if (egim !== undefined && baki !== undefined)
-    c *= 1 + 0.3 * Math.cos((baki * Math.PI) / 180) * yumusakBasamak(4, 18, egim)
-  if (cukurM !== undefined) c *= 1 + Math.min(Math.max(cukurM / 60, -0.3), 0.4)
-  return c
+/** Karedeki bir noktanın yerleşim çarpanı: arazi (vadi, bakı, eğim) ve küçük koruluklar. */
+function iceriYer(g: (x: number, y: number) => number, veri: OlayVerisi, x: number, z: number): Yer {
+  const { egim, baki } = veri.egimVeBaki(x, z)
+  const vadi = vadiDegeri((a, b) => veri.yukseklikM(a, b), x, z)
+  return {
+    carpan: korulukCarpani(g, x, z) * araziSikligi(egim, baki, vadi),
+    karanlik: Math.min(0.55 * golgePayi(egim, baki) + 0.6 * Math.max(vadi, 0), 1),
+  }
+}
+
+/** Çevre şeridinde arazi türevleri pahalı: yalnızca koruluk gürültüsü. */
+const disariYer = (g: (x: number, y: number) => number, x: number, z: number): Yer => ({
+  carpan: korulukCarpani(g, x, z),
+  karanlik: 0.4,
+})
+
+const _q = new Quaternion()
+const _e = new Euler()
+/** Rastgele yönlü, hafif eğik, boyu ve eni değişken ağaç matrisi. */
+function agacMatrisi(r: () => number, x: number, y: number, z: number, s: number) {
+  _e.set((r() - 0.5) * 0.12, r() * Math.PI * 2, (r() - 0.5) * 0.12, 'YXZ')
+  _q.setFromEuler(_e)
+  return new Matrix4().compose(new Vector3(x, y - 0.01, z), _q, new Vector3(s, s * (0.75 + r() * 0.6), s))
 }
 
 /** Yoğunluk ve yükseklikten tür seçimi. */
@@ -94,21 +113,15 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
   const ornekler = useMemo(() => {
     const r = rastgeleUreteci(2021)
     const g = simplexOlustur(77)
-    const yM = (x: number, z: number) => veri.yukseklikM(x, z)
     const karolar = new Map<string, Ornekler>()
-    const m = new Matrix4()
-    const q = new Quaternion()
-    const yukari = new Vector3(0, 1, 0)
-    const ekle = (x: number, y: number, z: number, yogunluk: number, hM: number, toa: number) => {
+    const ekle = (x: number, y: number, z: number, yogunluk: number, hM: number, toa: number, karanlik: number) => {
       const tur = turSec(yogunluk, hM, r)
       const s = BOY * (0.6 + r() * 0.75) * (tur === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
-      q.setFromAxisAngle(yukari, r() * Math.PI * 2)
-      m.compose(new Vector3(x, y - 0.01, z), q, new Vector3(s, s * (0.85 + r() * 0.4), s))
       const anahtar = `${tur}:${Math.floor(x / KARO_KM)}:${Math.floor(z / KARO_KM)}`
       let o = karolar.get(anahtar)
       if (!o) karolar.set(anahtar, (o = { matrisler: [], renkler: [], toa: [] }))
-      o.matrisler.push(m.clone())
-      o.renkler.push(TON[Math.floor(r() * TON.length)])
+      o.matrisler.push(agacMatrisi(r, x, y, z, s))
+      o.renkler.push(TONLAR[tonIndeksi(karanlik, r())])
       o.toa.push(toa)
     }
 
@@ -120,10 +133,10 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
       const z = (r() - 0.5) * Y
       const yogunluk = ORMAN_YOGUNLUGU[veri.ortu(x, z)]
       if (yogunluk <= 0) continue
-      const { egim, baki } = veri.egimVeBaki(x, z)
-      if (r() > yogunluk * yogunluk * kumeCarpani(g, x, z, egim, baki, cukurluk(yM, x, z))) continue
+      const yer = iceriYer(g, veri, x, z)
+      if (r() > yogunluk * yogunluk * yer.carpan) continue
       const v = veri.toaSaat(x, z)
-      ekle(x, veri.araziY(x, z), z, yogunluk, veri.yukseklikM(x, z), Number.isFinite(v) ? v : YANMADI_SAAT)
+      ekle(x, veri.araziY(x, z), z, yogunluk, veri.yukseklikM(x, z), Number.isFinite(v) ? v : YANMADI_SAAT, yer.karanlik)
     }
 
     // Çevre şeridi: sahte örtü yoğunluğu
@@ -139,8 +152,9 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
       // Uzaklaştıkça seyrelir (uzak ağaçlar sisin içinde zaten görünmez)
       if (r() > 1 - (d / DISARI_SERIT_KM) * 0.6) continue
       const p = cevre.nokta(x, z)
-      if (p.su > 0.3 || r() > p.orman * p.orman * kumeCarpani(g, x, z)) continue
-      ekle(x, sahneY(p.hM), z, p.orman > 0.75 ? 1 : 0.55, p.hM, YANMADI_SAAT)
+      const yer = disariYer(g, x, z)
+      if (p.su > 0.3 || r() > p.orman * p.orman * yer.carpan) continue
+      ekle(x, sahneY(p.hM), z, p.orman > 0.75 ? 1 : 0.55, p.hM, YANMADI_SAAT, yer.karanlik)
       adet++
     }
     return [...karolar.entries()].map(([anahtar, o]) => ({
@@ -183,8 +197,8 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
 
 /** Yakın katmanın karo kenarı (km), orman yoğunluğu 1'de km² başına ağaç denemesi ve tür başına üst sınır. */
 const YAKIN_KARO_KM = 1
-const YAKIN_SIKLIK_KM2 = 260
-const YAKIN_EN_FAZLA = 45_000
+const YAKIN_SIKLIK_KM2 = 560
+const YAKIN_EN_FAZLA = 70_000
 /** Sık katmanda ayrıntılı modelin çizildiği en büyük uzaklık (km, bakılan noktadan); ötesi basit model. */
 const YAKIN_AYRINTI_KM = 2.2
 type Duzey = 'ayrinti' | 'basit'
@@ -232,9 +246,6 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
     if (liste) return liste
     liste = []
     const r = rastgeleUreteci(karoTohumu(ki, kj))
-    const yM = (x: number, z: number) => veri.yukseklikM(x, z)
-    const q = new Quaternion()
-    const yukari = new Vector3(0, 1, 0)
     const deneme = Math.round(YAKIN_SIKLIK_KM2 * YAKIN_KARO_KM * YAKIN_KARO_KM)
     for (let n = 0; n < deneme; n++) {
       const x = (kj + r()) * YAKIN_KARO_KM
@@ -242,13 +253,12 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
       let yogunluk: number
       let hM: number
       let toa = YANMADI_SAAT
-      let carpan: number
+      let yer: Yer
       if (veri.icinde(x, z)) {
         yogunluk = ORMAN_YOGUNLUGU[veri.ortu(x, z)]
         if (yogunluk <= 0) continue
         hM = veri.yukseklikM(x, z)
-        const { egim, baki } = veri.egimVeBaki(x, z)
-        carpan = kumeCarpani(g, x, z, egim, baki, cukurluk(yM, x, z))
+        yer = iceriYer(g, veri, x, z)
         const v = veri.toaSaat(x, z)
         if (Number.isFinite(v)) toa = v
       } else {
@@ -256,18 +266,13 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
         if (p.su > 0.3) continue
         yogunluk = p.orman > 0.75 ? 1 : p.orman
         hM = p.hM
-        carpan = kumeCarpani(g, x, z)
+        yer = disariYer(g, x, z)
       }
-      if (r() > yogunluk * yogunluk * carpan) continue
+      if (r() > yogunluk * yogunluk * yer.carpan) continue
       const tur = turSec(yogunluk, hM, r)
       const s = BOY * 0.8 * (0.55 + r() * 0.8) * (tur === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
-      q.setFromAxisAngle(yukari, r() * Math.PI * 2)
-      const m = new Matrix4().compose(
-        new Vector3(x, sahneY(hM) - 0.01, z),
-        q,
-        new Vector3(s, s * (0.85 + r() * 0.4), s),
-      )
-      liste.push({ tur, m, ton: TON[Math.floor(r() * TON.length)], toa, p: r() })
+      const m = agacMatrisi(r, x, sahneY(hM), z, s)
+      liste.push({ tur, m, ton: TONLAR[tonIndeksi(yer.karanlik, r())], toa, p: r() })
     }
     karolar.current.set(anahtar, liste)
     return liste
@@ -334,7 +339,7 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
       toa.setUsage(DynamicDrawUsage)
       mesh.geometry.setAttribute('aToa', toa)
       // İlk boyamada renk tamponu oluşsun
-      mesh.setColorAt(0, TON[0])
+      mesh.setColorAt(0, TONLAR[0])
       mesh.count = 0
     }
     son.current = { x: Infinity, z: Infinity, r: 1 }
@@ -352,6 +357,7 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
           raycast={() => null}
           frustumCulled={false}
           castShadow={duzey === 'ayrinti'}
+          customDepthMaterial={AGAC_DERINLIK}
         >
           <meshLambertMaterial
             vertexColors
@@ -402,6 +408,7 @@ function AgacKumesi({
       args={[kopya, undefined, Math.max(matrisler.length, 1)]}
       raycast={() => null}
       castShadow={golge}
+      customDepthMaterial={AGAC_DERINLIK}
     >
       <meshLambertMaterial
         vertexColors

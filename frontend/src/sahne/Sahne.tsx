@@ -80,7 +80,8 @@ export function Sahne({ veri }: { veri: OlayVerisi }) {
   }, [kabartma])
 
   return (
-    <Canvas flat shadows dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: 'high-performance' }} className="!absolute inset-0">
+    // PCF gölgesi (three r186'da yumuşak PCF kalktı); kenar keskinliği ışıktaki shadow-radius ile.
+    <Canvas flat shadows="percentage" dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: 'high-performance' }} className="!absolute inset-0">
       <Gokyuzu veri={veri} />
       <Arazi veri={veri} />
       <CevreArazisi veri={veri} cevre={cevre} />
@@ -95,7 +96,9 @@ export function Sahne({ veri }: { veri: OlayVerisi }) {
       <UniformGuncelleyici veri={veri} />
       <KameraKontrol veri={veri} />
       <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.95} luminanceSmoothing={0.18} />
+        {/* Eşik güneşli yamacın ve bulutun üstünde (ışıklandırma ton eşlemesiz, 1'i aşabilir):
+            yalnızca yangın cephesi, kor ve güneş diski parlar. */}
+        <Bloom mipmapBlur intensity={0.6} luminanceThreshold={1.1} luminanceSmoothing={0.3} />
       </EffectComposer>
     </Canvas>
   )

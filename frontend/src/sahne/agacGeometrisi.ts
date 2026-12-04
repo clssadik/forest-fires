@@ -75,9 +75,33 @@ function govde(yukseklik: number, alt: number, ust: number, r: () => number): Pa
   return { g: boya(g, GOVDE.clone().multiplyScalar(0.7), GOVDE, 0, yukseklik, false, r), tac: false }
 }
 
+/**
+ * Taça ortam örtmesi (ambient occlusion) işler: tacın alt kısmı ve yere yakın yapraklar koyulaşır,
+ * tepe açık kalır. Gövde, tacın altında kaldığı için hep biraz gölgededir.
+ */
+function ortamOrtmesi(g: BufferGeometry) {
+  const p = g.attributes.position
+  const renk = g.attributes.color
+  const tac = g.attributes.aTac
+  let y0 = Infinity
+  let y1 = -Infinity
+  for (let i = 0; i < p.count; i++) {
+    if (tac.getX(i) < 0.5) continue
+    y0 = Math.min(y0, p.getY(i))
+    y1 = Math.max(y1, p.getY(i))
+  }
+  if (!(y1 > y0)) return
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.min(Math.max((p.getY(i) - y0) / (y1 - y0), 0), 1)
+    const k = tac.getX(i) < 0.5 ? 0.7 : 0.5 + 0.5 * Math.sqrt(t)
+    renk.setXYZ(i, renk.getX(i) * k, renk.getY(i) * k, renk.getZ(i) * k)
+  }
+}
+
 function birlestir(parcalar: Parca[]) {
   const g = mergeGeometries(parcalar.map((p) => p.g))
   if (!g) throw new Error('ağaç geometrisi birleştirilemedi')
+  ortamOrtmesi(g)
   g.computeBoundingSphere()
   return g
 }
