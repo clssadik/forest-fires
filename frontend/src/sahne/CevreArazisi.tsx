@@ -18,7 +18,9 @@ const ETEK_ALTI = 0.03
 const UZAK_ETEK_ALTI = 0.8
 const KAYA = new Color('#9a9488')
 /** Açık deniz: kıyıdan uzaklaştıkça su bu koyu, hafif yeşilimsi laciverde döner (km). */
-const DERIN_DENIZ = new Color('#163846')
+/** Veri alanındaki gölgelendiricinin derin su rengi (doğrusal 0,02 0,045 0,05); deniz buradan başlar, ek dikiş olmasın. */
+const KIYI_DENIZ = new Color('#273c3f')
+const DERIN_DENIZ = new Color('#1b3440')
 const DERIN_DENIZ_KM = 12
 /** Deniz yüzeyinin dalga eğimi (normal sapması); düz, tek renk bir levha gibi durmasın. */
 const DALGA = 0.06
@@ -102,10 +104,10 @@ function orguKur(veri: OlayVerisi, cevre: Cevre, orgu: CevreOrgusu, etekAlti: nu
       const su = suDizi[k] > 0.5
       // Kıyı ovası tarla, yamaçlar kuru ot ve kaya; ormanlık yerler koyu yeşil
       sahte.copy(hDizi[k] < 120 ? ORTU_RENGI.tarim : ORTU_RENGI.ot).lerp(KAYA, yumusakBasamak(900, 1700, hDizi[k]) * 0.6)
-      sahte.lerp(ORTU_RENGI.maki, yumusakBasamak(0.1, 0.5, o))
-      sahte.lerp(ORTU_RENGI.orman, yumusakBasamak(0.5, 0.9, o))
+      sahte.lerp(ORTU_RENGI.maki, yumusakBasamak(0, 0.6, o) * 0.85)
+      sahte.lerp(ORTU_RENGI.orman, yumusakBasamak(0.35, 1, o))
       // Deniz kıyıda veri alanının su rengiyle başlar, açıkta koyulaşır (pus uzakta mavi-griye çeker).
-      if (su) sahte.copy(ORTU_RENGI.su).multiplyScalar(0.8).lerp(DERIN_DENIZ, yumusakBasamak(0, DERIN_DENIZ_KM, d))
+      if (su) sahte.copy(KIYI_DENIZ).lerp(DERIN_DENIZ, yumusakBasamak(0, DERIN_DENIZ_KM, d))
       c.copy(ORTU_RENGI[veri.ortuKenetli(x, z)]).lerp(sahte, yumusakBasamak(0, 3, d))
       const egim = (Math.atan(Math.hypot(dydx, dydz) / 2) * 180) / Math.PI // sahneY ×2 abartıyı geri al
       const ort4 = (hDizi[i * nx + j0] + hDizi[i * nx + j1] + hDizi[i0 * nx + j] + hDizi[i1 * nx + j]) / 4
