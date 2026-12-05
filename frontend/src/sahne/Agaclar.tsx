@@ -24,8 +24,8 @@ import { agacGolgeDerinligi, agacGolgelendirici, YANMADI_SAAT } from './yanginMa
 /**
  * Orman ve maki: WorldCover orman hücrelerinde koniler, makilikte yuvarlak çalılar; görünür olsun
  * diye gerçeğinden büyük. Ağaçlar eşit serpilmez, araziyi izler (`agacYerlesimi`): vadilerde ve
- * gölgeli yamaçlarda sık kümeler, sırtta ve dik kayalıkta seyrek. Karenin dışındaki 14 km çevre
- * şeridinde gerçek örtü yoğunluğu kullanılır (oradaki ağaçlar hiç yanmaz), seyrek dikilir ve dışa doğru azalır.
+ * gölgeli yamaçlarda sık kümeler, sırtta ve dik kayalıkta seyrek. Karenin dışındaki dar çevre
+ * şeridinde sahte örtü yoğunluğu kullanılır (oradaki ağaçlar hiç yanmaz) ve dışa doğru seyrelir.
  *
  * Bütün ağaçlar sahne açılırken **bir kez** dikilir ve bir daha yeniden kurulmaz (2026-11-29'daki
  * yöntem): kamera ya da bir ayar değişince ağaçlar yerinden oynamaz, titremez. Ağaçlar karolara
@@ -41,15 +41,10 @@ const TURLER: AgacTuru[] = ['cam', 'maki']
 
 /** Orman yoğunluğu 1'de km² başına ağaç yeri denemesi (örtü ve arazi çarpanıyla elenir). */
 const SIKLIK_KM2 = 500
-/** Kare içi deneme üst sınırı: büyük bir karede sıklık buna göre düşer (bellek ve açılış süresi). */
-const EN_FAZLA_DENEME = 1_400_000
-/**
- * Karenin dışında ağaç dikilen şeridin genişliği (km) ve km² başına deneme (2026-11-05 yöntemi:
- * geniş şerit, seyrek ağaç, dışa doğru seyrelir; ötesini zemin boyası taşır).
- */
-const DISARI_SERIT_KM = 14
-const DISARI_SIKLIK_KM2 = 110
-const DISARI_EN_FAZLA_DENEME = 500_000
+/** Toplam deneme üst sınırı: büyük bir karede sıklık buna göre düşer (bellek ve açılış süresi). */
+const EN_FAZLA_DENEME = 2_000_000
+/** Karenin dışında ağaç dikilen şeridin genişliği (km); ötesini zemindeki tac dokusu taşır. */
+const DISARI_SERIT_KM = 6
 /** Karo kenarı (km): görünürlük ve ayrıntı düzeyi karo başına seçilir. */
 const KARO_KM = 5
 /** Karonun kameraya en yakın noktası bundan (km) yakınsa ayrıntılı model. */
@@ -117,11 +112,9 @@ function agaclariDik(veri: OlayVerisi, cevre: Cevre): Kume[] {
   const g = simplexOlustur(77)
   const G = veri.genislikKm + 2 * DISARI_SERIT_KM
   const Y = veri.yukseklikKm + 2 * DISARI_SERIT_KM
-  const icAlan = veri.genislikKm * veri.yukseklikKm
-  const icDeneme = Math.min(Math.round(SIKLIK_KM2 * icAlan), EN_FAZLA_DENEME)
-  const disDeneme = Math.min(Math.round(DISARI_SIKLIK_KM2 * (G * Y - icAlan)), DISARI_EN_FAZLA_DENEME)
+  const deneme = Math.min(Math.round(SIKLIK_KM2 * G * Y), EN_FAZLA_DENEME)
   // Ağaç boyu sıklıkla birlikte ayarlanır: seyrek dikilen büyük karede ağaçlar biraz iri
-  const boy = 2.2 * Math.min(Math.sqrt(SIKLIK_KM2 / (icDeneme / icAlan)), 1.4)
+  const boy = 2.2 * Math.min(Math.sqrt(SIKLIK_KM2 / (deneme / (G * Y))), 1.4)
 
   // Alt hücre önbelleği (yerleşim çarpanı, karanlık; çevre şeridinde örtü ve yükseklik)
   const sutun = Math.ceil(G / HUCRE_KM)
@@ -133,12 +126,9 @@ function agaclariDik(veri: OlayVerisi, cevre: Cevre): Kume[] {
 
   const kumeler = new Map<string, Kume>()
   const renk = TONLAR[0].clone()
-  for (let n = 0; n < icDeneme + disDeneme; n++) {
-    // Önce kare içi, sonra çevre şeridi (şerit denemesi karenin içine düşerse atlanır)
-    const ic = n < icDeneme
-    const x = (r() - 0.5) * (ic ? veri.genislikKm : G)
-    const z = (r() - 0.5) * (ic ? veri.yukseklikKm : Y)
-    if (!ic && veri.icinde(x, z)) continue
+  for (let n = 0; n < deneme; n++) {
+    const x = (r() - 0.5) * G
+    const z = (r() - 0.5) * Y
     const hj = Math.min(Math.floor((x + G / 2) / HUCRE_KM), sutun - 1)
     const hi = Math.min(Math.floor((z + Y / 2) / HUCRE_KM), satir - 1)
     const h = hi * sutun + hj
@@ -162,8 +152,8 @@ function agaclariDik(veri: OlayVerisi, cevre: Cevre): Kume[] {
     } else {
       if (Number.isNaN(carpan[h])) {
         const p = cevre.nokta(mx, mz)
-        // Su hücresi: ağaç yok. Dışa doğru seyrelir, şeridin dış kenarında biter
-        const kenar = (1 - (p.d / DISARI_SERIT_KM) * 0.6) * (1 - yumusakBasamak(DISARI_SERIT_KM * 0.85, DISARI_SERIT_KM, p.d))
+        // Su hücresi ve şeridin dış kenarı: ağaç yok (dışa doğru yumuşakça seyrelir)
+        const kenar = 1 - yumusakBasamak(DISARI_SERIT_KM * 0.6, DISARI_SERIT_KM, p.d)
         carpan[h] = p.su > 0.3 ? 0 : korulukCarpani(g, mx, mz) * kenar
         karanlik[h] = 0.4
         disOrman[h] = p.orman > 0.75 ? 1 : p.orman

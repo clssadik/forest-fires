@@ -62,13 +62,12 @@ export const useOlay = create<OlayDurumu>((set, get) => ({
     try {
       // Bilgi uç noktası gerekirse simülasyonu çalıştırır; bantlar ondan sonra istenir.
       const bilgi = await api.olayBilgisi(ad)
-      const [rasterlar, cevre, ince] = await Promise.all([
+      const [rasterlar, ince] = await Promise.all([
         api.olayRasterlari(ad),
-        api.cevreYuksekligi(ad, bilgi.sahne),
         api.zeminYuksekligi(ad, bilgi.sahne),
       ])
       if (!guncel()) return
-      set({ veri: new OlayVerisi(bilgi, rasterlar, cevre, ince), yukleme: 'hazir' })
+      set({ veri: new OlayVerisi(bilgi, rasterlar, ince), yukleme: 'hazir' })
       get().zamaniKur()
     } catch (e) {
       if (guncel()) set({ yukleme: 'hata', hata: e instanceof Error ? e.message : String(e) })

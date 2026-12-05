@@ -69,12 +69,6 @@ export const yanginUniformlari = {
   uHucreBoyut: { value: new Vector2(1, 1) },
   /** Örtü sınıfına göre zemin rengi (doğrusal); Arazi.tsx doldurur. */
   uOrtuZemin: { value: ORTU_SIRASI.map(() => new Color()) },
-  /** Çevrenin gerçek örtü oranları (300 m, RGBA): orman, maki, tarım, su ve ot, yapı, çıplak. */
-  uCevre1: { value: null as Texture | null },
-  uCevre2: { value: null as Texture | null },
-  uCevreVar: { value: 0 },
-  /** Çevre dokusunun kapladığı alan (km). */
-  uCevreBoyu: { value: new Vector2(1, 1) },
 }
 
 /** Bitki örtüsü katmanının sınıf renkleri; renksiz sınıf siyah (katmanda boyanmaz). */
@@ -113,12 +107,6 @@ uniform float uDuman;
 uniform float uGece;
 `
 
-/**
- * Çevre arazisinin köşe nitelikleri (yalnız orman yoğunluğu ve su). Kare içindeki arazi bunları
- * hücre dokusundan okur. `centroid`: MSAA'da kısmen örtülen kenar pikselleri üçgenin dışındaki
- * piksel merkezinde değerlendirilir, değer dışdeğerlenir; centroid örnekleme bunu önler.
- */
-export const CEVRE_NITELIKLERI = ['aOrman', 'aSu']
 
 /**
  * Kare içi: hücre dokusundan parça başına okuma. Varış zamanı dört komşudan bilineer; yanmayan
@@ -127,6 +115,7 @@ export const CEVRE_NITELIKLERI = ['aOrman', 'aSu']
 const HUCRE_GLSL = /* glsl */ `
 uniform highp usampler2D uHucre;
 uniform vec2 uHucreBoyut;
+uniform vec3 uOrtuZemin[${N_ORTU}];
 const vec3 ORTU_TEMA[${N_ORTU}] = vec3[](${ORTU_TEMA_GLSL});
 const float ORMAN_YOG[${N_ORTU}] = float[](${ORMAN_YOG_GLSL});
 const uint YOK_K = 65535u;
@@ -156,16 +145,11 @@ float suDalga(vec2 p, float t) {
 }
 `
 
-/** Kare dışı (çevre arazisi): hücre verisi yok; renk köşeden, orman ve su nitelikten. */
-const CEVRE_PARCA_GLSL = /* glsl */ `
-centroid varying float vOrman;
-centroid varying float vSu;
-const float vToa = ${YANMADI_SAAT.toFixed(1)}; const float vYandi = 0.0; const float vGercek = 0.0;
-const float vOlasilik = 0.0; const float vFirms = ${YANMADI_SAAT.toFixed(1)}; const float vFirmsVar = 0.0;
-const float vSiddet = 0.0; const vec3 vOrtuRengi = vec3(0.0);
-`
-
-/** Arazi malzemesi için onBeforeCompile: kare içi (hücre dokusu) ya da çevre (köşe nitelikleri). */
+/**
+ * Arazi malzemesi için onBeforeCompile: kare içi ya da çevre. Çevre aynı yoldan boyanır, yalnızca
+ * koordinatı karenin aynalanmış karşılığıdır (`aAyna`: x, z km ve aynalama işaretleri; bkz.
+ * `Cevre.ayna`) ve yangın verisi taşımaz: kenarda doku, ışık ve örtü birebir sürer.
+ */
 export const araziGolgelendirici = (cevre: boolean) => (s: WebGLProgramParametersWithUniforms) => {
   Object.assign(s.uniforms, yanginUniformlari)
   const tanim = cevre ? '#define CEVRE\n' : ''
@@ -175,10 +159,8 @@ export const araziGolgelendirici = (cevre: boolean) => (s: WebGLProgramParameter
       `#include <common>
 ${UNIFORM_GLSL}
 #ifdef CEVRE
-attribute float aOrman;
-attribute float aSu;
-centroid varying float vOrman;
-centroid varying float vSu;
+attribute vec4 aAyna;
+varying vec4 vAyna;
 #endif
 varying vec3 vDunya;
 varying float vEgim;
@@ -190,8 +172,7 @@ varying float vGurultuY;`,
 vGurultuY = transformed.y;
 transformed.y *= uKabartma;
 #ifdef CEVRE
-vOrman = aOrman;
-vSu = aSu;
+vAyna = aAyna;
 #endif
 vDunya = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vEgim = 1.0 - normal.y;`,
@@ -211,15 +192,9 @@ uniform vec2 uZeminAdim;
 uniform vec2 uSahneBoyu;
 uniform sampler2D uSuDoku;
 uniform float uSuVar;
-uniform vec3 uOrtuZemin[${N_ORTU}];
-uniform sampler2D uCevre1;
-uniform sampler2D uCevre2;
-uniform float uCevreVar;
-uniform vec2 uCevreBoyu;
-#ifdef CEVRE
-${CEVRE_PARCA_GLSL}
-#else
 ${HUCRE_GLSL}
+#ifdef CEVRE
+varying vec4 vAyna;
 #endif
 varying vec3 vDunya;
 varying float vEgim;
@@ -229,7 +204,13 @@ float zH(vec2 uv) { return texture2D(uZeminH, uv).r; }`,
     .replace(
       '#include <color_fragment>',
       `#include <color_fragment>
+#ifdef CEVRE
+vec2 yp = vAyna.xy;
+// Kareye uzaklık (km): ağaçların bittiği yerde orman koyulaşır, uzak çevre pusa erir
+float dKare = length(max(abs(vDunya.xz) - 0.5 * uSahneBoyu, 0.0));
+#else
 vec2 yp = vDunya.xz;
+#endif
 // Gürültü koordinatına (abartısız) yükseklik de girer: yalnız xz ile okununca dik yamaçta değer
 // düşey boyunca sabit kalıyor, yanık sınırı, kül ve kaya dikey perde çizgileri gibi uzuyordu.
 vec2 np = yp + vec2(0.71, -0.53) * vGurultuY;
@@ -255,6 +236,10 @@ float c1 = 0.25 * (zH(hUv + vec2(2.0 * ad.x, 0.0)) + zH(hUv - vec2(2.0 * ad.x, 0
 vec4 h5 = vec4(zH(hUv + vec2(5.0 * ad.x, 0.0)), zH(hUv - vec2(5.0 * ad.x, 0.0)), zH(hUv + vec2(0.0, 5.0 * ad.y)), zH(hUv - vec2(0.0, 5.0 * ad.y)));
 float c2 = 0.25 * (h5.x + h5.y + h5.z + h5.w) - h0;
 float oyuk = clamp((c1 * 1.4 + c2 * 0.45) / 14.0, -1.0, 1.0) * ince;
+#ifdef CEVRE
+// Aynalanan yönde eğim ters döner
+zeminEgim *= vAyna.zw;
+#endif
 
 // Metre ölçeğinde ayrıntı gürültüsü (yakında zemin dokusu ve mikro kabartı); doku mipmap'i
 // uzakta ortalamaya indirir, titreşmez
@@ -262,47 +247,6 @@ float d1 = yGurultu(np * 260.0);
 float d2 = yGurultu(np * 720.0);
 float d3 = yGurultu(np * 140.0);
 
-// Çevre gerçek örtüden boyandıysa (2026-11-05 kuralları) kare içinin kayası binmez (kendi kayası var)
-float cevreBoya = 0.0;
-#ifdef CEVRE
-vec3 renk = diffuseColor.rgb;
-{
-  // Gerçek örtü oranlarından piksel başına boyama: orman, maki, tarla parselleri, ot, yapı, kaya.
-  // Oran sınırları gürültüyle bükülür, hücre basamağı görünmez.
-  vec2 buk = vec2(yGurultu(yp * 11.0) - 0.5, yGurultu(yp * 11.0 + 7.3) - 0.5) * 0.09;
-  vec2 cUv = (yp + buk) / uCevreBoyu + 0.5;
-  vec2 cKenar = smoothstep(vec2(0.0), vec2(0.08), min(cUv, 1.0 - cUv));
-  vec4 o1 = texture2D(uCevre1, cUv);
-  vec4 o2 = texture2D(uCevre2, cUv);
-  float makro = yGurultu(yp * 0.9) * 0.55 + yGurultu(yp * 3.1) * 0.45;
-  float tepeKume = smoothstep(0.35, 0.7, n3 * 0.6 + n2 * 0.4);
-  vec3 ormanRengi = mix(vec3(0.03, 0.055, 0.022), vec3(0.075, 0.115, 0.04), tepeKume) * (0.75 + 0.5 * n1);
-  // Renkler kare içiyle aynı örtü paletinden (sarı tonlar 2026-12-05'te yeşile çekildi): dikiş olmasın
-  vec3 makiRengi = mix(uOrtuZemin[2], uOrtuZemin[2] * vec3(0.7, 0.8, 0.75), smoothstep(0.4, 0.65, n3));
-  vec3 otRengi = mix(uOrtuZemin[3], uOrtuZemin[3] * vec3(0.8, 0.85, 0.85), n2);
-  // Tarla parselleri: döndürülmüş ızgarada her parsele ayrı ürün tonu, ince ekim çizgileri
-  vec2 pp = mat2(0.86, -0.5, 0.5, 0.86) * (yp + buk * 0.5);
-  vec2 parsel = floor(pp * vec2(3.2, 5.6));
-  float urun = fract(sin(dot(parsel, vec2(127.1, 311.7))) * 43758.5453);
-  vec3 tarlaRengi = uOrtuZemin[4] * (urun < 0.35 ? vec3(1.0) : urun < 0.6 ? vec3(0.8, 1.0, 0.85) : urun < 0.85 ? vec3(1.12, 1.02, 0.95) : vec3(1.25, 1.18, 1.1));
-  vec2 parselIci = fract(pp * vec2(3.2, 5.6));
-  float sinir = smoothstep(0.0, 0.05, min(min(parselIci.x, 1.0 - parselIci.x), min(parselIci.y, 1.0 - parselIci.y)));
-  tarlaRengi *= (0.86 + 0.14 * sinir) * (0.93 + 0.07 * sin(pp.x * 260.0 + urun * 40.0));
-  vec3 yapiRengi = mix(vec3(0.33, 0.31, 0.29), vec3(0.5, 0.42, 0.36), step(0.5, n3)) * (0.75 + 0.5 * step(0.45, yGurultu(yp * 120.0)));
-  float katmanlar = 0.86 + 0.14 * sin(vDunya.y * 160.0 + n1 * 14.0 + n2 * 6.0);
-  vec3 kayaRengi = vec3(0.46, 0.42, 0.36) * katmanlar * (0.8 + 0.4 * n3);
-  float toplam = o1.r + o1.g + o1.b + o2.r + o2.g + o2.b;
-  vec3 boyanan = (ormanRengi * o1.r + makiRengi * o1.g + tarlaRengi * o1.b + otRengi * o2.r + yapiRengi * o2.g + kayaRengi * o2.b) / max(toplam, 0.001);
-  // Dik yamaçta kaya açılır, derelerde koyulaşır; geniş renk lekeleri
-  boyanan = mix(boyanan, kayaRengi, smoothstep(0.75, 1.3, vEgim * 3.0 + (n2 - 0.5) * 0.3) * (1.0 - o2.g) * 0.75);
-  boyanan *= 0.8 + 0.4 * makro;
-  // Bitki örtüsü benekleri
-  float agac = smoothstep(0.6, 0.9, n1 * 0.35 + n2 * 0.35 + n3 * 0.3 + vOrman * 0.35) * step(0.05, vOrman);
-  boyanan = mix(boyanan, vec3(0.06, 0.08, 0.035), agac * 0.7 * (o1.r + o1.g));
-  cevreBoya = uCevreVar * cKenar.x * cKenar.y * smoothstep(0.02, 0.1, toplam);
-  renk = mix(renk, boyanan, cevreBoya);
-}
-#else
 // Hücre değerleri: yanık sınırı hafif organik gürültüyle bükülüp yumuşak bilineer okunur
 // (en yakın hücreye atlayınca oluşan kare/Minecraft bloklarını kaldırır).
 vec2 hc = hUv * uHucreBoyut - 0.5;
@@ -354,8 +298,13 @@ vec3 renk;
   // Geniş ölçekte doğal toprak/bitki ton salınımı
   renk *= (0.9 + 0.2 * n2) * mix(vec3(0.96, 0.99, 0.96), vec3(1.05, 0.99, 0.92), n3);
 }
+#ifdef CEVRE
+// Çevrede yangın yok: aynalanan hücrenin yangın ve gözlem değerleri atılır
+vToa = ${YANMADI_SAAT.toFixed(1)}; vYandi = 0.0; vGercek = 0.0; vOlasilik = 0.0;
+vFirms = ${YANMADI_SAAT.toFixed(1)}; vFirmsVar = 0.0; vSiddet = 0.0; vOrtuRengi = vec3(0.0);
+#endif
 
-// Yakın ayrıntı, örtüye göre.
+// Yakın ayrıntı, örtüye göre (kare içi ve çevre).
 {
   float fOrman = smoothstep(0.55, 0.92, vOrman);
   float fMaki = (1.0 - fOrman) * smoothstep(0.2, 0.55, vOrman);
@@ -371,7 +320,6 @@ vec3 renk;
   renk = orman * fOrman + maki * fMaki + acikR * fAcik;
   renk *= 0.88 + 0.24 * (d3 * 0.5 + d1 * 0.3 + d2 * 0.2);
 }
-#endif
 
 // Orman taç örtüsü: düz koyu boya yerine çok ölçekli kızılçam taç dokusu.
 // Taç tepeleri güneş alan sıcak çam yeşili, taç araları derin gölge boşlukları;
@@ -403,6 +351,11 @@ float tacYukseklik = 0.0;
   renk = mix(renk, mix(kanopi, makiKanopi, fM / max(fO + fM, 1e-4)), tacOrtu);
 }
 
+#ifdef CEVRE
+// Ağaç şeridinin ötesi (bkz. Agaclar DISARI_SERIT_KM): uzaktan ağaçlı orman kadar koyu görünsün
+renk *= mix(1.0, 0.6, smoothstep(3.6, 6.0, dKare) * smoothstep(0.3, 0.9, vOrman));
+#endif
+
 // Arazi ayrıntısı: dik yamaçta katmanlı kaya. Eğim 30 m yükseklikten.
 float egimInce = 1.0 - inversesqrt(1.0 + dot(zeminEgim, zeminEgim) * 4.0);
 float egimK = mix(vEgim, egimInce, ince);
@@ -412,7 +365,7 @@ float kaya = smoothstep(0.34 - kayaW, 0.34 + kayaW, kayaAlan);
 float katman = 0.92 + 0.08 * sin(vGurultuY * 80.0 + n1 * 14.0 + n2 * 6.0);
 // Çok dik kayalık uçurumda orman seyrekleşir, kireçtaşı görünür
 kaya *= 1.0 - 0.7 * smoothstep(0.65, 0.98, vOrman);
-renk = mix(renk, vec3(0.46, 0.42, 0.36) * katman * (0.78 + 0.28 * n3 + 0.2 * d1), kaya * 0.55 * (1.0 - cevreBoya));
+renk = mix(renk, vec3(0.46, 0.42, 0.36) * katman * (0.78 + 0.28 * n3 + 0.2 * d1), kaya * 0.55);
 
 // Açık alan ve orman bakı tonlaması: güneşe bakan yamaç sıcak, gölgeli yamaç serin.
 vec3 gy = normalize(uGunesYonu);
@@ -545,6 +498,14 @@ roughnessFactor = mix(roughnessFactor, 0.5, suM);`,
   vec3 grad = sign(det) * (dFdx(kabarti) * r1 + dFdy(kabarti) * r2);
   normal = normalize(abs(det) * normal - grad);
 }`,
+    )
+    .replace(
+      '#include <fog_fragment>',
+      `#include <fog_fragment>
+#if defined(CEVRE) && defined(USE_FOG)
+// Uzak çevre her kipte pusa erir (2B'de sahne sisi kapalı): yakın çevre net, uzağı sisli
+gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(12.0, 55.0, dKare) * 0.92);
+#endif`,
     )
     .replace(
       '#include <emissivemap_fragment>',

@@ -131,13 +131,13 @@ export function Gokyuzu({ veri }: { veri: OlayVerisi }) {
       ortam.current.intensity = r.ortamSiddeti
     }
 
-    // Pus: bakılan noktaya uzaklıkla ölçeklenir. Bakılan yer hafifçe pusludur, ötesindeki dağ
-    // sıraları katman katman mavi-griye döner; çevre arazisinin ucu (~100 km) tamamen erir.
+    // Pus: bakılan noktaya uzaklıkla ölçeklenir. Bakılan yer ve yakın çevre net (sis bakılan
+    // noktanın ötesinde başlar), uzak dağ sıraları mavi-griye döner; çevre arazisinin ucu tamamen erir.
     const hedef = (controls as unknown as { target?: Vector3 } | null)?.target
     const uzaklik = hedef ? camera.position.distanceTo(hedef) : 25
     if (kip === '3B') {
-      durum.sis.near = uzaklik * (0.5 - durum.dumanli * 0.2)
-      durum.sis.far = uzaklik * 2.6 + 70 - durum.dumanli * 25
+      durum.sis.near = uzaklik * (1.3 - durum.dumanli * 0.3) + 4
+      durum.sis.far = uzaklik * 3.6 + 80 - durum.dumanli * 25
     } else {
       durum.sis.near = 1000
       durum.sis.far = 2000

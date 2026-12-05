@@ -28,12 +28,12 @@ const GENEL_YON_SAPMASI = 30
 const VARSAYILAN_YON = { x: 1, z: 1 }
 /** 2B genel bakışta kutunun kaplayacağı ekran oranı (en, boy). */
 const ORTO_DOLULUK = [0.86, 0.74]
-const EN_UZAK_KM = 70
+const EN_UZAK_KM = 45
 const VARSAYILAN_ORTO_ZOOM = 14
 /** Bakılan noktanın karenin (model ızgarası) en fazla ne kadar dışına çıkabileceği (km): görünmez duvar. */
-const DISARI_KM = 8
+const DISARI_KM = 3
 /** 2B'de en uzak bakışta ekranın kenarı karenin en fazla bu kadar km dışını gösterir. */
-const ORTO_DIS_PAY_KM = 20
+const ORTO_DIS_PAY_KM = 6
 /** Odaklanınca yakınlaştırma (varsayılana oran) ve uçuş süresi. */
 const ODAK_ZOOM = 1.8
 const UCUS_MS = 1200

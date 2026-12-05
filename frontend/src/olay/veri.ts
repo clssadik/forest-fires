@@ -1,5 +1,4 @@
 import type { HamOlay, OlayBilgisi, OlayRasterlari, OlayTuru, ZeminYuksekligi } from './api'
-import type { CevreYuksekligi } from '../sahne/cevre'
 import { YOK } from './api'
 
 /**
@@ -108,20 +107,16 @@ export class OlayVerisi {
   private readonly saatlerMs: number[]
   readonly bilgi: OlayBilgisi
   readonly r: OlayRasterlari
-  /** Karenin çevresindeki gerçek yükseklik; eski pakette yok. */
-  readonly cevreYuksekligi: CevreYuksekligi | null
   /** Karenin 30 m yüksekliği; varsa yükseklik sorguları ve arazi örgüsü bunu kullanır. */
   readonly inceYukseklik: ZeminYuksekligi | null
 
   constructor(
     bilgi: OlayBilgisi,
     r: OlayRasterlari,
-    cevreYuksekligi: CevreYuksekligi | null = null,
     inceYukseklik: ZeminYuksekligi | null = null,
   ) {
     this.bilgi = bilgi
     this.r = r
-    this.cevreYuksekligi = cevreYuksekligi
     this.inceYukseklik = inceYukseklik
     const g = bilgi.izgara
     this.satir = g.satir

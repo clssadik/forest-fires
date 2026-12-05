@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OrtuSinifi } from '../olay/veri'
-import { Cevre, cevreYuksekligiOku, type CevreVerisi } from './cevre'
+import { Cevre, type CevreVerisi } from './cevre'
 
 /** 21 × 31 hücrelik sahte ızgara: kuzeyi dağ (yükseklik kuzeye doğru artar), güney şeridi deniz. */
 function sahteVeri(): CevreVerisi {
@@ -47,42 +47,22 @@ describe('Cevre', () => {
     }
   })
 
-  it('kenarı deniz olan taraf dışarıda da deniz kalır, kara tarafı denize dönmez', () => {
-    expect(c.nokta(0, c.az + 10).su).toBeGreaterThan(0.9)
-    expect(c.nokta(0, c.az + 10).hM).toBeLessThan(0)
-    expect(c.nokta(0, -c.az - 10).su).toBeLessThan(0.1)
-    expect(c.nokta(0, -c.az - 10).hM).toBeGreaterThan(0)
+  it('kenardan aynalanır: dışarıdaki nokta içerideki karşılığının örtüsünü ve yüksekliğini alır', () => {
+    expect(c.nokta(0, c.az + 1).su).toBe(1)
+    expect(c.nokta(0, -c.az - 1).su).toBe(0)
+    expect(c.nokta(0, -c.az - 1).hM).toBeCloseTo(veri.yukseklikM(0, -c.az + 1), -1)
+  })
+
+  it('aynalama sınırsız uzaklıkta da karenin içine düşer', () => {
+    for (const [x, z] of [[200, -130], [-77, 51], [9, 300]]) {
+      const [ax, az] = c.ayna(x, z)
+      expect(Math.abs(ax)).toBeLessThanOrEqual(c.ax + 1e-9)
+      expect(Math.abs(az)).toBeLessThanOrEqual(c.az + 1e-9)
+    }
   })
 
   it('kareye uzaklık içeride 0', () => {
     expect(c.uzaklik(0, 0)).toBe(0)
     expect(c.uzaklik(c.ax + 3, 0)).toBeCloseTo(3)
-  })
-})
-
-describe('gerçek çevre yüksekliği', () => {
-  const genis = {
-    veri: new Int16Array(41 * 41).fill(500),
-    ortu: new Uint8Array(41 * 41 * 4).fill(255),
-    satir: 41,
-    sutun: 41,
-    hucreKm: 2,
-  }
-  genis.veri[20 * 41 + 39] = 0
-
-  it('kutu içinde bilineer okur, dışında null döner', () => {
-    expect(cevreYuksekligiOku(genis, 1, 1)).toBeCloseTo(500)
-    expect(cevreYuksekligiOku(genis, 500, 0)).toBeNull()
-  })
-
-  it('kare dışında sahte arazi yerine gerçek yüksekliği kullanır', () => {
-    const c = new Cevre({ ...sahteVeri(), cevreYuksekligi: genis }, 30)
-    expect(c.nokta(0, -c.az - 10).hM).toBeCloseTo(500)
-  })
-
-  it('karenin kenarında dikiş yok: kenar değerinden başlar', () => {
-    const veri = sahteVeri()
-    const c = new Cevre({ ...veri, cevreYuksekligi: genis }, 30)
-    expect(c.nokta(0, -c.az - 0.01).hM).toBeCloseTo(veri.yukseklikM(0, -c.az), -1)
   })
 })

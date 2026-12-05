@@ -34,8 +34,6 @@ export const ORTU_RENGI: Record<OrtuSinifi, Color> = {
   su: new Color('#2c4a4c'),
   yerlesim: new Color('#9d978e'),
 }
-const kaya = new Color('#a39682')
-const yuksek = new Color('#b39a72')
 
 // Gölgelendiricinin sınıf renkleri. Su hücresinin zemini maki: su yüzeyi ayrıca boyanır, kıyıdaki
 // silinmiş küçük su lekeleri dere kenarı çalılığı gibi kalır.
@@ -97,25 +95,6 @@ export function suMaskesi(ortu: ArrayLike<number>, satir: number, sutun: number,
 
 const SU_KODU = ORTU_SIRASI.indexOf('su')
 
-/**
- * Köşe rengi: örtü, yükseklik ve eğim; vadiler biraz koyu, sırtlar biraz açık (eğrilikten
- * yaklaşık ortam kapanması). Çevre arazisi de aynı kuralla boyanır, dikiş görünmesin.
- */
-export function zeminRengi(hedef: Color, ortu: Color, hM: number, egim: number, cukurlukM: number, su: boolean) {
-  hedef.copy(ortu)
-  if (su) return hedef
-  hedef.lerp(yuksek, Math.min(Math.max((hM - 800) / 1200, 0), 1) * 0.5)
-  hedef.lerp(kaya, Math.min(Math.max((egim - 25) / 20, 0), 1) * 0.5)
-  return hedef.multiplyScalar(1 - Math.min(Math.max(cukurlukM / 120, -0.18), 0.3))
-}
-
-/** Çevresinin ortalamasına göre ne kadar çukurda (m; pozitif: vadi). */
-export function cukurluk(yukseklikM: (x: number, z: number) => number, x: number, z: number, r = 0.45) {
-  const h = yukseklikM(x, z)
-  const ort = (yukseklikM(x + r, z) + yukseklikM(x - r, z) + yukseklikM(x, z + r) + yukseklikM(x, z - r)) / 4
-  return ort - h
-}
-
 /** Arazi ve çevre örgüsünün ortak malzemesi (yangın ve su gölgelendiricisiyle). */
 const IC_GOLGELENDIRICI = araziGolgelendirici(false)
 const CEVRE_GOLGELENDIRICI = araziGolgelendirici(true)
@@ -123,7 +102,6 @@ const CEVRE_GOLGELENDIRICI = araziGolgelendirici(true)
 export function AraziMalzemesi({ geri = false }: { geri?: boolean }) {
   return (
     <meshStandardMaterial
-      vertexColors={geri}
       roughness={1}
       metalness={0}
       polygonOffset={geri}

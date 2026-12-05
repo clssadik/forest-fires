@@ -11,7 +11,7 @@ Uç noktalar (`{ad}` = senaryo adı, ör. `manavgat_2021`):
     GET  /api/yanginlar/{ad}/olay/{bant}   yukseklik (float32 m) | ortu | gercek | olasilik | siddet
                                            (uint8; son ikisi 0–255 oran) | model_toa | firms_toa
                                            (uint16 dk)
-    GET  /api/yanginlar/{ad}/sahne/{dosya} 3B zemin ve çevre doku ikilileri
+    GET  /api/yanginlar/{ad}/sahne/{dosya} 3B zeminin yükseklik dokusu
 """
 
 import json
@@ -127,12 +127,9 @@ def yanginlar() -> list[dict]:
     ]
 
 
-# Sahnenin görünüm dosyaları (`orman-veri` üretir); yoksa ön yüz kaba ışıkla ve sahte çevreyle kalır.
+# Sahnenin görünüm dosyaları (`orman-veri` üretir); yoksa ön yüz kaba ışıkla kalır.
 SAHNE_DOSYALARI = (
     "zemin_yukseklik.bin",
-    "cevre_1.bin",
-    "cevre_2.bin",
-    "cevre_yukseklik.bin",
 )
 
 

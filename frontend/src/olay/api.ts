@@ -95,7 +95,6 @@ export interface OlayBilgisi {
   /** Zeminin doku boyutları; eski pakette yok. */
   sahne: {
     zemin: { satir: number; sutun: number }
-    cevre: { satir: number; sutun: number; hucre_km: number }
   } | null
   ortu_siniflari: Record<string, string>
   tutusma: { x: number; z: number }
@@ -206,29 +205,6 @@ export async function zeminYuksekligi(ad: string, sahne: OlayBilgisi['sahne']): 
     const veri = new Float32Array(ham.length)
     for (let i = 0; i < ham.length; i++) veri[i] = DataUtils.fromHalfFloat(ham[i])
     return { ham, veri, satir, sutun }
-  } catch {
-    return null
-  }
-}
-
-/** Çevredeki gerçek arazi: alınamazsa çevre sahte araziyle kalır. */
-export async function cevreYuksekligi(ad: string, sahne: OlayBilgisi['sahne']) {
-  if (!sahne) return null
-  try {
-    const [yukseklik, ortu, ortu2] = await Promise.all([
-      sahneDosyasi(ad, 'cevre_yukseklik'),
-      sahneDosyasi(ad, 'cevre_1'),
-      // Eski paketlerde yok: o zaman çevre yalnız ilk dört oranla boyanır
-      sahneDosyasi(ad, 'cevre_2').catch(() => null),
-    ])
-    return {
-      veri: new Int16Array(yukseklik),
-      ortu: new Uint8Array(ortu),
-      ortu2: ortu2 ? new Uint8Array(ortu2) : null,
-      satir: sahne.cevre.satir,
-      sutun: sahne.cevre.sutun,
-      hucreKm: sahne.cevre.hucre_km,
-    }
   } catch {
     return null
   }

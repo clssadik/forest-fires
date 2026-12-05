@@ -1,67 +1,27 @@
-"""3B sahnenin zemini: ince yükseklik dokusu ve çevredeki gerçek arazi.
+"""3B sahnenin zemini: karenin ince yükseklik dokusu.
 
-Yalnızca görünüm içindir; model, doğrulama ve sayılar bunları görmez. Kare içinde zeminin rengi
-modelin kaba ızgarasından gelir; ince yükseklik yalnızca ışığı ve eğimi verir. Çevrenin örtü
-oranları çevre arazisinin rengini ve ağaçlarını belirler.
+Yalnızca görünüm içindir; model, doğrulama ve sayılar bunu görmez. Kare içinde zeminin rengi
+modelin kaba ızgarasından gelir; ince yükseklik yalnızca ışığı ve eğimi verir. Karenin dışındaki
+çevre tamamen yapaydır (ön yüzde üretilir, 2026-12-05 kullanıcı kararı): gerçek DEM ya da örtü
+okunmaz.
 
-Çıktılar `data/islenmis/<ad>/` altında (hepsi satır sırasıyla, küçük-sonlu):
+Çıktılar `data/islenmis/<ad>/` altında (satır sırasıyla, küçük-sonlu):
 - zemin_yukseklik.bin: 30 m, float16, metre
-- cevre_1.bin: 300 m, uint8 RGBA: orman, maki, tarım, su oranı; kutu ızgaradan 100 km taşar
-- cevre_2.bin: 300 m, uint8 RGBA: ot, yapı, çıplak oranı, boş
-- cevre_yukseklik.bin: 300 m, int16, metre, deniz 0
 - sahne.json: boyutlar
-
-Uzak karolar tümüyle indirilmez: bulutta duran COG'ların küçültülmüş düzeyleri okunur.
 """
 
 import json
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import rasterio
-from affine import Affine
-from rasterio.errors import RasterioIOError
-from rasterio.warp import Resampling, reproject
 
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.izgara import Izgara, kaba_carpan
 from orman.senaryo import Senaryo
-from orman.veri.arazi_ortusu import WORLDCOVER_URL, karo_adlari
-from orman.veri.dem import karo_kodlari, karo_url
 
-MARJ_M = 100_000.0  # ızgara kenarından dışarı; sahnenin sisi bu mesafeden önce kapanır
-CEVRE_HUCRE_M = 300.0
-DEM_KUCULTME = 4  # 30 m karo → yaklaşık 120 m
-ORTU_KUCULTME = 8  # 10 m karo → yaklaşık 80 m
-ES_ZAMANLI = 6
-GDAL_AYARLARI = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR"}
-
-# Kanal sırası; ilk dördü cevre_1, sonraki üçü cevre_2 dosyasında aynı sırayla durur. WorldCover kodları.
-KANALLAR: tuple[tuple[int, ...], ...] = (
-    (10, 95),  # orman
-    (20,),  # maki
-    (40,),  # tarım
-    (80,),  # su
-    (30, 90, 100),  # ot
-    (50,),  # yapı
-    (60, 70),  # çıplak
-)
-SU_KANALI = 3
-
-
-def genis_izgara(izgara: Izgara, hucre: float) -> Izgara:
-    """Olay paketinin kaba kutusunu `MARJ_M` genişleten ızgara; merkez aynı kalır."""
-    k = kaba_carpan(izgara.sekil)
-    kaba = izgara.cozunurluk * k
-    t = izgara.transform
-    return Izgara(
-        ad=izgara.ad,
-        crs=izgara.crs,
-        transform=Affine(hucre, 0, t.c - MARJ_M, 0, -hucre, t.f + MARJ_M),
-        genislik=round((izgara.genislik // k * kaba + 2 * MARJ_M) / hucre),
-        yukseklik=round((izgara.yukseklik // k * kaba + 2 * MARJ_M) / hucre),
-    )
+# Eski sürümlerin ürettiği gerçek çevre dosyaları; artık kullanılmıyor, `hazirla` siler.
+ESKI_DOSYALAR = ("cevre_1.bin", "cevre_2.bin", "cevre_yukseklik.bin", "zemin_1.bin", "zemin_2.bin")
 
 
 def kaba_kutu_izgarasi(izgara: Izgara) -> Izgara:
@@ -76,100 +36,6 @@ def kaba_kutu_izgarasi(izgara: Izgara) -> Izgara:
     )
 
 
-def ortu_oranlari(sinif: np.ndarray, transform, crs, hedef: Izgara) -> np.ndarray:
-    """WorldCover sınıflarından hedef ızgarada kanal oranları (kanal, satır, sütun), 0..1."""
-    sonuc = np.zeros((len(KANALLAR), *hedef.sekil), dtype="float32")
-    for i, kodlar in enumerate(KANALLAR):
-        reproject(
-            source=np.isin(sinif, kodlar).astype("float32"),
-            destination=sonuc[i],
-            src_transform=transform,
-            src_crs=crs,
-            dst_transform=hedef.transform,
-            dst_crs=hedef.crs,
-            resampling=Resampling.average,
-        )
-    return sonuc
-
-
-def denizi_isle(oran: np.ndarray, yukseklik: np.ndarray) -> np.ndarray:
-    """DEM'de deniz olan yeri suya çevirir: açık denizde WorldCover karosu yoktur."""
-    deniz = yukseklik <= 0
-    oran = oran.copy()
-    oran[:, deniz] = 0.0
-    oran[SU_KANALI, deniz] = 1.0
-    return oran
-
-
-def rgba_dosyalari(oran: np.ndarray) -> tuple[bytes, bytes]:
-    """Oranlar iki RGBA bayt dizisi olarak: (orman, maki, tarım, su) ve (ot, yapı, çıplak, boş)."""
-    bayt = np.round(np.clip(oran, 0.0, 1.0) * 255).astype(np.uint8)
-    bos = np.zeros((1, *bayt.shape[1:]), dtype=np.uint8)
-    ikinci = np.concatenate([bayt[4:7], bos])
-    return np.moveaxis(bayt[:4], 0, -1).tobytes(), np.moveaxis(ikinci, 0, -1).tobytes()
-
-
-def _kucult_oku(href: str, kucultme: int, yontem: Resampling):
-    """Uzak COG'u küçültülmüş düzeyinden okur."""
-    with rasterio.Env(**GDAL_AYARLARI), rasterio.open(href) as ds:
-        s, c = ds.height // kucultme, ds.width // kucultme
-        veri = ds.read(1, out_shape=(s, c), resampling=yontem)
-        return veri, ds.transform * Affine.scale(ds.width / c, ds.height / s), ds.crs
-
-
-def _dem_karosu(kod: str, hedef: Izgara) -> np.ndarray | None:
-    try:
-        veri, transform, crs = _kucult_oku(karo_url(kod), DEM_KUCULTME, Resampling.average)
-    except RasterioIOError:  # açık deniz karosu yok
-        return None
-    sonuc = np.full(hedef.sekil, np.nan, dtype="float32")
-    reproject(
-        source=veri.astype("float32"),
-        destination=sonuc,
-        src_transform=transform,
-        src_crs=crs,
-        src_nodata=np.nan,
-        dst_transform=hedef.transform,
-        dst_crs=hedef.crs,
-        dst_nodata=np.nan,
-        resampling=Resampling.bilinear,
-    )
-    return sonuc
-
-
-def cevre_yuksekligi(hedef: Izgara) -> np.ndarray:
-    """Geniş kutunun yüksekliği (m, int16); DEM karosu olmayan yer deniz sayılır."""
-    kodlar = karo_kodlari(hedef.wgs84_sinirlari())
-    with ThreadPoolExecutor(ES_ZAMANLI) as havuz:
-        karolar = [k for k in havuz.map(lambda k: _dem_karosu(k, hedef), kodlar) if k is not None]
-    if not karolar:
-        raise RuntimeError(f"{hedef.ad}: çevre için DEM karosu bulunamadı.")
-    sonuc = np.full(hedef.sekil, np.nan, dtype="float32")
-    for karo in karolar:
-        sonuc = np.fmax(sonuc, karo)
-    return np.round(np.nan_to_num(sonuc, nan=0.0)).astype("<i2")
-
-
-def _ortu_karosu(ad: str, hedef: Izgara) -> np.ndarray | None:
-    try:
-        sinif, transform, crs = _kucult_oku(
-            WORLDCOVER_URL.format(karo=ad), ORTU_KUCULTME, Resampling.nearest
-        )
-    except RasterioIOError:
-        return None
-    return ortu_oranlari(sinif, transform, crs, hedef)
-
-
-def cevre_ortusu(hedef: Izgara) -> np.ndarray:
-    """Geniş kutunun örtü oranları; karolar sınırda birleşir."""
-    adlar = karo_adlari(hedef.wgs84_sinirlari())
-    with ThreadPoolExecutor(ES_ZAMANLI) as havuz:
-        karolar = [k for k in havuz.map(lambda a: _ortu_karosu(a, hedef), adlar) if k is not None]
-    if not karolar:
-        raise RuntimeError(f"{hedef.ad}: çevre için WorldCover karosu bulunamadı.")
-    return np.maximum.reduce(karolar)
-
-
 def hazirla(senaryo: Senaryo) -> dict[str, Path]:
     izgara = senaryo.izgara
     d = ISLENMIS_VERI_DIZINI / izgara.ad
@@ -179,30 +45,13 @@ def hazirla(senaryo: Senaryo) -> dict[str, Path]:
     with rasterio.open(d / "yukseklik.tif") as ds:
         yukseklik = ds.read(1)[: kare.yukseklik, : kare.genislik]
 
-    genis = genis_izgara(izgara, CEVRE_HUCRE_M)
-    cevre_h = cevre_yuksekligi(genis)
-    cevre_1, cevre_2 = rgba_dosyalari(denizi_isle(cevre_ortusu(genis), cevre_h))
-
-    dosyalar = {
-        "zemin_yukseklik.bin": np.where(yukseklik == -9999, 0, yukseklik).astype("<f2").tobytes(),
-        "cevre_1.bin": cevre_1,
-        "cevre_2.bin": cevre_2,
-        "cevre_yukseklik.bin": cevre_h.tobytes(),
-    }
-    yollar = {ad: d / ad for ad in dosyalar}
-    for ad, icerik in dosyalar.items():
-        yollar[ad].write_bytes(icerik)
-    yollar["sahne.json"] = d / "sahne.json"
-    yollar["sahne.json"].write_text(
-        json.dumps(
-            {
-                "zemin": {"satir": kare.yukseklik, "sutun": kare.genislik},
-                "cevre": {
-                    "satir": genis.yukseklik,
-                    "sutun": genis.genislik,
-                    "hucre_km": CEVRE_HUCRE_M / 1000,
-                },
-            }
-        )
+    yollar = {"zemin_yukseklik.bin": d / "zemin_yukseklik.bin", "sahne.json": d / "sahne.json"}
+    yollar["zemin_yukseklik.bin"].write_bytes(
+        np.where(yukseklik == -9999, 0, yukseklik).astype("<f2").tobytes()
     )
+    yollar["sahne.json"].write_text(
+        json.dumps({"zemin": {"satir": kare.yukseklik, "sutun": kare.genislik}})
+    )
+    for ad in ESKI_DOSYALAR:
+        (d / ad).unlink(missing_ok=True)
     return yollar
