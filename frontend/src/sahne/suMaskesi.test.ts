@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { suMaskesi } from './Arazi'
+import { SU_YOK, suMaskesi, suSeviyesi } from './Arazi'
 
 const SU = 5
 
@@ -31,5 +31,26 @@ describe('suMaskesi', () => {
     expect(m[1 * sutun + 1]).toBeGreaterThan(0.3)
     expect(m[1 * sutun + 1]).toBeLessThan(1)
     expect(m[0 * sutun + 3]).toBe(0)
+  })
+})
+
+describe('suSeviyesi', () => {
+  it('her göle kendi medyan seviyesini verir, kıyıdan dışarı yayar, uzağı boş bırakır', () => {
+    const { ortu, satir, sutun } = izgara([
+      'ss......',
+      'ss......',
+      '........',
+      '........',
+      '.....sss',
+      '.....sss',
+    ])
+    // Sol üst göl 100 m, sağ alt göl 20 m; kara 300 m
+    const h = (k: number) => (ortu[k] === SU ? (k < 2 * sutun ? 100 : 20) : 300)
+    const s = suSeviyesi(ortu, satir, sutun, SU, h, 4, 1)
+    expect(s[0]).toBe(100)
+    expect(s[2 * sutun + 2]).toBe(100)
+    expect(s[5 * sutun + 7]).toBe(20)
+    expect(s[3 * sutun + 4]).toBe(20)
+    expect(s[0 * sutun + 7]).toBe(SU_YOK)
   })
 })

@@ -5,6 +5,7 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
+  FloatType,
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -39,22 +40,17 @@ export const ORTU_RENGI: Record<OrtuSinifi, Color> = {
 // silinmiş küçük su lekeleri dere kenarı çalılığı gibi kalır.
 ORTU_SIRASI.forEach((o, k) => U.uOrtuZemin.value[k].copy(ORTU_RENGI[o === 'su' ? 'maki' : o]))
 
-/**
- * Su maskesi (0–1, kaba ızgara): birkaç hücrelik su lekeleri (8 komşulukla `enAzHucre`'den küçük
- * bileşenler) silinir, kalan su 3 × 3 binom süzgeçle yumuşatılır. Gölgelendirici 0,5 eş çizgisini
- * doğrusal süzgeçli dokudan okur: kıyı piksel basamağı değil düzgün eğri olur.
- */
-export function suMaskesi(ortu: ArrayLike<number>, satir: number, sutun: number, suKodu: number, enAzHucre = 12) {
+/** Su hücrelerinin 8 komşulukla bağlı bileşenleri; `enAzHucre`'den küçükler atılır. */
+function suBilesenleri(ortu: ArrayLike<number>, satir: number, sutun: number, suKodu: number, enAzHucre: number) {
   const n = satir * sutun
-  const ham = new Uint8Array(n)
   const goruldu = new Uint8Array(n)
   const yigin: number[] = []
-  const bilesen: number[] = []
+  const bilesenler: number[][] = []
   for (let k0 = 0; k0 < n; k0++) {
     if (ortu[k0] !== suKodu || goruldu[k0]) continue
     goruldu[k0] = 1
     yigin.push(k0)
-    bilesen.length = 0
+    const bilesen: number[] = []
     while (yigin.length) {
       const k = yigin.pop()!
       bilesen.push(k)
@@ -73,8 +69,21 @@ export function suMaskesi(ortu: ArrayLike<number>, satir: number, sutun: number,
         }
       }
     }
-    if (bilesen.length >= enAzHucre) for (const k of bilesen) ham[k] = 1
+    if (bilesen.length >= enAzHucre) bilesenler.push(bilesen)
   }
+  return bilesenler
+}
+
+/**
+ * Su maskesi (0–1, kaba ızgara): birkaç hücrelik su lekeleri (8 komşulukla `enAzHucre`'den küçük
+ * bileşenler) silinir, kalan su 3 × 3 binom süzgeçle yumuşatılır. Gölgelendirici 0,5 eş çizgisini
+ * doğrusal süzgeçli dokudan okur: kıyı piksel basamağı değil düzgün eğri olur. 30 m yükseklik
+ * varsa kıyı bunun yerine su seviyesinden çizilir (`suSeviyesi`); maske o zaman renk içindir.
+ */
+export function suMaskesi(ortu: ArrayLike<number>, satir: number, sutun: number, suKodu: number, enAzHucre = 12) {
+  const n = satir * sutun
+  const ham = new Uint8Array(n)
+  for (const b of suBilesenleri(ortu, satir, sutun, suKodu, enAzHucre)) for (const k of b) ham[k] = 1
   const maske = new Float32Array(n)
   const w = [1, 2, 1]
   for (let i = 0; i < satir; i++) {
@@ -91,6 +100,56 @@ export function suMaskesi(ortu: ArrayLike<number>, satir: number, sutun: number,
     }
   }
   return maske
+}
+
+/** Su seviyesi dokusunda su olmayan yer (m). */
+export const SU_YOK = -1000
+
+/**
+ * Su seviyesi (m, kaba ızgara): korunan her su bileşeni hücre yüksekliklerinin medyanını alır (DEM
+ * su yüzeyini düzler) ve `genisle` hücre dışarı yayılır; başka her yer `SU_YOK`. Gölgelendirici
+ * kıyıyı 30 m yükseklikte bu seviyenin eş yükselti çizgisinden çizer: göl ve baraj vadiyi izler,
+ * yamaca tırmanmaz, kaba hücrelerin yuvarlak lekeleri kalmaz.
+ */
+export function suSeviyesi(
+  ortu: ArrayLike<number>,
+  satir: number,
+  sutun: number,
+  suKodu: number,
+  yukseklik: (k: number) => number,
+  enAzHucre = 12,
+  genisle = 2,
+) {
+  const n = satir * sutun
+  const seviye = new Float32Array(n).fill(SU_YOK)
+  let sinir: number[] = []
+  for (const b of suBilesenleri(ortu, satir, sutun, suKodu, enAzHucre)) {
+    const h = b.map(yukseklik).sort((p, q) => p - q)
+    const s = h[Math.floor(h.length / 2)]
+    for (const k of b) seviye[k] = s
+    sinir.push(...b)
+  }
+  for (let adim = 0; adim < genisle; adim++) {
+    const yeni: number[] = []
+    for (const k of sinir) {
+      const i = Math.floor(k / sutun)
+      const j = k - i * sutun
+      for (let di = -1; di <= 1; di++) {
+        for (let dj = -1; dj <= 1; dj++) {
+          const ii = i + di
+          const jj = j + dj
+          if (ii < 0 || jj < 0 || ii >= satir || jj >= sutun) continue
+          const kk = ii * sutun + jj
+          if (seviye[kk] === SU_YOK) {
+            seviye[kk] = seviye[k]
+            yeni.push(kk)
+          }
+        }
+      }
+    }
+    sinir = yeni
+  }
+  return seviye
 }
 
 const SU_KODU = ORTU_SIRASI.indexOf('su')
@@ -140,16 +199,27 @@ function suDokusu(maske: Float32Array, sutun: number, satir: number) {
   return doku
 }
 
-/** Su maskesini ortak uniform'a yükler; yangın değişince bırakır. */
+/** Su maskesini ve su seviyesini ortak uniform'lara yükler; yangın değişince bırakır. */
 function useSuMaskesi(veri: OlayVerisi, maske: Float32Array) {
   useEffect(() => {
     const doku = suDokusu(maske, veri.sutun, veri.satir)
+    const seviye = suSeviyesi(veri.r.ortu, veri.satir, veri.sutun, SU_KODU, (k) => {
+      const i = Math.floor(k / veri.sutun)
+      const j = k - i * veri.sutun
+      return veri.yukseklikM((j + 0.5) * veri.hucreKm - veri.genislikKm / 2, (i + 0.5) * veri.hucreKm - veri.yukseklikKm / 2)
+    })
+    const seviyeDokusu = new DataTexture(seviye, veri.sutun, veri.satir, RedFormat, FloatType)
+    seviyeDokusu.magFilter = seviyeDokusu.minFilter = NearestFilter
+    seviyeDokusu.needsUpdate = true
     U.uSuDoku.value = doku
+    U.uSuSeviye.value = seviyeDokusu
     U.uSuVar.value = 1
     return () => {
       U.uSuVar.value = 0
       U.uSuDoku.value = null
+      U.uSuSeviye.value = null
       doku.dispose()
+      seviyeDokusu.dispose()
     }
   }, [veri, maske])
 }

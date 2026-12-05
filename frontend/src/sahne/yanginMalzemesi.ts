@@ -63,6 +63,8 @@ export const yanginUniformlari = {
   /** Kaba ızgaranın su maskesi (küçük lekeler silinmiş, yumuşatılmış); kıyı buradan okunur. */
   uSuDoku: { value: null as Texture | null },
   uSuVar: { value: 0 },
+  /** Kaba ızgarada göl ve deniz yüzeyinin seviyesi (m; su yoksa -1000, bkz. Arazi `suSeviyesi`). */
+  uSuSeviye: { value: null as Texture | null },
   /** Kaba ızgara hücreleri (RGBA16UI): model varışı, FIRMS varışı, örtü | gerçek << 8, olasılık | şiddet << 8. */
   uHucre: { value: null as Texture | null },
   /** Kaba ızgaranın boyutu (sütun, satır). */
@@ -196,6 +198,7 @@ uniform vec2 uZeminAdim;
 uniform vec2 uSahneBoyu;
 uniform sampler2D uSuDoku;
 uniform float uSuVar;
+uniform sampler2D uSuSeviye;
 ${HUCRE_GLSL}
 #ifdef CEVRE
 varying vec4 vAyna;
@@ -395,12 +398,22 @@ float suDeger = mix(vSu, textureLod(uSuDoku, hUv, 0.0).r, icKare);
 suDeger += ((n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.14 + (d3 - 0.5) * 0.08) * 4.0 * suDeger * (1.0 - suDeger) * icKare;
 float suW = max(fwidth(suDeger) * 0.75, 0.015);
 float suM = smoothstep(0.5 - suW, 0.5 + suW, suDeger);
+float islak = smoothstep(0.3, 0.5, suDeger);
+// 30 m yükseklik varsa kıyı, suyun seviyesindeki eş yükselti çizgisidir: göl ve baraj vadiyi
+// izler, yamaca tırmanmaz; kaba maskenin yuvarlak lekeleri kalmaz. Deniz de aynı kuralla.
+if (uZeminVar * icKare > 0.5) {
+  float seviye = texture2D(uSuSeviye, hUv).r;
+  float fark = seviye + 1.5 - h0;
+  float fw = max(fwidth(fark), 0.25);
+  suM = smoothstep(-fw, fw, fark) * step(-999.0, seviye);
+  islak = smoothstep(-6.0, 0.0, fark) * step(-999.0, seviye);
+}
 // Sade mavi su: kıyıda biraz açık, açıkta koyu mavi (maskenin ~1,2 km'lik mipmap ortalaması).
 // Kum, köpük ve rüzgâr şeridi yok (kullanıcı kararı 2026-12-05).
 float suAcik = smoothstep(0.6, 1.0, textureLod(uSuDoku, hUv, 3.0).r);
 vec3 suRengi = mix(vec3(0.03, 0.1, 0.24), vec3(0.012, 0.045, 0.15), suAcik);
 // Kıyıda dar, koyu ıslak toprak şeridi
-renk *= 1.0 - 0.3 * smoothstep(0.3, 0.5, suDeger) * (1.0 - suM);
+renk *= 1.0 - 0.3 * islak * (1.0 - suM);
 renk = mix(renk, suRengi, suM);
 
 float toa = vToa + (n1 - 0.5) * 0.6;
