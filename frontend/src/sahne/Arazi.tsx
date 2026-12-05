@@ -21,18 +21,18 @@ import { araziGolgelendirici, yanginUniformlari as U } from './yanginMalzemesi'
 /**
  * Örtü sınıfına göre zemin rengi. Ormanı ve makiyi yeşil boya değil üstündeki ağaçlar gösterir;
  * zemin örtüye göre değişen toprak tonudur: orman altı koyu zeytin kahve (tac gölgesi ve iğne
- * döküntüsü; ağaçların arası boşluk gibi değil kesintisiz örtü gibi okunsun), maki kızıl kahve
- * (kireçtaşı üstünde terra rossa), ot kuru altın sarısı, tarla açık kahve. Güneşe bakan yamacın
+ * döküntüsü; ağaçların arası boşluk gibi değil kesintisiz örtü gibi okunsun), maki zeytin yeşili,
+ * ot ve tarla soluk yeşil (2026-12-05: sarı alanlar harita ormanı bastırıyordu). Güneşe bakan yamacın
  * sıcak, gölgedekinin serin tonu gölgelendiricide eklenir.
  */
 export const ORTU_RENGI: Record<OrtuSinifi, Color> = {
-  diger: new Color('#a48f6c'),
-  orman: new Color('#4b5232'),
-  maki: new Color('#86673f'),
-  ot: new Color('#b8985a'),
-  tarim: new Color('#b08a57'),
+  diger: new Color('#8a8a6c'),
+  orman: new Color('#4f5e36'),
+  maki: new Color('#5e6838'),
+  ot: new Color('#7c8250'),
+  tarim: new Color('#6f7a46'),
   su: new Color('#2c4a4c'),
-  yerlesim: new Color('#a29a8e'),
+  yerlesim: new Color('#9d978e'),
 }
 const kaya = new Color('#a39682')
 const yuksek = new Color('#b39a72')

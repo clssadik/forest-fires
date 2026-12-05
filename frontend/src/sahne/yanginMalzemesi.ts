@@ -126,15 +126,11 @@ const vec3 ORTU_TEMA[${N_ORTU}] = vec3[](${ORTU_TEMA_GLSL});
 const float ORMAN_YOG[${N_ORTU}] = float[](${ORMAN_YOG_GLSL});
 const uint YOK_K = 65535u;
 uvec4 hucreOku(ivec2 h) { return texelFetch(uHucre, clamp(h, ivec2(0), ivec2(uHucreBoyut) - 1), 0); }
-float zamanOku(uvec4 t, vec4 w) {
-  if (any(equal(t, uvec4(YOK_K)))) {
-    uint e = t.x; float m = w.x;
-    if (w.y > m) { m = w.y; e = t.y; }
-    if (w.z > m) { m = w.z; e = t.z; }
-    if (w.w > m) { e = t.w; }
-    return e == YOK_K ? -1.0 : float(e) / 60.0;
-  }
-  return dot(vec4(t), w) / 60.0;
+float zamanOku(uvec4 t, vec4 w, out float oran) {
+  vec4 var_ = vec4(notEqual(t, uvec4(YOK_K)));
+  oran = dot(var_, w);
+  if (oran < 1e-4) return -1.0;
+  return dot(vec4(t) * var_, w) / (oran * 60.0);
 }
 vec4 bilineer(vec2 f) { return vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y); }
 float vToa; float vYandi; float vGercek; float vOlasilik; float vFirms; float vFirmsVar; float vSiddet;
@@ -259,112 +255,132 @@ float d3 = yGurultu(np * 140.0);
 #ifdef CEVRE
 vec3 renk = diffuseColor.rgb;
 #else
-// Hücre değerleri (bükülmemiş): varış, FIRMS, yanık oranı, olasılık, şiddet
+// Hücre değerleri: yanık sınırı hafif organik gürültüyle bükülüp yumuşak bilineer okunur
+// (en yakın hücreye atlayınca oluşan kare/Minecraft bloklarını kaldırır).
 vec2 hc = hUv * uHucreBoyut - 0.5;
 {
+  vec2 yBk = vec2(dFbm(np * 3.8), dFbm(np * 3.8 + 37.0)) - 0.5;
+  vec2 yBi = vec2(yGurultu(np * 24.0), yGurultu(np * 24.0 + 11.0)) - 0.5;
+  vec2 hy = hc + yBk * 0.55 + yBi * 0.22;
+  ivec2 iy = ivec2(floor(hy));
+  vec4 wy = bilineer(fract(hy));
+  uvec4 ay = hucreOku(iy), by = hucreOku(iy + ivec2(1, 0)), cy = hucreOku(iy + ivec2(0, 1)), dy = hucreOku(iy + ivec2(1, 1));
+  float tOran;
+  float t = zamanOku(uvec4(ay.r, by.r, cy.r, dy.r), wy, tOran);
+  vToa = t < 0.0 ? ${YANMADI_SAAT.toFixed(1)} : t;
+  vYandi = smoothstep(0.42, 0.58, tOran);
+  float fOran;
+  float f = zamanOku(uvec4(ay.g, by.g, cy.g, dy.g), wy, fOran);
+  vFirms = f < 0.0 ? ${YANMADI_SAAT.toFixed(1)} : f;
+  vFirmsVar = smoothstep(0.42, 0.58, fOran);
+
   ivec2 i0 = ivec2(floor(hc));
   vec4 w = bilineer(fract(hc));
   uvec4 a = hucreOku(i0), b = hucreOku(i0 + ivec2(1, 0)), c = hucreOku(i0 + ivec2(0, 1)), d = hucreOku(i0 + ivec2(1, 1));
-  float t = zamanOku(uvec4(a.r, b.r, c.r, d.r), w);
-  vToa = t < 0.0 ? ${YANMADI_SAAT.toFixed(1)} : t;
-  vYandi = step(0.0, t);
-  float f = zamanOku(uvec4(a.g, b.g, c.g, d.g), w);
-  vFirms = f < 0.0 ? ${YANMADI_SAAT.toFixed(1)} : f;
-  vFirmsVar = step(0.0, f);
   uvec4 ob = uvec4(a.b, b.b, c.b, d.b), oa = uvec4(a.a, b.a, c.a, d.a);
   vGercek = dot(vec4(ob >> 8u), w) / 255.0;
   vOlasilik = dot(vec4(oa & 255u), w) / 255.0;
   vSiddet = dot(vec4(oa >> 8u), w) / 255.0;
 }
-// Örtü: sınırlar iki ölçekli gürültüyle bükülür ve keskinleşir; kaba ızgaranın kareleri ve
-// bulanık geçişleri yerine doğal kıyılı lekeler. Keskinlik piksel başına düşen hücreye göre:
-// uzakta yumuşak (titreşmesin), yakında net.
+// Örtü: sınırlar iki ölçekli gürültüyle organik biçimde bükülür; kaba 150 m ızgaranın
+// keskin kare lekeleri yerine yumuşak koruluk geçişleri ve doğal orman kenarları.
 vec3 renk;
 {
-  vec2 bk = vec2(dFbm(np * 4.5), dFbm(np * 4.5 + 37.0)) - 0.5;
-  vec2 bi = vec2(yGurultu(np * 48.0), yGurultu(np * 48.0 + 11.0)) - 0.5;
-  vec2 hb = hc + bk * 1.4 + bi * 0.4;
+  vec2 bk = vec2(dFbm(np * 3.8), dFbm(np * 3.8 + 37.0)) - 0.5;
+  vec2 bi = vec2(yGurultu(np * 28.0), yGurultu(np * 28.0 + 11.0)) - 0.5;
+  vec2 hb = hc + bk * 1.15 + bi * 0.35;
   ivec2 i0 = ivec2(floor(hb));
   uvec4 k = uvec4(hucreOku(i0).b, hucreOku(i0 + ivec2(1, 0)).b, hucreOku(i0 + ivec2(0, 1)).b, hucreOku(i0 + ivec2(1, 1)).b) & 255u;
-  float kes = clamp(0.7 / max(length(fwidth(hc)), 1e-4), 1.0, 9.0);
-  // Hücre başına farklı ince titreşim: sınır düz bir çizgi değil, taneli bir geçiş olur
-  vec4 w = pow(bilineer(fract(hb)) * (0.7 + 0.6 * vec4(d1, d2, d3, n3)), vec4(kes));
+  float kes = clamp(0.45 / max(length(fwidth(hc)), 1e-4), 1.0, 2.4);
+  vec4 w = pow(bilineer(fract(hb)) * (0.85 + 0.3 * vec4(d1, d2, d3, n3)), vec4(kes));
   w /= dot(w, vec4(1.0));
   vec3 taban = uOrtuZemin[k.x] * w.x + uOrtuZemin[k.y] * w.y + uOrtuZemin[k.z] * w.z + uOrtuZemin[k.w] * w.w;
   vOrtuRengi = ORTU_TEMA[k.x] * w.x + ORTU_TEMA[k.y] * w.y + ORTU_TEMA[k.z] * w.z + ORTU_TEMA[k.w] * w.w;
   vOrman = dot(vec4(ORMAN_YOG[k.x], ORMAN_YOG[k.y], ORMAN_YOG[k.z], ORMAN_YOG[k.w]), w);
   vSu = 0.0;
-  // Yükseklik ve çukurluğa göre ton (eskiden köşe renginde): yükseklerde açık kahve, vadide koyu.
-  // Dik yamaç kayası burada geniş bir yumuşak leke olarak değil, aşağıda keskin kenarlı boyanır.
+  // Yükseklik ve çukurluğa göre ton: yükseklerde açık kireçtaşı-toprak, vadide biraz koyu.
   float hM = mix(vGurultuY * 500.0, h0, uZeminVar);
   float cuk = 0.25 * (zH(hUv + vec2(15.0 * ad.x, 0.0)) + zH(hUv - vec2(15.0 * ad.x, 0.0)) + zH(hUv + vec2(0.0, 15.0 * ad.y)) + zH(hUv - vec2(0.0, 15.0 * ad.y))) - h0;
-  taban = mix(taban, ${renkGlsl('#b39a72')}, clamp((hM - 800.0) / 1200.0, 0.0, 1.0) * 0.5);
-  renk = taban * (1.0 - clamp(cuk * uZeminVar / 120.0, -0.18, 0.3));
-  // Lekelerin içi düz boya gibi durmasın: 10–30 m ölçekte parlaklık ve ton oynar
-  renk *= (0.86 + 0.28 * n2) * mix(vec3(1.0), vec3(1.06, 0.98, 0.9), n3);
+  taban = mix(taban, ${renkGlsl('#8e8d74')}, clamp((hM - 850.0) / 1100.0, 0.0, 1.0) * 0.35);
+  renk = taban * (1.0 - clamp(cuk * uZeminVar / 150.0, -0.14, 0.22));
+  // Geniş ölçekte doğal toprak/bitki ton salınımı
+  renk *= (0.9 + 0.2 * n2) * mix(vec3(0.96, 0.99, 0.96), vec3(1.05, 0.99, 0.92), n3);
 }
 
-// Yakın ayrıntı, örtüye göre. Orman: zemin üstünde sık, koyu yeşil ağaç benekleri (uzakta tek tek
-// ağaç piksel altına iner, ormanı bu benek dokusu gösterir; yakında ağaçların altında gölge gibi
-// kalır). Maki: kızıl toprakta çalı kümeleri. Açık alan: ot dokusu ve seyrek koyu çalı noktaları.
+// Yakın ayrıntı, örtüye göre.
 {
-  float fOrman = smoothstep(0.75, 1.0, vOrman);
-  float fMaki = (1.0 - fOrman) * smoothstep(0.3, 0.55, vOrman);
+  float fOrman = smoothstep(0.55, 0.92, vOrman);
+  float fMaki = (1.0 - fOrman) * smoothstep(0.2, 0.55, vOrman);
   float fAcik = 1.0 - fOrman - fMaki;
-  float benek = d3 * 0.65 + d1 * 0.35;
-  vec3 koyuYesil = vec3(0.028, 0.05, 0.022);
-  vec3 orman = mix(renk * (0.9 + 0.2 * d2), koyuYesil, smoothstep(0.5, 0.58, benek) * 0.9);
-  float cali = smoothstep(0.55, 0.7, d1 * 0.75 + d2 * 0.25);
-  vec3 maki = mix(renk * (0.92 + 0.16 * d2), mix(renk * vec3(0.62, 0.78, 0.5), koyuYesil, 0.4), cali);
-  float tas = smoothstep(0.72, 0.85, d2);
-  vec3 acikR = renk * (0.8 + 0.3 * d1 + 0.14 * d3) * mix(vec3(1.0), vec3(1.12, 1.1, 1.05), tas);
-  acikR = mix(acikR, koyuYesil * 1.6, smoothstep(0.74, 0.8, benek) * 0.7);
+  float benek = d3 * 0.6 + d1 * 0.4;
+  vec3 koyuYesil = vec3(0.032, 0.062, 0.024);
+  vec3 orman = mix(renk * (0.92 + 0.16 * d2), koyuYesil, smoothstep(0.45, 0.65, benek) * 0.55);
+  float cali = smoothstep(0.5, 0.72, d1 * 0.7 + d2 * 0.3);
+  vec3 maki = mix(renk * (0.94 + 0.12 * d2), mix(renk * vec3(0.66, 0.82, 0.52), koyuYesil * 1.4, 0.35), cali * 0.75);
+  float tas = smoothstep(0.72, 0.86, d2);
+  vec3 acikR = renk * (0.86 + 0.22 * d1 + 0.12 * d3) * mix(vec3(1.0), vec3(1.08, 1.07, 1.04), tas);
+  acikR = mix(acikR, vec3(0.065, 0.095, 0.04), smoothstep(0.76, 0.84, benek) * 0.45);
   renk = orman * fOrman + maki * fMaki + acikR * fAcik;
-  // Taneli yüzey: küçük çukur ve tümsekler (kabartıyla aynı gürültü) her örtüde koyu/açık benek
-  renk *= 0.8 + 0.4 * (d3 * 0.5 + d1 * 0.3 + d2 * 0.2);
+  renk *= 0.88 + 0.24 * (d3 * 0.5 + d1 * 0.3 + d2 * 0.2);
 }
 #endif
 
-// Orman örtüsü: orman zemini her yerde koyu yeşil tac dokusudur (yakında da uzakta da). Tac tepeleri
-// açık, aralar koyu; kümeler 30 m ölçekte. Uzakta doku ortalamaya iner ve orman yeşil okunur;
-// yakında gerçek boydaki ağaç modelleri bu örtünün üstüne doku katar. Makide seyrek, açık tonlu.
+// Orman taç örtüsü: düz koyu boya yerine çok ölçekli kızılçam taç dokusu.
+// Taç tepeleri güneş alan sıcak çam yeşili, taç araları derin gölge boşlukları;
+// kenarlarda koruluk kümeleri halinde toprağa karışır.
+float tacYukseklik = 0.0;
 {
-  float fO = smoothstep(0.75, 1.0, vOrman);
-  float fM = (1.0 - fO) * smoothstep(0.3, 0.55, vOrman);
-  float tac = smoothstep(0.38, 0.66, d3 * 0.6 + d1 * 0.4);
-  vec3 kanopi = mix(vec3(0.016, 0.032, 0.013), vec3(0.05, 0.088, 0.034), tac) * (0.82 + 0.36 * n2);
-  float tacOrtu = fO * (0.88 + 0.12 * n3) + fM * 0.5 * smoothstep(0.42, 0.62, d1 * 0.7 + n3 * 0.3);
-  renk = mix(renk, mix(kanopi, kanopi * vec3(1.15, 1.1, 0.85), fM), tacOrtu);
+  float fO = smoothstep(0.45, 0.88, vOrman);
+  float fM = (1.0 - fO) * smoothstep(0.18, 0.52, vOrman);
+  // İki ölçekli taç kümeleri: ~40-60 m koruluk tepecikleri + ~15-25 m tekil ağaç taçları
+  float koru = yGurultu(np * 52.0);
+  float tacInce = d3 * 0.55 + d1 * 0.45;
+  float tac = smoothstep(0.28, 0.74, koru * 0.45 + tacInce * 0.55);
+  float bosluk = smoothstep(0.18, 0.44, koru * 0.5 + d3 * 0.5);
+  tacYukseklik = (tac * 0.65 + koru * 0.35) * (fO + fM * 0.45);
+
+  // Kızılçam paleti (doğrusal RGB): gölge aralığı → zengin çam gövdesi → güneşli taç ucu
+  vec3 golgeAralik = vec3(0.015, 0.032, 0.014);
+  vec3 ortaCam = vec3(0.048, 0.095, 0.034);
+  vec3 gunesliTepe = vec3(0.105, 0.165, 0.056);
+  // Ağaç kümeleri arasında doğal renk çeşitliliği (koyu çam ↔ sıcak zeytin/fıstık yeşili)
+  vec3 cesit = mix(vec3(0.88, 1.0, 0.94), vec3(1.16, 1.06, 0.82), n2 * 0.6 + n3 * 0.4);
+  vec3 kanopi = mix(golgeAralik, ortaCam, bosluk);
+  kanopi = mix(kanopi, gunesliTepe, tac * 0.82) * cesit;
+
+  // Orman kenarlarında keskin sınır değil, kümeli koruluk geçişi
+  float kenarKume = smoothstep(0.32, 0.68, koru * 0.6 + n3 * 0.4);
+  float tacOrtu = clamp(fO * (0.72 + 0.28 * kenarKume) + fM * 0.48 * smoothstep(0.36, 0.66, d1 * 0.6 + koru * 0.4), 0.0, 0.96);
+  vec3 makiKanopi = kanopi * vec3(1.22, 1.12, 0.78);
+  renk = mix(renk, mix(kanopi, makiKanopi, fM / max(fO + fM, 1e-4)), tacOrtu);
 }
 
-// Arazi ayrıntısı: dik yamaçta katmanlı kaya. Eğim 30 m yükseklikten (örgünün 75 m normali
-// kayayı bulanık şeritlere yayıyordu); sahne abartısıyla aynı ölçekte
+// Arazi ayrıntısı: dik yamaçta katmanlı kaya. Eğim 30 m yükseklikten.
 float egimInce = 1.0 - inversesqrt(1.0 + dot(zeminEgim, zeminEgim) * 4.0);
 float egimK = mix(vEgim, egimInce, ince);
-// Kaya parçalı ve keskin kenarlı: eğim yalnız olasılığı verir, sınırı ince gürültü çizer (dar eşik)
 float kayaAlan = egimK + (n2 - 0.5) * 0.14 + (n3 - 0.5) * 0.12 + (d3 - 0.5) * 0.1;
-float kayaW = max(fwidth(kayaAlan), 0.012);
-float kaya = smoothstep(0.32 - kayaW, 0.32 + kayaW, kayaAlan);
+float kayaW = max(fwidth(kayaAlan), 0.018);
+float kaya = smoothstep(0.34 - kayaW, 0.34 + kayaW, kayaAlan);
 float katman = 0.92 + 0.08 * sin(vGurultuY * 80.0 + n1 * 14.0 + n2 * 6.0);
-// Ormanda kaya tacın altında kalır: dik ormanlık yamaç kahverengi şeritlere dönmesin
-kaya *= 1.0 - 0.85 * smoothstep(0.75, 1.0, vOrman);
-renk = mix(renk, vec3(0.5, 0.44, 0.36) * katman * (0.7 + 0.35 * n3 + 0.25 * d1), kaya * 0.55);
+// Çok dik kayalık uçurumda orman seyrekleşir, kireçtaşı görünür
+kaya *= 1.0 - 0.7 * smoothstep(0.65, 0.98, vOrman);
+renk = mix(renk, vec3(0.46, 0.42, 0.36) * katman * (0.78 + 0.28 * n3 + 0.2 * d1), kaya * 0.55);
 
-// Açık alan (ot, tarla, seyrek maki): güneşe bakan yamaç ve sırtta kuru altın sarısı, gölgeli
-// yamaçta serin ve koyu. Yönelim 30 m yamacın güneşe düz zeminden ne kadar fazla baktığıdır.
+// Açık alan ve orman bakı tonlaması: güneşe bakan yamaç sıcak, gölgeli yamaç serin.
 vec3 gy = normalize(uGunesYonu);
-vec3 zn = normalize(vec3(-zeminEgim.x * 2.0, 1.0, -zeminEgim.y * 2.0));
-float yonelim = clamp((dot(zn, gy) - gy.y) * 2.5, -1.0, 1.0);
-float acik = 1.0 - smoothstep(0.3, 0.8, vOrman);
-float altin = clamp(max(yonelim, 0.0) + max(-oyuk, 0.0) * 0.7, 0.0, 1.0);
-// Ton parlaklığı değiştirmez (ışıklı yamaç parlama eşiğinin altında kalsın), yalnız sarıya çeker
-renk *= mix(vec3(1.0), vec3(1.1, 0.98, 0.72), altin * acik * (1.0 - uGece));
-renk *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), max(-yonelim, 0.0) * acik);
+vec3 zn = normalize(vec3(-zeminEgim.x * 1.6, 1.0, -zeminEgim.y * 1.6));
+float yonelim = clamp((dot(zn, gy) - gy.y) * 2.0, -1.0, 1.0);
+float acik = 1.0 - smoothstep(0.25, 0.78, vOrman);
+float altin = clamp(max(yonelim, 0.0) + max(-oyuk, 0.0) * 0.5, 0.0, 1.0);
+renk *= mix(vec3(1.0), vec3(1.06, 0.99, 0.84), altin * acik * (1.0 - uGece));
+renk *= mix(vec3(1.0), vec3(0.86, 0.9, 0.98), max(-yonelim, 0.0) * acik);
+// Orman yamaçlarında hafif güneş sıcaklığı / gölge serinliği
+renk *= mix(vec3(1.0), vec3(1.08, 1.05, 0.92), max(yonelim, 0.0) * (1.0 - acik) * (1.0 - uGece) * 0.65);
+renk *= mix(vec3(1.0), vec3(0.82, 0.9, 0.98), max(-yonelim, 0.0) * (1.0 - acik) * 0.6);
 
-// Orman altı: tac gölgesi, koyu ve ince benekli (iğne döküntüsü); ağaçlar arası kesintisiz okunur
-float ormanGolge = smoothstep(0.4, 0.95, vOrman);
-float dokuntu = smoothstep(0.55, 0.8, n2 * 0.5 + n3 * 0.5) * vOrman;
-renk *= (1.0 - 0.15 * ormanGolge) * (1.0 - 0.15 * dokuntu);
+// Orman altı: ince dokulu gölge derinliği (yüzeyi karartmadan)
+float dokuntu = smoothstep(0.55, 0.82, n2 * 0.5 + n3 * 0.5) * vOrman;
+renk *= 1.0 - 0.1 * dokuntu;
 
 // Su: durgun, koyu ve soluk mavi yeşil; kıyı süzgeçli maskenin 0,5 eş çizgisi (piksel basamağı yok)
 float icKare = uSuVar * step(0.0, min(min(hUv.x, hUv.y), min(1.0 - hUv.x, 1.0 - hUv.y)));
@@ -384,7 +400,7 @@ renk = mix(renk, suRengi, suM);
 
 float toa = vToa + (n1 - 0.5) * 0.6;
 float yas = uT - toa;
-float modelde = step(0.999, vYandi);
+float modelde = vYandi;
 
 // Tutuşma olasılığı: modelin önümüzdeki 12 saatte yakması beklenen yer, tohum oranıyla
 float ileri = -yas;
@@ -394,23 +410,19 @@ if (ileri > 0.0 && ileri < 12.0) renk *= mix(vec3(1.0), vec3(1.5, 0.82, 0.55), u
 float kavrulma = (1.0 - step(0.0, yas)) * smoothstep(2.5, 0.0, ileri) * modelde * uYayilim;
 renk = mix(renk, renk * vec3(0.72, 0.5, 0.32), kavrulma * 0.8);
 
-// Yanmış alan (model): örtüden bağımsız kömür siyahı ile koyu kızıl kahve; uzaktan bir bütün
-// olarak okunsun. Ormanlık yanık daha kara (kömürleşmiş tac), açık alan daha kızıl. Orman altı
-// zeminden (yaklaşık 0,09 doğrusal) belirgin biçimde daha koyu ve daha kızıl kalır.
+// Yanmış alan (model), 2026-11-05 görünümü: kömür karası ve gri kül. Taze yanıkta açık gri kül
+// lekeleri ve birkaç saat kızıl kor tonu; zemin yanığın içinde okunur, zamanla kül rengine döner.
 float yandi = step(0.0, yas) * modelde;
-float yb = n2 * 0.65 + n3 * 0.35;
-vec3 kara = mix(vec3(0.04, 0.02, 0.014), vec3(0.15, 0.045, 0.024), smoothstep(0.25, 0.7, yb));
-kara *= mix(1.1, 0.85, vOrman);
-// İlk saatlerde kor kızılı
-kara = mix(kara, vec3(0.2, 0.05, 0.018), smoothstep(5.0, 0.0, yas) * 0.5);
-// Zamanla kül: önce lekeler, sonra yüzey gri kahveye açılır
-float kulYasi = smoothstep(8.0, 96.0, yas);
-float kulLeke = smoothstep(0.55, 0.8, n3 * 0.7 + n1 * 0.3);
-kara = mix(kara, vec3(0.2, 0.175, 0.155), clamp(kulLeke * 0.5 + kulYasi * 0.35, 0.0, 0.7) * smoothstep(1.0, 6.0, yas));
+vec3 kara = mix(vec3(0.03, 0.025, 0.022), vec3(0.11, 0.09, 0.08), n2 * 0.7 + n3 * 0.3);
+kara = mix(kara, vec3(0.4, 0.38, 0.36), smoothstep(0.6, 0.85, n3 * 0.75 + n2 * 0.25) * 0.4);
+kara = mix(kara, vec3(0.16, 0.05, 0.025), smoothstep(6.0, 0.0, yas) * 0.35);
+float yanikTon = dot(renk, vec3(0.3, 0.59, 0.11));
+vec3 yanikTonu = mix(vec3(0.13, 0.115, 0.105), vec3(0.42, 0.39, 0.37), smoothstep(12.0, 72.0, yas));
+kara = mix(kara, vec3(yanikTon) * yanikTonu * (0.7 + 0.6 * n3) + kara * 0.3, 0.8);
 renk = mix(renk, kara, yandi * uYayilim * (1.0 - suM));
 
-// Eğrilik gölgesi: dereler koyu, sırtlar hafif açık (yanıkta da kabartma okunsun)
-renk *= (1.0 - 0.34 * max(oyuk, 0.0) + 0.1 * max(-oyuk, 0.0) * (1.0 - yandi)) * (1.0 - suM) + suM;
+// Eğrilik gölgesi: dereler doğal derinlikte koyu, sırtlar hafif açık
+renk *= (1.0 - 0.2 * max(oyuk, 0.0) + 0.08 * max(-oyuk, 0.0) * (1.0 - yandi)) * (1.0 - suM) + suM;
 
 // Dumanın zemine düşen gölgesi: rüzgârla sürüklenir, yalnız etkin yangının çevresinde
 float dumanGolgesi = smoothstep(0.42, 0.72, yGurultu(yp * 0.7 - uRuzgar * uZaman * 0.05));
@@ -447,7 +459,7 @@ vec3 hataRengi = modelIc * gercekVar > 0.5 ? ${renkGlsl(HATA_RENKLERI.dogru)}
 BOYA(uHata * max(modelIc, gercekVar), hataRengi);
 
 // Zaman farkı: model − FIRMS varışı; ikisi de gördüğünde ve ikisi de geçtikten sonra görünür
-float ikisiDe = modelde * step(0.999, vFirmsVar);
+float ikisiDe = step(0.5, modelde) * step(0.5, vFirmsVar);
 BOYA(uZamanFarki * ikisiDe * step(max(vToa, vFirms), uT), rampaZamanFarki((vToa - vFirms) / 48.0 + 0.5));
 
 // Yanma şiddeti: Key ve Benson eşikleriyle dNBR 0,1 düşük, 0,8 üstü en yüksek renk
@@ -466,10 +478,17 @@ roughnessFactor = mix(roughnessFactor, 0.5, suM);`,
     .replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
-// Su dalgaları ve kara mikro kabartısı: yükseklik alanının ekran türevlerinden normal bozma
-// (Mikkelsen 2010, three.js bumpmap ile aynı yöntem); ek gürültü okuması gerekmez.
+// Önce 30 m eğim normali (doğal kabartma; aşırı abartılı plastik kırışıklık yok),
+// ardından üstüne taç örtüsü, kaya ve su mikro kabartısı (Mikkelsen 2010) eklenir.
 {
-  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.00025 * suM : 0.0) + ((n2 * 0.7 + n3 * 0.3) * (0.0016 + 0.003 * vOrman) + (d3 * 1.6 + d1 * 0.8 + d2 * 0.35) * 0.0011 * (1.0 + 1.5 * kaya)) * (1.0 - suM);
+  float abarti = max(1.85 * uKabartma, 0.95);
+  vec3 zeminNormali = normalize(vec3(-zeminEgim.x * abarti, 1.0, -zeminEgim.y * abarti));
+  normal = normalize(mix(normal, (viewMatrix * vec4(zeminNormali, 0.0)).xyz, ince * (1.0 - suM)));
+
+  float tacKabarti = tacYukseklik * 0.011 * (1.0 - yandi * uYayilim);
+  float zeminKabarti = (n2 * 0.65 + n3 * 0.35) * (0.0014 + 0.0022 * vOrman)
+    + (d3 * 1.4 + d1 * 0.8 + d2 * 0.35) * 0.0013 * (1.0 + 1.4 * kaya);
+  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.00025 * suM : 0.0) + (zeminKabarti + tacKabarti) * (1.0 - suM);
   vec3 sx = dFdx(-vViewPosition);
   vec3 sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal);
@@ -477,11 +496,6 @@ roughnessFactor = mix(roughnessFactor, 0.5, suM);`,
   float det = dot(sx, r1);
   vec3 grad = sign(det) * (dFdx(kabarti) * r1 + dFdy(kabarti) * r2);
   normal = normalize(abs(det) * normal - grad);
-  // 30 m eğim ışığa girer (gerçeğinden biraz dik: sırt ve yamaç keskin okunsun); 2B'de de
-  // sırtlar seçilsin diye en az 1,1 abartı kalır
-  float abarti = max(3.3 * uKabartma, 1.1);
-  vec3 zeminNormali = normalize(vec3(-zeminEgim.x * abarti, 1.0, -zeminEgim.y * abarti));
-  normal = normalize(mix(normal, (viewMatrix * vec4(zeminNormali, 0.0)).xyz, ince * (1.0 - suM)));
 }`,
     )
     .replace(
@@ -492,18 +506,14 @@ float fres = 0.03 + 0.97 * pow(1.0 - max(dot(normal, normalize(vViewPosition)), 
 totalEmissiveRadiance += mix(uUfuk, uGok, 0.5) * fres * suM * 0.3;
 // Tematik renkler gece de okunsun
 totalEmissiveRadiance += duzRenk * uGece * 0.45;
-float parca = smoothstep(0.22, 0.68, yGurultu(np * 2.6 + 3.7));
-// Etkin cephenin parlayan kenarı: dar, ama uzaktan da en az birkaç piksel kalsın diye genişliği
-// ekranda bir pikselin kapsadığı varış süresine göre büyür
-float pikselSaat = fwidth(vToa);
-float cepheDar = yandi * exp(-max(yas, 0.0) / max(0.28, pikselSaat * 2.5)) * (0.55 + 0.45 * parca);
-float cepheGenis = yandi * exp(-max(yas, 0.0) / max(0.85, pikselSaat * 5.0)) * (0.35 + 0.65 * parca);
-float kor = yandi * smoothstep(10.0, 0.0, yas) * smoothstep(0.62, 0.84, n3 * 0.7 + n2 * 0.3) * (0.45 + 0.55 * parca);
-vec3 cepheRengi = vec3(1.0, 0.52, 0.1) * cepheDar * (1.35 + 1.4 * n3) + vec3(1.0, 0.22, 0.03) * (cepheGenis * (0.7 + 1.0 * n3) + kor * 0.75);
-totalEmissiveRadiance += cepheRengi * uYayilim;
+// Cephe ve kor (2026-11-05 görünümü): ince parlayan cephe çizgisi, içeride seyrek kor benekleri
+float parca = smoothstep(0.25, 0.65, yGurultu(yp * 2.2 + 3.7));
+float cephe = yandi * exp(-max(yas, 0.0) / 0.5) * (0.35 + 0.65 * parca);
+float kor = yandi * smoothstep(8.0, 0.0, yas) * smoothstep(0.7, 0.85, n3) * step(0.5, n2) * (0.4 + 0.6 * parca);
+totalEmissiveRadiance += vec3(1.0, 0.28, 0.05) * (cephe * (1.2 + 2.0 * n3) + kor * 0.45) * uYayilim;
 // Alevin yere vuran ışığı: cephenin iki yanında, titreyerek; zemin rengiyle çarpılır, gece güçlenir
-float atesIsigi = modelde * exp(-abs(yas) / 0.75) * (0.7 + 0.5 * yGurultu(yp * 5.0 + uZaman * 0.8));
-totalEmissiveRadiance += renk * vec3(1.0, 0.42, 0.14) * atesIsigi * (0.45 + 1.6 * uGece) * uYayilim;`,
+float atesIsigi = modelde * exp(-abs(yas) / 0.8) * (0.7 + 0.5 * yGurultu(yp * 5.0 + uZaman * 0.8));
+totalEmissiveRadiance += renk * vec3(1.0, 0.42, 0.14) * atesIsigi * (0.5 + 1.8 * uGece) * uYayilim;`,
     )
 }
 
@@ -544,10 +554,9 @@ vAlt = clamp(-normal.y, 0.0, 1.0);
   vFaz = 0.0;
 #endif
 float yanik = uYayilim * smoothstep(0.1, 1.5, vYas);
-// Yanmış ağaçlar alçalır (yanık yamaç siyah çubuk tarağına dönmesin); yarısına yakını tümden çöker
-float cokme = step(fract(sin(vFaz * 0.0137) * 43758.5453), 0.45);
-transformed.xz *= mix(1.0, (1.0 - 0.7 * aTac) * (1.0 - cokme), yanik);
-transformed.y *= mix(1.0, 0.4 * (1.0 - cokme), yanik);`,
+// 2026-11-05 görünümü: tac küçülür, kömürleşmiş gövde ayakta kalır
+transformed.xz *= mix(1.0, 1.0 - 0.78 * aTac, yanik);
+transformed.y *= mix(1.0, 1.0 - 0.12 * aTac, yanik);`,
     )
     .replace(
       '#include <project_vertex>',
@@ -585,7 +594,7 @@ float yandi = smoothstep(0.0, 0.35, vYas) * uYayilim;
 // Cepheden hemen önce ısıyla kavrulma (yapraklar kahverengileşir)
 float kavrulma = smoothstep(-0.6, 0.0, vYas) * (1.0 - step(0.0, vYas)) * uYayilim * vTac;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.35, 0.22, 0.1), kavrulma * 0.7);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.07, 0.06), yandi);`,
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.025, 0.02, 0.018), yandi);`,
     )
     .replace(
       '#include <emissivemap_fragment>',
