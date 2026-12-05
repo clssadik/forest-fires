@@ -166,7 +166,9 @@ export const araziGolgelendirici = (cevre: boolean) => (s: WebGLProgramParameter
 ${UNIFORM_GLSL}
 #ifdef CEVRE
 attribute vec4 aAyna;
+attribute float aDeniz;
 varying vec4 vAyna;
+varying float vDeniz;
 #endif
 varying vec3 vDunya;
 varying float vEgim;
@@ -179,6 +181,7 @@ vGurultuY = transformed.y;
 transformed.y *= uKabartma;
 #ifdef CEVRE
 vAyna = aAyna;
+vDeniz = aDeniz;
 #endif
 vDunya = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vEgim = 1.0 - normal.y;`,
@@ -202,6 +205,7 @@ uniform sampler2D uSuSeviye;
 ${HUCRE_GLSL}
 #ifdef CEVRE
 varying vec4 vAyna;
+varying float vDeniz;
 #endif
 varying vec3 vDunya;
 varying float vEgim;
@@ -403,14 +407,32 @@ float islak = smoothstep(0.3, 0.5, suDeger);
 // izler, yamaca tırmanmaz; kaba maskenin yuvarlak lekeleri kalmaz. Deniz de aynı kuralla.
 if (uZeminVar * icKare > 0.5) {
   float seviye = texture2D(uSuSeviye, hUv).r;
-  float fark = seviye + 1.5 - h0;
+  // Yükseklik ~60-120 m ölçekte yumuşatılarak okunur: 30 m DEM'in basamakları ve gürültüsü kıyıyı
+  // tırtıklı yapıyordu. Üstüne hafif, iki ölçekli kıvrım: kıyı düz bir eş yükselti eğrisi gibi durmasın.
+  float hKiyi = textureLod(uZeminH, hUv, 1.6).r;
+  float fark = seviye + 1.5 - hKiyi + (n2 - 0.5) * 1.2 + (n3 - 0.5) * 0.6;
   float fw = max(fwidth(fark), 0.25);
   suM = smoothstep(-fw, fw, fark) * step(-999.0, seviye);
   islak = smoothstep(-6.0, 0.0, fark) * step(-999.0, seviye);
 }
+#ifdef CEVRE
+// Kare dışı: aynalanan yerden yalnız göller gelir (seviyesi deniz düzeyinin üstünde); deniz
+// aynalanmaz, kenardaki denizden açık deniz olarak sürer (vDeniz, bkz. Cevre.deniz).
+{
+  float gol = step(5.0, texture2D(uSuSeviye, hUv).r);
+  suM *= gol;
+  islak *= gol;
+  float denizM = smoothstep(0.42, 0.58, vDeniz + (n2 - 0.5) * 0.16 + (n1 - 0.5) * 0.12);
+  islak = max(islak, smoothstep(0.2, 0.42, vDeniz));
+  suM = max(suM, denizM);
+}
+#endif
 // Sade mavi su: kıyıda biraz açık, açıkta koyu mavi (maskenin ~1,2 km'lik mipmap ortalaması).
 // Kum, köpük ve rüzgâr şeridi yok (kullanıcı kararı 2026-12-05).
 float suAcik = smoothstep(0.6, 1.0, textureLod(uSuDoku, hUv, 3.0).r);
+#ifdef CEVRE
+suAcik = max(suAcik, smoothstep(0.5, 1.0, vDeniz) * smoothstep(0.3, 2.0, dKare));
+#endif
 vec3 suRengi = mix(vec3(0.03, 0.1, 0.24), vec3(0.012, 0.045, 0.15), suAcik);
 // Kıyıda dar, koyu ıslak toprak şeridi
 renk *= 1.0 - 0.3 * islak * (1.0 - suM);

@@ -40,6 +40,7 @@ function orguKur(cevre: Cevre, orgu: CevreOrgusu, etekAlti: number) {
   const konum = new Float32Array(n * 3)
   const normal = new Float32Array(n * 3)
   const ayna = new Float32Array(n * 4)
+  const deniz = new Float32Array(n)
   const yDizi = new Float32Array(n)
 
   for (let i = 0; i < nz; i++) {
@@ -47,6 +48,7 @@ function orguKur(cevre: Cevre, orgu: CevreOrgusu, etekAlti: number) {
       const k = i * nx + j
       const p = cevre.nokta(xs[j], zs[i])
       yDizi[k] = p.su > 0.5 ? Math.max(sahneY(p.hM), 0) : sahneY(p.hM)
+      deniz[k] = p.deniz
       if (p.d > 0) ayna.set(cevre.ayna(xs[j], zs[i]), k * 4)
       else ayna.set([xs[j], zs[i], 1, 1], k * 4)
     }
@@ -92,6 +94,7 @@ function orguKur(cevre: Cevre, orgu: CevreOrgusu, etekAlti: number) {
   g.setAttribute('position', new BufferAttribute(konum, 3))
   g.setAttribute('normal', new BufferAttribute(normal, 3))
   g.setAttribute('aAyna', new BufferAttribute(ayna, 4))
+  g.setAttribute('aDeniz', new BufferAttribute(deniz, 1))
   g.computeBoundingSphere()
   return g
 }

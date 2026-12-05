@@ -10,6 +10,8 @@ import { ORMAN_YOGUNLUGU, type OlayVerisi } from '../olay/veri'
 
 /** Çevrenin kare kenarından uzanımı (km). Ucu her zaman sisin ötesinde kalır. */
 export const CEVRE_UZANIMI_KM = 260
+/** Bu yükseklikten (m) alçak su deniz sayılır; üstündeki su göldür. */
+export const DENIZ_M = 5
 /** Yakın çevre: karenin bu kadar km yakınında ince ve eşit aralıklı örgü. */
 const YAKIN_KM = 30
 const YAKIN_ADIM_KM = 0.6
@@ -42,6 +44,8 @@ export interface CevreNoktasi {
   orman: number
   /** Kareye uzaklık (km); içeride 0. */
   d: number
+  /** Açık deniz 0–1 (kare dışında; aynalanmaz, kenardaki denizden sürer). */
+  deniz: number
 }
 
 /** [-yari, yari] aralığını uçları dahil `adim`a en yakın eşit aralıkla böler. */
@@ -116,12 +120,42 @@ export class Cevre {
     return [ax, az, sx, sz]
   }
 
+  /**
+   * Kare dışında açık deniz mi (0–1): deniz aynalanmaz, yoksa karşı kıyı aynalanıp denizi kapalı bir
+   * göle çevirir. Noktanın kareye en yakın kenar noktasının (dışarı çıktıkça hafifçe kaydırılmış)
+   * çevresindeki deniz hücresi oranı; kıyı kenardan yana doğru kıvrılarak sürer.
+   */
+  deniz(x: number, z: number) {
+    const v = this.veri
+    const b = yumusakBasamak(0, 20, this.uzaklik(x, z))
+    const kx = x + b * (1.6 * Math.sin(z * 0.21 + 0.4) + 0.7 * Math.sin(z * 0.57 + 2.1))
+    const kz = z + b * (1.6 * Math.sin(x * 0.19 + 1.7) + 0.7 * Math.sin(x * 0.61 + 0.3))
+    let t = 0
+    for (let a = -1; a <= 1; a++) {
+      for (let c = -1; c <= 1; c++) {
+        const px = Math.min(Math.max(kx + a * 0.2, -this.ax), this.ax)
+        const pz = Math.min(Math.max(kz + c * 0.2, -this.az), this.az)
+        if (v.ortuKenetli(px, pz) === 'su' && v.yukseklikM(px, pz) < DENIZ_M) t++
+      }
+    }
+    return t / 9
+  }
+
   nokta(x: number, z: number): CevreNoktasi {
     const v = this.veri
     const d = this.uzaklik(x, z)
-    const [ax, az] = d === 0 ? [x, z] : this.ayna(x, z)
+    if (d === 0) {
+      const o = v.ortuKenetli(x, z)
+      return { hM: v.yukseklikM(x, z), su: o === 'su' ? 1 : 0, orman: ORMAN_YOGUNLUGU[o], d, deniz: this.deniz(x, z) }
+    }
+    const deniz = this.deniz(x, z)
+    if (deniz > 0.5) return { hM: 0, su: 1, orman: 0, d, deniz }
+    const [ax, az] = this.ayna(x, z)
     const o = v.ortuKenetli(ax, az)
-    return { hM: v.yukseklikM(ax, az), su: o === 'su' ? 1 : 0, orman: ORMAN_YOGUNLUGU[o], d }
+    const h = v.yukseklikM(ax, az)
+    // Aynalanan deniz hücresi burada kara (alçak kıyı düzlüğü); yalnızca göller aynalanır
+    const gol = o === 'su' && h >= DENIZ_M
+    return { hM: Math.max(h, 2), su: gol ? 1 : 0, orman: o === 'su' ? 0.1 : ORMAN_YOGUNLUGU[o], d, deniz }
   }
 }
 
