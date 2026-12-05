@@ -125,13 +125,17 @@ function yukseklikDokusu(dizi: Uint16Array, sutun: number, satir: number) {
   return doku
 }
 
-/** Su maskesinden doğrusal süzgeçli doku (kıyı çizgisi parça başına buradan okunur). */
+/**
+ * Su maskesinden doğrusal süzgeçli doku (kıyı çizgisi parça başına buradan okunur). Mipmap'leri
+ * kıyıdan uzaklığın yaklaşığı: kaba düzeyde ortalama 1'e yakınsa açık deniz (suyun derinlik rengi).
+ */
 function suDokusu(maske: Float32Array, sutun: number, satir: number) {
   const bayt = new Uint8Array(maske.length)
   for (let k = 0; k < maske.length; k++) bayt[k] = Math.round(maske[k] * 255)
   const doku = new DataTexture(bayt, sutun, satir, RedFormat, UnsignedByteType)
   doku.magFilter = LinearFilter
-  doku.minFilter = LinearFilter
+  doku.minFilter = LinearMipmapLinearFilter
+  doku.generateMipmaps = true
   doku.needsUpdate = true
   return doku
 }

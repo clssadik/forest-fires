@@ -138,10 +138,14 @@ const TEMATIK_GLSL = [
   rampaGlsl('rampaSiddet', RAMPALAR.siddet),
 ].join('\n')
 
-// Durgun su: yalnız geniş, yavaş salınım (ince dalga parıltısı yok)
+// Su yüzeyi (km): durağan, zamanla değişmez. Rüzgârın çizdiği uzun dalga sırtları (bir yöne
+// basık gürültü, iki ölçek), üstünde ince dalgacık; uzakta doku mipmap'i ortalamaya indirir.
 const SU_GLSL = /* glsl */ `
-float suDalga(vec2 p, float t) {
-  return yGurultu(p * 6.0 + vec2(t * 0.02, t * 0.012)) + 0.4 * yGurultu(p * 14.0 - vec2(t * 0.025, -t * 0.015));
+float suYuzeyi(vec2 p) {
+  vec2 q = mat2(0.8, -0.6, 0.6, 0.8) * p;
+  return yGurultu(q * vec2(9.0, 26.0)) * 0.5
+    + yGurultu(q * vec2(28.0, 80.0) + 3.1) * 0.3
+    + yGurultu(p * 190.0 + 7.3) * 0.2;
 }
 `
 
@@ -383,21 +387,34 @@ renk *= mix(vec3(1.0), vec3(0.82, 0.9, 0.98), max(-yonelim, 0.0) * (1.0 - acik) 
 float dokuntu = smoothstep(0.55, 0.82, n2 * 0.5 + n3 * 0.5) * vOrman;
 renk *= 1.0 - 0.1 * dokuntu;
 
-// Su: durgun, koyu ve soluk mavi yeşil; kıyı süzgeçli maskenin 0,5 eş çizgisi (piksel basamağı yok)
+// Su: durağan ama canlı. Kıyı süzgeçli maskenin 0,5 eş çizgisi (piksel basamağı yok).
 float icKare = uSuVar * step(0.0, min(min(hUv.x, hUv.y), min(1.0 - hUv.x, 1.0 - hUv.y)));
-float suDeger = mix(vSu, texture2D(uSuDoku, hUv).r, icKare);
+float suDeger = mix(vSu, textureLod(uSuDoku, hUv, 0.0).r, icKare);
 // Kıyı: süzgeçli maske kaba ızgaradan yuvarlak lekeler verir; yalnız 0,5 eş çizgisinin yakınında
 // üç ölçekli gürültüyle bükülür, kıyı yakından girintili çıkıntılı ve keskin okunur
 suDeger += ((n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.14 + (d3 - 0.5) * 0.08) * 4.0 * suDeger * (1.0 - suDeger) * icKare;
 float suW = max(fwidth(suDeger) * 0.75, 0.015);
 float suM = smoothstep(0.5 - suW, 0.5 + suW, suDeger);
-float suDerin = smoothstep(0.6, 1.0, suDeger);
-vec3 suRengi = mix(vec3(0.05, 0.09, 0.085), vec3(0.02, 0.045, 0.05), suDerin);
-// Kare dışında (çevre arazisi, deniz) köşe rengi kalır: derin deniz geçişi orada boyanır
-suRengi = mix(diffuseColor.rgb, suRengi, icKare);
+// Derinlik yaklaşığı: maskenin kaba mipmap düzeyleri (~0,6 km ve ~2,5 km ortalama). Kıyıda kumun
+// üstünde açık yeşil mavi sığ su, açıkta derin Akdeniz laciverdi; göl ve baraj ortası koyu yeşil.
+float yakinSu = smoothstep(0.6, 1.0, textureLod(uSuDoku, hUv, 3.0).r);
+float genisSu = smoothstep(0.5, 0.97, textureLod(uSuDoku, hUv, 5.0).r);
+float sig = 1.0 - smoothstep(0.5, 0.85, suDeger);
+vec3 suRengi = mix(vec3(0.03, 0.1, 0.1), vec3(0.01, 0.042, 0.06), yakinSu);
+suRengi = mix(suRengi, vec3(0.006, 0.024, 0.048), genisSu * yakinSu);
+// Sığda dibin kumu ve taşı: gürültülü açık lekeler
+suRengi = mix(suRengi, vec3(0.12, 0.17, 0.14) * (0.7 + 0.6 * d3), sig * 0.6);
+// Rüzgâr izleri: rüzgâr yönünde uzanan durağan pürüzsüz ve pürüzlü şeritler (gökü farklı yansıtır)
+vec2 rq = mat2(0.8, -0.6, 0.6, 0.8) * yp;
+float iz = smoothstep(0.35, 0.75, yGurultu(rq * vec2(0.7, 2.6)) * 0.65 + yGurultu(rq * vec2(2.1, 7.0) + 9.0) * 0.35);
+suRengi *= 0.9 + 0.2 * n2;
 // Kıyıda dar, koyu ıslak toprak şeridi
 renk *= 1.0 - 0.3 * smoothstep(0.3, 0.5, suDeger) * (1.0 - suM);
 renk = mix(renk, suRengi, suM);
+// Kumsalda kırılan dalganın köpüğü: denizde (geniş suda) kıyı çizgisinin hemen dışında, kesik kesik
+float kopuk = (1.0 - smoothstep(0.5, 0.54 + suW, suDeger)) * smoothstep(0.25, 0.6, genisSu + yakinSu * 0.5)
+  * smoothstep(0.35, 0.7, d1 * 0.6 + n3 * 0.4);
+renk = mix(renk, vec3(0.62, 0.64, 0.62), kopuk * suM * 0.7);
 
 float toa = vToa + (n1 - 0.5) * 0.6;
 float yas = uT - toa;
@@ -474,7 +491,8 @@ diffuseColor.rgb = renk;`,
     .replace(
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.5, suM);`,
+// Su pürüzsüz: güneş dalgacıklarda parıltı yolu olarak yansır
+roughnessFactor = mix(roughnessFactor, mix(0.16, 0.05, iz), suM * (1.0 - kopuk));`,
     )
     .replace(
       '#include <normal_fragment_maps>',
@@ -489,7 +507,7 @@ roughnessFactor = mix(roughnessFactor, 0.5, suM);`,
   float tacKabarti = tacYukseklik * 0.011 * (1.0 - yandi * uYayilim);
   float zeminKabarti = (n2 * 0.65 + n3 * 0.35) * (0.0014 + 0.0022 * vOrman)
     + (d3 * 1.4 + d1 * 0.8 + d2 * 0.35) * 0.0013 * (1.0 + 1.4 * kaya);
-  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.00025 * suM : 0.0) + (zeminKabarti + tacKabarti) * (1.0 - suM);
+  float kabarti = (suM > 0.01 ? suYuzeyi(yp) * mix(0.0009, 0.0003, iz) * suM : 0.0) + (zeminKabarti + tacKabarti) * (1.0 - suM);
   vec3 sx = dFdx(-vViewPosition);
   vec3 sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal);
@@ -510,9 +528,14 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(12.0, 55.0, dKare)
     .replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-// Suda gök yansıması (Fresnel)
-float fres = 0.03 + 0.97 * pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 5.0);
-totalEmissiveRadiance += mix(uUfuk, uGok, 0.5) * fres * suM * 0.3;
+// Suda gök yansıması (Fresnel): yansıyan ışının yüksekliğine göre ufuk ya da gök rengi
+{
+  vec3 bakis = normalize(vViewPosition);
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(normal, bakis), 0.0), 5.0);
+  vec3 yansiyan = (vec4(reflect(-bakis, normal), 0.0) * viewMatrix).xyz;
+  vec3 gokRengi = mix(uUfuk, uGok, smoothstep(0.0, 0.55, yansiyan.y));
+  totalEmissiveRadiance += gokRengi * (fres * mix(0.75, 1.0, iz) + 0.035 + 0.03 * iz) * suM * (1.0 - kopuk);
+}
 // Tematik renkler gece de okunsun
 totalEmissiveRadiance += duzRenk * uGece * 0.45;
 // Cephe ve kor (2026-11-05 görünümü): ince parlayan cephe çizgisi, içeride seyrek kor benekleri
