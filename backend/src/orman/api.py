@@ -131,6 +131,7 @@ def yanginlar() -> list[dict]:
 SAHNE_DOSYALARI = (
     "zemin_yukseklik.bin",
     "cevre_1.bin",
+    "cevre_2.bin",
     "cevre_yukseklik.bin",
 )
 

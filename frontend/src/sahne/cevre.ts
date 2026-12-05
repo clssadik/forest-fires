@@ -25,6 +25,8 @@ export interface CevreYuksekligi {
   veri: Int16Array
   /** RGBA oranlar, 0-255: orman, maki, tarım, su. */
   ortu: Uint8Array
+  /** RGBA oranlar, 0-255: ot, yapı, çıplak, boş (yoksa null). */
+  ortu2?: Uint8Array | null
   satir: number
   sutun: number
   hucreKm: number

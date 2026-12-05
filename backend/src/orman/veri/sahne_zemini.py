@@ -7,6 +7,7 @@ oranları çevre arazisinin rengini ve ağaçlarını belirler.
 Çıktılar `data/islenmis/<ad>/` altında (hepsi satır sırasıyla, küçük-sonlu):
 - zemin_yukseklik.bin: 30 m, float16, metre
 - cevre_1.bin: 300 m, uint8 RGBA: orman, maki, tarım, su oranı; kutu ızgaradan 100 km taşar
+- cevre_2.bin: 300 m, uint8 RGBA: ot, yapı, çıplak oranı, boş
 - cevre_yukseklik.bin: 300 m, int16, metre, deniz 0
 - sahne.json: boyutlar
 
@@ -36,7 +37,7 @@ ORTU_KUCULTME = 8  # 10 m karo → yaklaşık 80 m
 ES_ZAMANLI = 6
 GDAL_AYARLARI = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR"}
 
-# Kanal sırası; ilk dördü cevre_1 dosyasında aynı sırayla durur. WorldCover kodları.
+# Kanal sırası; ilk dördü cevre_1, sonraki üçü cevre_2 dosyasında aynı sırayla durur. WorldCover kodları.
 KANALLAR: tuple[tuple[int, ...], ...] = (
     (10, 95),  # orman
     (20,),  # maki
@@ -100,10 +101,12 @@ def denizi_isle(oran: np.ndarray, yukseklik: np.ndarray) -> np.ndarray:
     return oran
 
 
-def rgba_dosyasi(oran: np.ndarray) -> bytes:
-    """İlk dört kanalın (orman, maki, tarım, su) oranları, RGBA bayt olarak."""
-    bayt = np.round(np.clip(oran[:4], 0.0, 1.0) * 255).astype(np.uint8)
-    return np.moveaxis(bayt, 0, -1).tobytes()
+def rgba_dosyalari(oran: np.ndarray) -> tuple[bytes, bytes]:
+    """Oranlar iki RGBA bayt dizisi olarak: (orman, maki, tarım, su) ve (ot, yapı, çıplak, boş)."""
+    bayt = np.round(np.clip(oran, 0.0, 1.0) * 255).astype(np.uint8)
+    bos = np.zeros((1, *bayt.shape[1:]), dtype=np.uint8)
+    ikinci = np.concatenate([bayt[4:7], bos])
+    return np.moveaxis(bayt[:4], 0, -1).tobytes(), np.moveaxis(ikinci, 0, -1).tobytes()
 
 
 def _kucult_oku(href: str, kucultme: int, yontem: Resampling):
@@ -178,11 +181,12 @@ def hazirla(senaryo: Senaryo) -> dict[str, Path]:
 
     genis = genis_izgara(izgara, CEVRE_HUCRE_M)
     cevre_h = cevre_yuksekligi(genis)
-    cevre_1 = rgba_dosyasi(denizi_isle(cevre_ortusu(genis), cevre_h))
+    cevre_1, cevre_2 = rgba_dosyalari(denizi_isle(cevre_ortusu(genis), cevre_h))
 
     dosyalar = {
         "zemin_yukseklik.bin": np.where(yukseklik == -9999, 0, yukseklik).astype("<f2").tobytes(),
         "cevre_1.bin": cevre_1,
+        "cevre_2.bin": cevre_2,
         "cevre_yukseklik.bin": cevre_h.tobytes(),
     }
     yollar = {ad: d / ad for ad in dosyalar}

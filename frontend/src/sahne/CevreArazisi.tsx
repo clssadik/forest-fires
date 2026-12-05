@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
-import { BufferAttribute, BufferGeometry, Color } from 'three'
+import { useEffect, useMemo } from 'react'
+import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from 'three'
 import { yumusakBasamak } from '../model/gurultu'
 import { sahneY, type OlayVerisi } from '../olay/veri'
 import { AraziMalzemesi, ORTU_RENGI, zeminRengi } from './Arazi'
 import type { Cevre, CevreOrgusu } from './cevre'
+import { yanginUniformlari as U } from './yanginMalzemesi'
 
 /**
  * Karenin dışındaki sahte çevre arazisi (yalnızca görünüm). Örgü kenarda gerçek arazinin
@@ -31,7 +32,41 @@ function dalgaNormali(x: number, z: number): [number, number] {
   return [ex * DALGA, ez * DALGA]
 }
 
+/** Çevrenin örtü oranlarından doku (RGBA, doğrusal süzgeçli). */
+function ortuDokusu(dizi: Uint8Array, sutun: number, satir: number) {
+  const doku = new DataTexture(dizi, sutun, satir, RGBAFormat, UnsignedByteType)
+  doku.magFilter = LinearFilter
+  doku.minFilter = LinearFilter
+  doku.needsUpdate = true
+  return doku
+}
+
+/**
+ * Çevrenin gerçek örtüsü (2026-11-05 yöntemi): gölgelendirici çevreyi piksel başına WorldCover
+ * oranlarından boyar (orman, maki, tarla parselleri, ot, yapı, kaya). İkinci dosya yoksa boyanmaz.
+ */
+function useCevreOrtusu(veri: OlayVerisi) {
+  useEffect(() => {
+    const c = veri.cevreYuksekligi
+    if (!c?.ortu2) return
+    const d1 = ortuDokusu(c.ortu, c.sutun, c.satir)
+    const d2 = ortuDokusu(c.ortu2, c.sutun, c.satir)
+    U.uCevre1.value = d1
+    U.uCevre2.value = d2
+    U.uCevreBoyu.value.set(c.sutun * c.hucreKm, c.satir * c.hucreKm)
+    U.uCevreVar.value = 1
+    return () => {
+      U.uCevreVar.value = 0
+      U.uCevre1.value = null
+      U.uCevre2.value = null
+      d1.dispose()
+      d2.dispose()
+    }
+  }, [veri])
+}
+
 export function CevreArazisi({ veri, cevre }: { veri: OlayVerisi; cevre: Cevre }) {
+  useCevreOrtusu(veri)
   const yakin = useMemo(() => orguKur(veri, cevre, cevre.yakin, ETEK_ALTI), [veri, cevre])
   const uzak = useMemo(() => orguKur(veri, cevre, cevre.uzak, UZAK_ETEK_ALTI), [veri, cevre])
   return (

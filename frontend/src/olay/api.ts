@@ -215,10 +215,16 @@ export async function zeminYuksekligi(ad: string, sahne: OlayBilgisi['sahne']): 
 export async function cevreYuksekligi(ad: string, sahne: OlayBilgisi['sahne']) {
   if (!sahne) return null
   try {
-    const [yukseklik, ortu] = await Promise.all(['cevre_yukseklik', 'cevre_1'].map((d) => sahneDosyasi(ad, d)))
+    const [yukseklik, ortu, ortu2] = await Promise.all([
+      sahneDosyasi(ad, 'cevre_yukseklik'),
+      sahneDosyasi(ad, 'cevre_1'),
+      // Eski paketlerde yok: o zaman çevre yalnız ilk dört oranla boyanır
+      sahneDosyasi(ad, 'cevre_2').catch(() => null),
+    ])
     return {
       veri: new Int16Array(yukseklik),
       ortu: new Uint8Array(ortu),
+      ortu2: ortu2 ? new Uint8Array(ortu2) : null,
       satir: sahne.cevre.satir,
       sutun: sahne.cevre.sutun,
       hucreKm: sahne.cevre.hucre_km,

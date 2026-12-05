@@ -69,6 +69,12 @@ export const yanginUniformlari = {
   uHucreBoyut: { value: new Vector2(1, 1) },
   /** Örtü sınıfına göre zemin rengi (doğrusal); Arazi.tsx doldurur. */
   uOrtuZemin: { value: ORTU_SIRASI.map(() => new Color()) },
+  /** Çevrenin gerçek örtü oranları (300 m, RGBA): orman, maki, tarım, su ve ot, yapı, çıplak. */
+  uCevre1: { value: null as Texture | null },
+  uCevre2: { value: null as Texture | null },
+  uCevreVar: { value: 0 },
+  /** Çevre dokusunun kapladığı alan (km). */
+  uCevreBoyu: { value: new Vector2(1, 1) },
 }
 
 /** Bitki örtüsü katmanının sınıf renkleri; renksiz sınıf siyah (katmanda boyanmaz). */
@@ -121,7 +127,6 @@ export const CEVRE_NITELIKLERI = ['aOrman', 'aSu']
 const HUCRE_GLSL = /* glsl */ `
 uniform highp usampler2D uHucre;
 uniform vec2 uHucreBoyut;
-uniform vec3 uOrtuZemin[${N_ORTU}];
 const vec3 ORTU_TEMA[${N_ORTU}] = vec3[](${ORTU_TEMA_GLSL});
 const float ORMAN_YOG[${N_ORTU}] = float[](${ORMAN_YOG_GLSL});
 const uint YOK_K = 65535u;
@@ -206,6 +211,11 @@ uniform vec2 uZeminAdim;
 uniform vec2 uSahneBoyu;
 uniform sampler2D uSuDoku;
 uniform float uSuVar;
+uniform vec3 uOrtuZemin[${N_ORTU}];
+uniform sampler2D uCevre1;
+uniform sampler2D uCevre2;
+uniform float uCevreVar;
+uniform vec2 uCevreBoyu;
 #ifdef CEVRE
 ${CEVRE_PARCA_GLSL}
 #else
@@ -252,8 +262,46 @@ float d1 = yGurultu(np * 260.0);
 float d2 = yGurultu(np * 720.0);
 float d3 = yGurultu(np * 140.0);
 
+// Çevre gerçek örtüden boyandıysa (2026-11-05 kuralları) kare içinin kayası binmez (kendi kayası var)
+float cevreBoya = 0.0;
 #ifdef CEVRE
 vec3 renk = diffuseColor.rgb;
+{
+  // Gerçek örtü oranlarından piksel başına boyama: orman, maki, tarla parselleri, ot, yapı, kaya.
+  // Oran sınırları gürültüyle bükülür, hücre basamağı görünmez.
+  vec2 buk = vec2(yGurultu(yp * 11.0) - 0.5, yGurultu(yp * 11.0 + 7.3) - 0.5) * 0.09;
+  vec2 cUv = (yp + buk) / uCevreBoyu + 0.5;
+  vec2 cKenar = smoothstep(vec2(0.0), vec2(0.08), min(cUv, 1.0 - cUv));
+  vec4 o1 = texture2D(uCevre1, cUv);
+  vec4 o2 = texture2D(uCevre2, cUv);
+  float makro = yGurultu(yp * 0.9) * 0.55 + yGurultu(yp * 3.1) * 0.45;
+  float tepeKume = smoothstep(0.35, 0.7, n3 * 0.6 + n2 * 0.4);
+  vec3 ormanRengi = mix(vec3(0.03, 0.055, 0.022), vec3(0.075, 0.115, 0.04), tepeKume) * (0.75 + 0.5 * n1);
+  // Renkler kare içiyle aynı örtü paletinden (sarı tonlar 2026-12-05'te yeşile çekildi): dikiş olmasın
+  vec3 makiRengi = mix(uOrtuZemin[2], uOrtuZemin[2] * vec3(0.7, 0.8, 0.75), smoothstep(0.4, 0.65, n3));
+  vec3 otRengi = mix(uOrtuZemin[3], uOrtuZemin[3] * vec3(0.8, 0.85, 0.85), n2);
+  // Tarla parselleri: döndürülmüş ızgarada her parsele ayrı ürün tonu, ince ekim çizgileri
+  vec2 pp = mat2(0.86, -0.5, 0.5, 0.86) * (yp + buk * 0.5);
+  vec2 parsel = floor(pp * vec2(3.2, 5.6));
+  float urun = fract(sin(dot(parsel, vec2(127.1, 311.7))) * 43758.5453);
+  vec3 tarlaRengi = uOrtuZemin[4] * (urun < 0.35 ? vec3(1.0) : urun < 0.6 ? vec3(0.8, 1.0, 0.85) : urun < 0.85 ? vec3(1.12, 1.02, 0.95) : vec3(1.25, 1.18, 1.1));
+  vec2 parselIci = fract(pp * vec2(3.2, 5.6));
+  float sinir = smoothstep(0.0, 0.05, min(min(parselIci.x, 1.0 - parselIci.x), min(parselIci.y, 1.0 - parselIci.y)));
+  tarlaRengi *= (0.86 + 0.14 * sinir) * (0.93 + 0.07 * sin(pp.x * 260.0 + urun * 40.0));
+  vec3 yapiRengi = mix(vec3(0.33, 0.31, 0.29), vec3(0.5, 0.42, 0.36), step(0.5, n3)) * (0.75 + 0.5 * step(0.45, yGurultu(yp * 120.0)));
+  float katmanlar = 0.86 + 0.14 * sin(vDunya.y * 160.0 + n1 * 14.0 + n2 * 6.0);
+  vec3 kayaRengi = vec3(0.46, 0.42, 0.36) * katmanlar * (0.8 + 0.4 * n3);
+  float toplam = o1.r + o1.g + o1.b + o2.r + o2.g + o2.b;
+  vec3 boyanan = (ormanRengi * o1.r + makiRengi * o1.g + tarlaRengi * o1.b + otRengi * o2.r + yapiRengi * o2.g + kayaRengi * o2.b) / max(toplam, 0.001);
+  // Dik yamaçta kaya açılır, derelerde koyulaşır; geniş renk lekeleri
+  boyanan = mix(boyanan, kayaRengi, smoothstep(0.75, 1.3, vEgim * 3.0 + (n2 - 0.5) * 0.3) * (1.0 - o2.g) * 0.75);
+  boyanan *= 0.8 + 0.4 * makro;
+  // Bitki örtüsü benekleri
+  float agac = smoothstep(0.6, 0.9, n1 * 0.35 + n2 * 0.35 + n3 * 0.3 + vOrman * 0.35) * step(0.05, vOrman);
+  boyanan = mix(boyanan, vec3(0.06, 0.08, 0.035), agac * 0.7 * (o1.r + o1.g));
+  cevreBoya = uCevreVar * cKenar.x * cKenar.y * smoothstep(0.02, 0.1, toplam);
+  renk = mix(renk, boyanan, cevreBoya);
+}
 #else
 // Hücre değerleri: yanık sınırı hafif organik gürültüyle bükülüp yumuşak bilineer okunur
 // (en yakın hücreye atlayınca oluşan kare/Minecraft bloklarını kaldırır).
@@ -364,7 +412,7 @@ float kaya = smoothstep(0.34 - kayaW, 0.34 + kayaW, kayaAlan);
 float katman = 0.92 + 0.08 * sin(vGurultuY * 80.0 + n1 * 14.0 + n2 * 6.0);
 // Çok dik kayalık uçurumda orman seyrekleşir, kireçtaşı görünür
 kaya *= 1.0 - 0.7 * smoothstep(0.65, 0.98, vOrman);
-renk = mix(renk, vec3(0.46, 0.42, 0.36) * katman * (0.78 + 0.28 * n3 + 0.2 * d1), kaya * 0.55);
+renk = mix(renk, vec3(0.46, 0.42, 0.36) * katman * (0.78 + 0.28 * n3 + 0.2 * d1), kaya * 0.55 * (1.0 - cevreBoya));
 
 // Açık alan ve orman bakı tonlaması: güneşe bakan yamaç sıcak, gölgeli yamaç serin.
 vec3 gy = normalize(uGunesYonu);
