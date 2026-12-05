@@ -96,6 +96,11 @@ uniform float uDuman;
 uniform float uGece;
 `
 
+/**
+ * Köşe nitelikleri `centroid` ile aktarılır: MSAA'da kısmen örtülen kenar pikselleri üçgenin dışındaki
+ * piksel merkezinde değerlendirilir; yanmadı nöbetçisine (10.000 sa) dik sıçrayan varış zamanı orada
+ * dışdeğerlenip sıfıra iniyor, yanık alanın dış kenarı tutuşma anından itibaren cephe gibi parlıyordu.
+ */
 const DEGISKENLER = ['Toa', 'Yandi', 'Gercek', 'Olasilik', 'Firms', 'FirmsVar', 'Siddet', 'Orman', 'Su']
 
 /** Arazi örgüsünün taşıması gereken köşe nitelikleri (çevre arazisi bunları sabit değerle doldurur). */
@@ -123,7 +128,7 @@ export function araziGolgelendirici(s: WebGLProgramParametersWithUniforms) {
       '#include <common>',
       `#include <common>
 ${UNIFORM_GLSL}
-${DEGISKENLER.map((d) => `attribute float a${d};\nvarying float v${d};`).join('\n')}
+${DEGISKENLER.map((d) => `attribute float a${d};\ncentroid varying float v${d};`).join('\n')}
 attribute vec3 aOrtuRengi;
 varying vec3 vOrtuRengi;
 varying vec3 vDunya;
@@ -155,7 +160,7 @@ uniform vec2 uZeminAdim;
 uniform vec2 uSahneBoyu;
 uniform sampler2D uSuDoku;
 uniform float uSuVar;
-${DEGISKENLER.map((d) => `varying float v${d};`).join('\n')}
+${DEGISKENLER.map((d) => `centroid varying float v${d};`).join('\n')}
 varying vec3 vOrtuRengi;
 varying vec3 vDunya;
 varying float vEgim;
