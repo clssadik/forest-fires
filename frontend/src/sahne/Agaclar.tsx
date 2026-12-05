@@ -1,13 +1,15 @@
 import { useFrame } from '@react-three/fiber'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   BufferGeometry,
-  DynamicDrawUsage,
   Euler,
+  Fog,
+  Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshDepthMaterial,
+  MeshLambertMaterial,
   Quaternion,
   RGBADepthPacking,
   Vector3,
@@ -19,24 +21,36 @@ import { araziSikligi, golgePayi, korulukCarpani, tonIndeksi, TONLAR, vadiDegeri
 import type { Cevre } from './cevre'
 import { agacGolgeDerinligi, agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
 
+/**
+ * Orman ve maki: WorldCover orman hücrelerinde koniler, makilikte yuvarlak çalılar; görünür olsun
+ * diye gerçeğinden büyük. Ağaçlar eşit serpilmez, araziyi izler (`agacYerlesimi`): vadilerde ve
+ * gölgeli yamaçlarda sık kümeler, sırtta ve dik kayalıkta seyrek. Karenin dışındaki dar çevre
+ * şeridinde sahte örtü yoğunluğu kullanılır (oradaki ağaçlar hiç yanmaz) ve dışa doğru seyrelir.
+ *
+ * Bütün ağaçlar sahne açılırken **bir kez** dikilir ve bir daha yeniden kurulmaz (2026-11-29'daki
+ * yöntem): kamera ya da bir ayar değişince ağaçlar yerinden oynamaz, titremez. Ağaçlar karolara
+ * bölünür; her karede yalnızca hangi karonun görüneceği seçilir: yakın karolar ayrıntılı, uzaktakiler
+ * basit modelle, sisin ötesi hiç çizilmez. İki model aynı örnek tamponlarını paylaşır.
+ */
+
 /** Gölge geçişi de yanma ve 2B basıklığını uygulasın (yoksa yanmış ağaçlar tam boy gölge düşürür). */
 const AGAC_DERINLIK = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
 AGAC_DERINLIK.onBeforeCompile = agacGolgeDerinligi
-AGAC_DERINLIK.customProgramCacheKey = () => 'agac-derinlik'
-
-/**
- * Orman ve maki: WorldCover orman hücrelerinde iğne yapraklı koniler, makilikte yuvarlak çalılar,
- * gerçek boyuta yakın (~25–30 m). Ağaçlar eşit serpilmez, araziyi izler (`agacYerlesimi`): vadilerde
- * ve gölgeli yamaçlarda sık kümeler, sırtta ve dik kayalıkta seyrek. Karenin dışındaki çevre
- * şeridinde sahte örtü yoğunluğu kullanılır (oradaki ağaçlar hiç yanmaz).
- *
- * Gerçek boyda ağaçlar birkaç km öteden piksel altına iner: ağaçlar yalnız kameranın
- * çevresine, her yerde aynı sıklıkla dikilir ve uzaklıkla seyrelir; uzaktaki ormanı zemindeki
- * koyu yeşil tac dokusu gösterir (arazi gölgelendiricisi); dairenin sınırı zeminde görünmez. Katman 1 km'lik karolardan kurulur,
- * kamera kaydıkça yeniden yazılır.
- */
 
 const TURLER: AgacTuru[] = ['cam', 'maki']
+
+/** Orman yoğunluğu 1'de km² başına ağaç yeri denemesi (örtü ve arazi çarpanıyla elenir). */
+const SIKLIK_KM2 = 500
+/** Toplam deneme üst sınırı: büyük bir karede sıklık buna göre düşer (bellek ve açılış süresi). */
+const EN_FAZLA_DENEME = 1_600_000
+/** Karenin dışında ağaç dikilen şeridin genişliği (km); ötesini zemindeki tac dokusu taşır. */
+const DISARI_SERIT_KM = 3
+/** Karo kenarı (km): görünürlük ve ayrıntı düzeyi karo başına seçilir. */
+const KARO_KM = 5
+/** Karonun kameraya en yakın noktası bundan (km) yakınsa ayrıntılı model. */
+const AYRINTI_KM = 2
+/** Yerleşim çarpanının hesaplandığı alt hücre (km): arazi türevleri pahalı, hücre başına bir kez. */
+const HUCRE_KM = 0.1
 
 interface Yer {
   /** Sıklık çarpanı (ortalama ~1). */
@@ -54,12 +68,6 @@ function iceriYer(g: (x: number, y: number) => number, veri: OlayVerisi, x: numb
     karanlik: Math.min(0.55 * golgePayi(egim, baki) + 0.6 * Math.max(vadi, 0), 1),
   }
 }
-
-/** Çevre şeridinde arazi türevleri pahalı: yalnız koruluk gürültüsü. */
-const disariYer = (g: (x: number, y: number) => number, x: number, z: number): Yer => ({
-  carpan: korulukCarpani(g, x, z),
-  karanlik: 0.4,
-})
 
 const _q = new Quaternion()
 const _e = new Euler()
@@ -90,216 +98,159 @@ function paylasimliGeometri(kaynak: BufferGeometry) {
   return g
 }
 
+/** Bir karo ve türün ağaçları, düz dizilerde. */
+interface Kume {
+  tur: AgacTuru
+  matris: number[]
+  renk: number[]
+  toa: number[]
+}
+
+/** Bütün ağaçları bir kez diker; karo ve tür başına gruplar. */
+function agaclariDik(veri: OlayVerisi, cevre: Cevre): Kume[] {
+  const r = rastgeleUreteci(2021)
+  const g = simplexOlustur(77)
+  const G = veri.genislikKm + 2 * DISARI_SERIT_KM
+  const Y = veri.yukseklikKm + 2 * DISARI_SERIT_KM
+  const deneme = Math.min(Math.round(SIKLIK_KM2 * G * Y), EN_FAZLA_DENEME)
+  // Ağaç boyu sıklıkla birlikte ayarlanır: seyrek dikilen büyük karede ağaçlar biraz iri
+  const boy = 2.2 * Math.min(Math.sqrt(SIKLIK_KM2 / (deneme / (G * Y))), 1.4)
+
+  // Alt hücre önbelleği (yerleşim çarpanı, karanlık; çevre şeridinde örtü ve yükseklik)
+  const sutun = Math.ceil(G / HUCRE_KM)
+  const satir = Math.ceil(Y / HUCRE_KM)
+  const carpan = new Float32Array(sutun * satir).fill(NaN)
+  const karanlik = new Float32Array(sutun * satir)
+  const disOrman = new Float32Array(sutun * satir)
+  const disHM = new Float32Array(sutun * satir)
+
+  const kumeler = new Map<string, Kume>()
+  const renk = TONLAR[0].clone()
+  for (let n = 0; n < deneme; n++) {
+    const x = (r() - 0.5) * G
+    const z = (r() - 0.5) * Y
+    const hj = Math.min(Math.floor((x + G / 2) / HUCRE_KM), sutun - 1)
+    const hi = Math.min(Math.floor((z + Y / 2) / HUCRE_KM), satir - 1)
+    const h = hi * sutun + hj
+    const mx = (hj + 0.5) * HUCRE_KM - G / 2
+    const mz = (hi + 0.5) * HUCRE_KM - Y / 2
+    let yogunluk: number
+    let hM: number
+    let toa = YANMADI_SAAT
+    if (veri.icinde(x, z)) {
+      yogunluk = ORMAN_YOGUNLUGU[veri.ortu(x, z)]
+      if (yogunluk <= 0) continue
+      if (Number.isNaN(carpan[h])) {
+        const yer = iceriYer(g, veri, mx, mz)
+        carpan[h] = yer.carpan
+        karanlik[h] = yer.karanlik
+      }
+      if (r() > yogunluk * yogunluk * carpan[h]) continue
+      hM = veri.yukseklikM(x, z)
+      const v = veri.toaSaat(x, z)
+      if (Number.isFinite(v)) toa = v
+    } else {
+      if (Number.isNaN(carpan[h])) {
+        const p = cevre.nokta(mx, mz)
+        // Su hücresi ve şeridin dış kenarı: ağaç yok (dışa doğru yumuşakça seyrelir)
+        const kenar = 1 - yumusakBasamak(DISARI_SERIT_KM * 0.4, DISARI_SERIT_KM, p.d)
+        carpan[h] = p.su > 0.3 ? 0 : korulukCarpani(g, mx, mz) * kenar
+        karanlik[h] = 0.4
+        disOrman[h] = p.orman > 0.75 ? 1 : p.orman
+        disHM[h] = p.hM
+      }
+      yogunluk = disOrman[h]
+      if (carpan[h] <= 0 || r() > yogunluk * yogunluk * carpan[h]) continue
+      hM = disHM[h]
+    }
+    const tur = turSec(yogunluk, r)
+    const anahtar = `${tur}:${Math.floor(x / KARO_KM)}:${Math.floor(z / KARO_KM)}`
+    let k = kumeler.get(anahtar)
+    if (!k) kumeler.set(anahtar, (k = { tur, matris: [], renk: [], toa: [] }))
+    const s = boy * (0.82 + r() * 0.42)
+    agacMatrisi(r, x, sahneY(hM), z, s, k.matris, k.matris.length)
+    renk.copy(TONLAR[tonIndeksi(karanlik[h], r())]).toArray(k.renk, k.renk.length)
+    k.toa.push(toa)
+  }
+  return [...kumeler.values()]
+}
+
+/** Bir karo: iki model (ayrıntılı, basit) aynı örnek tamponlarını paylaşır. */
+interface Karo {
+  ayrintili: InstancedMesh
+  basit: InstancedMesh
+}
+
 export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre; gorunur: boolean }) {
-  return <YakinAgaclar veri={veri} cevre={cevre} gorunur={gorunur} />
-}
-
-/** Yakın katmanın karo kenarı (km), orman yoğunluğu 1'de km² başına ağaç denemesi ve tür başına üst sınır. */
-const YAKIN_KARO_KM = 1
-const YAKIN_SIKLIK_KM2 = 1700
-/** Tür başına örnek üst sınırı: ayrıntılı model en çok ~2 km içinde (birkaç bin), basit model geniş halkada. */
-const YAKIN_EN_FAZLA: Record<'ayrinti' | 'basit', number> = { ayrinti: 40_000, basit: 160_000 }
-/** Bellekte tutulan en çok yakın karo (1 km²); kamera gezdikçe en eskisi atılır. */
-const YAKIN_KARO_SINIRI = 400
-/** Ayrıntılı modelin çizildiği en büyük uzaklık (km, kameradan); ötesi basit model. */
-const YAKIN_AYRINTI_KM = 0.9
-/** Ağaç çizilen en büyük uzaklık (km, kameradan); dış yarıda yavaşça seyrelir. */
-const YAKIN_YARICAP_KM = 6
-/** Kamera bu kadar kayınca (km) örnekler yeniden yazılır. */
-const YENIDEN_KUR_KM = 0.15
-type Duzey = 'ayrinti' | 'basit'
-const KUMELER: [AgacTuru, Duzey][] = TURLER.flatMap(
-  (t) =>
-    [
-      [t, 'ayrinti'],
-      [t, 'basit'],
-    ] as [AgacTuru, Duzey][],
-)
-
-/** Bir yakın karonun ağaçları, düz dizilerde. */
-interface YakinKaro {
-  n: number
-  /** TURLER indeksi. */
-  tur: Uint8Array
-  matris: Float32Array
-  ton: Uint8Array
-  toa: Float32Array
-  /** Kenarda seyreltme eşiği (0–1). */
-  p: Float32Array
-}
-
-/** Karo (i, j) için sabit tohum: aynı karo her seferinde aynı ağaçları verir. */
-const karoTohumu = (i: number, j: number) => ((i * 73_856_093) ^ (j * 19_349_663) ^ 2021) >>> 0
-
-/**
- * Kameranın çevresinde ağaç katmanı: her yerde aynı sıklık, yalnız kameraya uzaklıkla seyrelir
- * (sabit yarıçap). Yakında ayrıntılı, ötede basit model; kamera biraz kayınca örnekler yeniden yazılır.
- */
-function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre; gorunur: boolean }) {
-  const geometriler = useMemo(
+  const malzeme = useMemo(() => {
+    const m = new MeshLambertMaterial({ vertexColors: true })
+    m.onBeforeCompile = agacGolgelendirici
+    m.customProgramCacheKey = () => 'agac-yangin'
+    return m
+  }, [])
+  const kaynaklar = useMemo(
     () =>
-      Object.fromEntries(
-        KUMELER.map(([t, d]) => [`${t}:${d}`, paylasimliGeometri(d === 'ayrinti' ? agacGeometrisi(t) : basitAgacGeometrisi(t))]),
-      ),
+      Object.fromEntries(TURLER.map((t) => [t, { ayrinti: agacGeometrisi(t), basit: basitAgacGeometrisi(t) }])) as Record<
+        AgacTuru,
+        { ayrinti: BufferGeometry; basit: BufferGeometry }
+      >,
     [],
   )
-  const refler = useRef<Partial<Record<string, InstancedMesh | null>>>({})
-  const karolar = useRef(new Map<string, YakinKaro>())
-  const son = useRef({ x: Infinity, y: Infinity, z: Infinity })
-  const g = useMemo(() => simplexOlustur(77), [])
 
-  const karo = (ki: number, kj: number) => {
-    const anahtar = `${ki}:${kj}`
-    const onbellek = karolar.current
-    const var_ = onbellek.get(anahtar)
-    if (var_) {
-      // En son kullanılan sona: atılacak olan baştaki en eskisi
-      onbellek.delete(anahtar)
-      onbellek.set(anahtar, var_)
-      return var_
-    }
-    const tur: number[] = []
-    const matris: number[] = []
-    const ton: number[] = []
-    const toaListe: number[] = []
-    const pListe: number[] = []
-    const r = rastgeleUreteci(karoTohumu(ki, kj))
-    const deneme = Math.round(YAKIN_SIKLIK_KM2 * YAKIN_KARO_KM * YAKIN_KARO_KM)
-    for (let n = 0; n < deneme; n++) {
-      const x = (kj + r()) * YAKIN_KARO_KM
-      const z = (ki + r()) * YAKIN_KARO_KM
-      let yogunluk: number
-      let hM: number
-      let toa = YANMADI_SAAT
-      let yer: Yer
-      if (veri.icinde(x, z)) {
-        yogunluk = ORMAN_YOGUNLUGU[veri.ortu(x, z)]
-        if (yogunluk <= 0) continue
-        hM = veri.yukseklikM(x, z)
-        yer = iceriYer(g, veri, x, z)
-        const v = veri.toaSaat(x, z)
-        if (Number.isFinite(v)) toa = v
-      } else {
-        const p = cevre.nokta(x, z)
-        if (p.su > 0.3) continue
-        yogunluk = p.orman > 0.75 ? 1 : p.orman
-        hM = p.hM
-        yer = disariYer(g, x, z)
+  const { grup, karolar } = useMemo(() => {
+    const grup = new Group()
+    const karolar: Karo[] = []
+    for (const k of agaclariDik(veri, cevre)) {
+      const n = k.toa.length
+      const matris = new InstancedBufferAttribute(new Float32Array(k.matris), 16)
+      const renk = new InstancedBufferAttribute(new Float32Array(k.renk), 3)
+      const toa = new InstancedBufferAttribute(new Float32Array(k.toa), 1)
+      const yap = (kaynak: BufferGeometry, golge: boolean) => {
+        const geo = paylasimliGeometri(kaynak)
+        geo.setAttribute('aToa', toa)
+        const mesh = new InstancedMesh(geo, malzeme, n)
+        mesh.instanceMatrix = matris
+        mesh.instanceColor = renk
+        mesh.count = n
+        mesh.castShadow = golge
+        mesh.customDepthMaterial = AGAC_DERINLIK
+        mesh.raycast = () => {}
+        mesh.matrixAutoUpdate = false
+        return mesh
       }
-      if (r() > yogunluk * yogunluk * yer.carpan) continue
-      const t = turSec(yogunluk, r)
-      // Gerçeğinden ~2 kat büyük (~55 m): ağaçlar birkaç km'den tek tek koni olarak okunsun
-      const s = 2 * (0.85 + r() * 0.35)
-      agacMatrisi(r, x, sahneY(hM), z, s, matris, matris.length)
-      tur.push(TURLER.indexOf(t))
-      ton.push(tonIndeksi(yer.karanlik, r()))
-      toaListe.push(toa)
-      pListe.push(r())
+      const ayrintili = yap(kaynaklar[k.tur].ayrinti, true)
+      const basit = yap(kaynaklar[k.tur].basit, false)
+      ayrintili.computeBoundingSphere()
+      basit.boundingSphere = ayrintili.boundingSphere
+      ayrintili.visible = basit.visible = false
+      grup.add(ayrintili, basit)
+      karolar.push({ ayrintili, basit })
     }
-    const yeni: YakinKaro = {
-      n: tur.length,
-      tur: new Uint8Array(tur),
-      matris: new Float32Array(matris),
-      ton: new Uint8Array(ton),
-      toa: new Float32Array(toaListe),
-      p: new Float32Array(pListe),
-    }
-    onbellek.set(anahtar, yeni)
-    if (onbellek.size > YAKIN_KARO_SINIRI) onbellek.delete(onbellek.keys().next().value!)
-    return yeni
-  }
+    return { grup, karolar }
+  }, [veri, cevre, kaynaklar, malzeme])
 
-  useFrame(({ camera }) => {
-    // Sıklık yalnız ağacın kameraya uzaklığına bağlı (sabit yarıçap): yakınlaşınca görüşün ortasında
-    // yeni ağaç belirmez, ağaçlar yalnız uzak kenarda yavaşça seyrelir.
-    const kam = camera.position
-    const yaricap = YAKIN_YARICAP_KM
-    const s = son.current
-    if (Math.hypot(kam.x - s.x, kam.y - s.y, kam.z - s.z) < YENIDEN_KUR_KM) return
-    son.current = { x: kam.x, y: kam.y, z: kam.z }
-
-    const sayac: Record<string, number> = {}
-    const toaDizileri: Record<string, Float32Array> = {}
-    for (const [tur, duzey] of KUMELER) {
-      const k = `${tur}:${duzey}`
-      sayac[k] = 0
-      const mesh = refler.current[k]
-      if (mesh) toaDizileri[k] = (mesh.geometry.getAttribute('aToa') as InstancedBufferAttribute).array as Float32Array
-    }
-    const ayrintiSiniri = YAKIN_AYRINTI_KM
-    const kenar = Math.ceil(yaricap / YAKIN_KARO_KM)
-    const ki0 = Math.floor(kam.z / YAKIN_KARO_KM)
-    const kj0 = Math.floor(kam.x / YAKIN_KARO_KM)
-    for (let di = -kenar; di <= kenar; di++) {
-      for (let dj = -kenar; dj <= kenar; dj++) {
-        // Karo merkezi daireden uzaksa atla
-        const cx = (kj0 + dj + 0.5) * YAKIN_KARO_KM - kam.x
-        const cz = (ki0 + di + 0.5) * YAKIN_KARO_KM - kam.z
-        if (Math.hypot(cx, cz) > yaricap + YAKIN_KARO_KM * 0.71) continue
-        const kr = karo(ki0 + di, kj0 + dj)
-        for (let a = 0; a < kr.n; a++) {
-          const d = Math.hypot(kr.matris[a * 16 + 12] - kam.x, kr.matris[a * 16 + 13] - kam.y, kr.matris[a * 16 + 14] - kam.z)
-          if (kr.p[a] > 1 - yumusakBasamak(yaricap * 0.55, yaricap, d)) continue
-          const duzey = d < ayrintiSiniri ? 'ayrinti' : 'basit'
-          const k = `${TURLER[kr.tur[a]]}:${duzey}`
-          const mesh = refler.current[k]
-          const i = sayac[k]
-          if (!mesh || i >= YAKIN_EN_FAZLA[duzey]) continue
-          mesh.instanceMatrix.array.set(kr.matris.subarray(a * 16, a * 16 + 16), i * 16)
-          TONLAR[kr.ton[a]].toArray(mesh.instanceColor!.array, i * 3)
-          toaDizileri[k][i] = kr.toa[a]
-          sayac[k] = i + 1
-        }
+  useEffect(
+    () => () => {
+      for (const { ayrintili, basit } of karolar) {
+        ayrintili.geometry.dispose()
+        basit.geometry.dispose()
       }
-    }
-    for (const [tur, duzey] of KUMELER) {
-      const k = `${tur}:${duzey}`
-      const mesh = refler.current[k]
-      if (!mesh) continue
-      mesh.count = sayac[k]
-      mesh.instanceMatrix.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-      mesh.geometry.getAttribute('aToa').needsUpdate = true
+    },
+    [karolar],
+  )
+  useEffect(() => () => malzeme.dispose(), [malzeme])
+
+  // Her karede yalnız görünürlük: yakında ayrıntılı, uzakta basit model, sisin ötesi gizli.
+  useFrame(({ camera, scene }) => {
+    const sinir = scene.fog instanceof Fog ? scene.fog.far : Infinity
+    for (const { ayrintili, basit } of karolar) {
+      const k = ayrintili.boundingSphere
+      if (!k) continue
+      const d = camera.position.distanceTo(k.center) - k.radius
+      ayrintili.visible = d < AYRINTI_KM
+      basit.visible = d >= AYRINTI_KM && d < sinir
     }
   })
 
-  useLayoutEffect(() => {
-    karolar.current = new Map()
-    for (const [tur, duzey] of KUMELER) {
-      const mesh = refler.current[`${tur}:${duzey}`]
-      if (!mesh) continue
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage)
-      const toa = new InstancedBufferAttribute(new Float32Array(YAKIN_EN_FAZLA[duzey]).fill(YANMADI_SAAT), 1)
-      toa.setUsage(DynamicDrawUsage)
-      mesh.geometry.setAttribute('aToa', toa)
-      // İlk boyamada renk tamponu oluşsun
-      mesh.setColorAt(0, TONLAR[0])
-      mesh.count = 0
-    }
-    son.current = { x: Infinity, y: Infinity, z: Infinity }
-  }, [geometriler, veri, cevre])
-
-  return (
-    <group visible={gorunur}>
-      {KUMELER.map(([tur, duzey]) => (
-        <instancedMesh
-          key={`${tur}:${duzey}`}
-          ref={(m) => {
-            refler.current[`${tur}:${duzey}`] = m
-          }}
-          args={[geometriler[`${tur}:${duzey}`], undefined, YAKIN_EN_FAZLA[duzey]]}
-          raycast={() => null}
-          frustumCulled={false}
-          castShadow={duzey === 'ayrinti'}
-          customDepthMaterial={AGAC_DERINLIK}
-        >
-          <meshLambertMaterial
-            vertexColors
-            onBeforeCompile={agacGolgelendirici}
-            customProgramCacheKey={() => 'agac-yangin'}
-          />
-        </instancedMesh>
-      ))}
-    </group>
-  )
+  return <primitive object={grup} visible={gorunur} />
 }
