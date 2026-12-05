@@ -352,3 +352,15 @@ def test_zamanli_ek_tutusma_o_anda_baslar():
     np.testing.assert_array_equal(
         tek, yayilim(arazi, ruzgar, [(*ilk, 0.0)], Parametreler(), 0, 200.0)
     )
+
+
+def test_yumusak_lojistik_sondurme_esik_cevresinde_surekli_gecer():
+    """`sondurme_gecis_genisligi > 0`: p = eşik noktasında tutma yarıya düşer, sert kesinti olmaz."""
+    arazi = _duz_arazi(41)
+    ruzgar = Ruzgar.sabit(0.0, 0.0)
+    # p = p_h = 0,58; sert eşik 0,59 iken tutma=1,0 yangını tamamen kilitler (1 hücre).
+    sert = Parametreler(sondurme_esigi=0.59, sondurme_olasiligi=1.0, sondurme_gecis_genisligi=0.0)
+    yumusak = replace(sert, sondurme_gecis_genisligi=0.10)
+    assert np.count_nonzero(np.isfinite(yayilim(arazi, ruzgar, [(20, 20)], sert, 0, 500.0))) == 1
+    # Yumuşak geçişte p ≈ eşik olduğundan tutma ≈ 0,52; yangın tamamen kilitlenmez.
+    assert np.count_nonzero(np.isfinite(yayilim(arazi, ruzgar, [(20, 20)], yumusak, 0, 500.0))) > 10

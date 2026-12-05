@@ -74,6 +74,8 @@ class Parametreler:
     # etkisizleşir (etkin tutma 0). 0 = kapalı, tutma sabit.
     sondurme_doygunluk_ha_sa: float = 0.0
     sondurme_pencere_dk: float = 60.0
+    # > 0: eşik çevresinde p'ye bağlı yumuşak lojistik geçiş genişliği; 0 = eski sert eşik.
+    sondurme_gecis_genisligi: float = 0.0
 
 
 def yakit_carpani(parametreler: Parametreler) -> np.ndarray:
@@ -90,23 +92,21 @@ YAKIT_TABLOSU = Parametreler(
     p_den=(0.0, 0.0, 0.0, -0.4, -0.4),
 )
 
-# Model v1: yakıt tablosu, yakıt nemi ve büyümeye bağlı söndürme; Manavgat 2021'e ayarlı, Marmaris
-# 2022 ayarsız (genelleme testi). Hız, rüzgâr, eğim ve sönme nemi `orman-kalibre` ile bulundu
-# (2026-10-26; eğim etkisi ~0'a indi). Söndürme eşiği 0,58, tutma 0,85 ve doygunluk 26.500 ha/sa
-# Manavgat'ta tarandı (2026-10-29; 6000–80800 × 0,55–0,70 × 0,80–0,95, en iyi aday 20 yeni
-# tohumla doğrulandı). Büyüme ~500–1000 ha/sa olduğundan etkin tutma ~0,82–0,85 arasında oynar.
-# Model tutmaya çok duyarlı: sabit 0,82 → Manavgat 74 bin ha, 0,85 → 40 bin ha.
+# Model v1: yakıt tablosu, yakıt nemi, fiziksel rüzgâr (c2 > c1), aktif eğim (a > 0) ve
+# yumuşak lojistik söndürme; Manavgat 2021'e ayarlı, Marmaris 2022 ayarsız (genelleme testi).
+# Sert adım yerine `sondurme_gecis_genisligi = 0,10` ile eşik çevresinde sürekli geçiş kullanılır;
+# büyüme hızı doygunluğu kapalıdır (0).
 V1 = replace(
     YAKIT_TABLOSU,
-    hiz_olcegi=0.087,
-    c1=0.126,
-    c2=0.081,
-    a=0.0,
-    sonme_nemi=0.19,
-    sondurme_esigi=0.58,
+    hiz_olcegi=0.165,
+    c1=0.080,
+    c2=0.110,
+    a=0.022,
+    sonme_nemi=0.17,
+    sondurme_esigi=0.54,
     sondurme_baslangic_dk=360.0,
-    sondurme_olasiligi=0.85,
-    sondurme_doygunluk_ha_sa=26500.0,
+    sondurme_olasiligi=0.92,
+    sondurme_gecis_genisligi=0.10,
 )
 
 
@@ -275,6 +275,7 @@ def _yayilim_cekirdegi(
     yukseklik, yanabilir, yakit, cozunurluk, tutusma_satir, tutusma_sutun, tutusma_dk,
     p_h, c1, c2, a, hiz_olcegi, yanma_suresi, p_veg, p_den, sonme_nemi,
     sondurme_esigi, sondurme_baslangic_dk, sondurme_olasiligi, doygunluk_ha_sa, pencere_dk,
+    sondurme_gecis_genisligi,
     tohum, bitis_dk, dk, U, V, H, M, sa, su, so, ca, cu, co,
 ):  # fmt: skip
     satir_n, sutun_n = yukseklik.shape
@@ -348,13 +349,20 @@ def _yayilim_cekirdegi(
             if p <= 0.0:
                 continue
             # Söndürme; olasılık 1 iken çekiliş yapılmaz (rastgele sayı dizisi değişmesin).
-            # `tutma` doygunlukla düşer; 0 ise geçiş hiç tutulmaz, 1 ise hiç kaçmaz.
-            if (
-                t >= sondurme_baslangic_dk
-                and p < sondurme_esigi
-                and (tutma >= 1.0 or (tutma > 0.0 and _rastgele(durum) < tutma))
-            ):
-                continue
+            # `sondurme_gecis_genisligi > 0` iken p eşiği çevresinde yumuşak lojistik geçiş kullanılır.
+            if t >= sondurme_baslangic_dk and sondurme_esigi > 0.0 and tutma > 0.0:
+                if sondurme_gecis_genisligi > 0.0:
+                    z_s = (p - sondurme_esigi) / sondurme_gecis_genisligi
+                    if z_s > 40.0:
+                        tutma_etkin = 0.0
+                    elif z_s < -40.0:
+                        tutma_etkin = tutma
+                    else:
+                        tutma_etkin = tutma / (1.0 + math.exp(z_s))
+                else:
+                    tutma_etkin = tutma if p < sondurme_esigi else 0.0
+                if tutma_etkin >= 1.0 or (tutma_etkin > 0.0 and _rastgele(durum) < tutma_etkin):
+                    continue
 
             # Bekleme: üstel dağılım, ortalama 1 / (hiz_olcegi · p); köşegende √2 kat.
             bekleme = -math.log(_rastgele(durum)) / (hiz_olcegi * p) * uzaklik
@@ -404,6 +412,7 @@ def yayilim(
         float(p.sondurme_olasiligi),
         float(p.sondurme_doygunluk_ha_sa),
         float(max(p.sondurme_pencere_dk, 1.0)),
+        float(p.sondurme_gecis_genisligi),
         int(tohum),
         float(bitis_dk),
         *ruzgar._diziler(),

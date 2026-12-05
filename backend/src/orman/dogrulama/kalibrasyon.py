@@ -40,20 +40,21 @@ from orman.senaryo import Senaryo
 from orman.veri.bolge_paketi import SENARYOLAR
 
 # Aranan parametreler: ad -> (alt, üst, ölçek). "log": aralıkta logaritmik düzgün.
+# Fiziksel sınırlar: eğim etkisi a > 0 ve rüzgâr yönü c2 > c1 (yan cephe rüzgârla hızlanmaz).
 ARALIKLAR: dict[str, tuple[float, float, str]] = {
-    "hiz_olcegi": (0.02, 0.3, "log"),  # 1/dk; düzde yayılma hızı ≈ hiz_olcegi · p_h · 30 m
-    "c1": (0.0, 0.15, "dogrusal"),  # rüzgâr hızının genel etkisi
-    "c2": (0.0, 0.4, "dogrusal"),  # rüzgâr yönünün etkisi
-    "a": (0.0, 0.1, "dogrusal"),  # eğim etkisi
-    "sonme_nemi": (0.10, 0.40, "dogrusal"),  # yakıtın sönme nemi
+    "hiz_olcegi": (0.04, 0.25, "log"),  # 1/dk; düzde yayılma hızı ≈ hiz_olcegi · p_h · 30 m
+    "c1": (0.03, 0.14, "dogrusal"),  # rüzgâr hızının genel etkisi
+    "c2": (0.05, 0.28, "dogrusal"),  # rüzgâr yönünün etkisi (örneklemede c2 >= c1 + 0,015)
+    "a": (0.015, 0.08, "dogrusal"),  # eğim etkisi (sıfıra inmez)
+    "sonme_nemi": (0.12, 0.30, "dogrusal"),  # yakıtın sönme nemi
 }
-# Üstüne söndürme. Tutma (olasılık) dar tutuldu: 0,95 üstünde yangın söner, 0,70 altında
-# söndürme etkisizleşir (elle tarama).
+# Üstüne yumuşak lojistik söndürme.
 ORTAK_ARALIKLAR: dict[str, tuple[float, float, str]] = ARALIKLAR | {
-    "sondurme_esigi": (0.45, 0.75, "dogrusal"),
-    "sondurme_olasiligi": (0.70, 0.95, "dogrusal"),
-    "sondurme_doygunluk_ha_sa": (2000.0, 100000.0, "log"),  # ha/sa; bkz. model/yayilim.py
+    "sondurme_esigi": (0.42, 0.80, "dogrusal"),
+    "sondurme_olasiligi": (0.75, 0.98, "dogrusal"),
+    "sondurme_gecis_genisligi": (0.04, 0.18, "dogrusal"),
 }
+_MIN_C2_FARKI = 0.015  # c2 >= c1 + _MIN_C2_FARKI: yan cephe rüzgârla hızlanmasın
 KUME_SURESI_DK = 120.0  # bir geçiş kümesi ilk tespitinden en fazla bu kadar sürer
 
 
@@ -99,6 +100,15 @@ def hedef(sekil: float, zamanlama: float, bitis: float | None = None) -> float:
     return float(np.mean(parcalar))
 
 
+def _fiziksel_yon(degerler: dict[str, float], araliklar) -> dict[str, float]:
+    """Rüzgâr yönü kısıtını uygular: `c2 >= c1 + _MIN_C2_FARKI`, aralık sınırları içinde."""
+    if "c1" in degerler and "c2" in degerler:
+        c2_alt, c2_ust, _ = araliklar["c2"]
+        en_az = min(c2_ust, max(c2_alt, degerler["c1"] + _MIN_C2_FARKI))
+        degerler["c2"] = max(degerler["c2"], en_az)
+    return degerler
+
+
 def rastgele_parametreler(
     rng: np.random.Generator, taban: Parametreler, araliklar=ARALIKLAR
 ) -> Parametreler:
@@ -108,7 +118,11 @@ def rastgele_parametreler(
             degerler[ad] = float(math.exp(rng.uniform(math.log(alt), math.log(ust))))
         else:
             degerler[ad] = float(rng.uniform(alt, ust))
-    return replace(taban, **degerler)
+    if "c1" in degerler and "c2" in degerler:
+        c2_alt, c2_ust, _ = araliklar["c2"]
+        en_az = min(c2_ust, max(c2_alt, degerler["c1"] + _MIN_C2_FARKI))
+        degerler["c2"] = float(rng.uniform(en_az, c2_ust))
+    return replace(taban, **_fiziksel_yon(degerler, araliklar))
 
 
 def komsu_parametreler(
@@ -120,11 +134,11 @@ def komsu_parametreler(
         x = getattr(merkez, ad)
         if olcek == "log":
             genislik = math.log(ust) - math.log(alt)
-            y = math.exp(math.log(x) + rng.normal(0.0, oran * genislik))
+            y = math.exp(math.log(max(x, alt)) + rng.normal(0.0, oran * genislik))
         else:
             y = x + rng.normal(0.0, oran * (ust - alt))
         degerler[ad] = float(min(max(y, alt), ust))
-    return replace(merkez, **degerler)
+    return replace(merkez, **_fiziksel_yon(degerler, araliklar))
 
 
 @dataclass
@@ -150,7 +164,7 @@ def degerlendir(
     zamanlama = zamanli_iou(toa, r, anlar_dk)
     return Degerlendirme(
         parametreler=asdict(parametreler),
-        hedef=hedef(o.esit_alan.iou, zamanlama, o.bitis.iou if bitis_hedefte else None),
+        hedef=hedef(o.esit_alan.iou, zamanlama, o.bitis.dice if bitis_hedefte else None),
         sekil=o.esit_alan.iou,
         zamanlama=zamanlama,
         esit_alan_saat=o.esit_alan_saat,
@@ -169,7 +183,7 @@ def _satir(etiket: str, d: Degerlendirme) -> str:
         f"M_x {p['sonme_nemi']:.2f}"
         + (
             f" eşik {p['sondurme_esigi']:.2f} tutma {p['sondurme_olasiligi']:.2f} "
-            f"doyg {p['sondurme_doygunluk_ha_sa']:,.0f}"
+            f"gen {p['sondurme_gecis_genisligi']:.2f}"
             if p["sondurme_esigi"] > 0
             else ""
         )

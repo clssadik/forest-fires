@@ -15,6 +15,7 @@ Uç noktalar (`{ad}` = senaryo adı, ör. `manavgat_2021`):
 """
 
 import json
+import math
 import threading
 import time
 from dataclasses import asdict
@@ -143,6 +144,44 @@ def sahne_dosyasi(ad: str, dosya: str) -> FileResponse:
     return FileResponse(yol, media_type="application/octet-stream")
 
 
+def _sonlu(deger):
+    """JSON'da NaN/Inf 500 hatası vermesin diye sonlu olmayan sayıları None yapar."""
+    return None if isinstance(deger, float) and not math.isfinite(deger) else deger
+
+
+def _senaryo_imzasi(senaryo: Senaryo) -> dict:
+    """Önbellek geçersizleştirme için senaryo ayarları (tutuşmalar, bitiş anı)."""
+    return {
+        "tutusma_utc": senaryo.tutusma_utc.isoformat(),
+        "tutusma_konumu": list(senaryo.tutusma_konumu),
+        "model_bitis_utc": senaryo.model_bitis_utc.isoformat() if senaryo.model_bitis_utc else None,
+        "ek_tutusmalar": [
+            [an.isoformat(), enlem, boylam] for an, enlem, boylam in senaryo.ek_tutusmalar
+        ],
+    }
+
+
+def _parametre_sozlugu(parametreler) -> dict:
+    """JSON serileştirilmiş haliyle karşılaştırmak için demetleri listeye çevirir."""
+    return {k: list(v) if isinstance(v, tuple) else v for k, v in asdict(parametreler).items()}
+
+
+def _onbellek_guncel(d: Path, senaryo: Senaryo) -> bool:
+    """Diskteki web/ çıktısı güncel model ve senaryo ayarlarıyla mı üretilmiş?"""
+    if not all((d / f).exists() for f in ("model_toa.tif", "model_olasilik.tif", "sonuc.json")):
+        return False
+    try:
+        kayit = json.loads((d / "sonuc.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return False
+    _, parametreler = DENEYLER[GUNCEL_MODEL]
+    return (
+        kayit.get("model") == GUNCEL_MODEL
+        and kayit.get("parametreler") == _parametre_sozlugu(parametreler)
+        and kayit.get("senaryo_imzasi") == _senaryo_imzasi(senaryo)
+    )
+
+
 def _simulasyon_calistir(ad: str, calisma: int = 20) -> dict:
     """Güncel modeli (`GUNCEL_MODEL`) `calisma` tohumla çalıştırır, topluluk TOA'sını ve ölçütleri kaydeder."""
     senaryo = _senaryo(ad)
@@ -161,6 +200,7 @@ def _simulasyon_calistir(ad: str, calisma: int = 20) -> dict:
             "aciklama": deney.aciklama,
             "calisma_sayisi": calisma,
             "parametreler": asdict(parametreler),
+            "senaryo_imzasi": _senaryo_imzasi(senaryo),
             "olusturma_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "sure_sn": round(sure, 1),
             "olcutler": asdict(deney.topluluk),
@@ -182,8 +222,8 @@ def _simulasyon_calistir(ad: str, calisma: int = 20) -> dict:
 
 
 @lru_cache(maxsize=2)
-def _olay_paketi(ad: str, surum: float) -> olay.OlayPaketi:
-    """`surum`: model_toa.tif zamanı; yeni simülasyondan sonra paket yeniden kurulur."""
+def _olay_paketi(ad: str, surum: tuple[float, float, float]) -> olay.OlayPaketi:
+    """`surum`: (model_toa, sonuc, rapor) zamanları; yeni simülasyon veya raporda paket yenilenir."""
     d = _web_dizini(ad)
     with rasterio.open(d / "model_toa.tif") as ds:
         toa = ds.read(1)
@@ -205,21 +245,23 @@ def _model_ozeti(kayit: dict, baseline: dict | None) -> dict:
         "ad": kayit["model"],
         "aciklama": kayit["aciklama"],
         "calisma_sayisi": kayit["calisma_sayisi"],
-        "esit_alan_iou": olc["esit_alan"]["iou"],
-        "esit_alan_iou_sapma": kayit.get("tohumlar", {}).get("esit_alan_iou", {}).get("sapma"),
-        "daire_iou": daire["esit_alan_iou"] if daire else None,
+        "esit_alan_iou": _sonlu(olc["esit_alan"]["iou"]),
+        "esit_alan_iou_sapma": _sonlu(
+            kayit.get("tohumlar", {}).get("esit_alan_iou", {}).get("sapma")
+        ),
+        "daire_iou": _sonlu(daire["esit_alan_iou"]) if daire else None,
         # Ana ölçüt: bitişte Sørensen (yakalama ve isabetin harmonik ortalaması).
-        "bitis_dice": bitis["dice"] if bitis else None,
-        "bitis_dice_sapma": kayit.get("tohumlar", {}).get("bitis_dice", {}).get("sapma"),
-        "daire_dice": daire["bitis_dice"] if daire else None,
-        "esit_alan": {a: olc["esit_alan"][a] for a in alanlar},
+        "bitis_dice": _sonlu(bitis["dice"]) if bitis else None,
+        "bitis_dice_sapma": _sonlu(kayit.get("tohumlar", {}).get("bitis_dice", {}).get("sapma")),
+        "daire_dice": _sonlu(daire["bitis_dice"]) if daire else None,
+        "esit_alan": {a: _sonlu(olc["esit_alan"][a]) for a in alanlar},
         # Model alanının gerçek alana eşitlendiği an; ön yüz hata katmanını bununla çizer.
-        "esit_alan_esik_dk": olc["esit_alan_esik"],
-        "bitis": {a: bitis[a] for a in ("model_ha", "iou", "dice", "isabet", "duyarlilik")}
+        "esit_alan_esik_dk": _sonlu(olc["esit_alan_esik"]),
+        "bitis": {a: _sonlu(bitis[a]) for a in ("model_ha", "iou", "dice", "isabet", "duyarlilik")}
         if bitis
         else None,
         "zaman": {
-            a: zaman[a]
+            a: _sonlu(zaman[a])
             for a in ("ortanca_saat", "ceyrek_alt_saat", "ceyrek_ust_saat", "oran_12_saat_icinde")
         }
         if zaman
@@ -228,8 +270,8 @@ def _model_ozeti(kayit: dict, baseline: dict | None) -> dict:
             {
                 "ad": x["ad"],
                 "aciklama": x["aciklama"],
-                "iou": x["esit_alan_iou"],
-                "dice": x["bitis_dice"],
+                "iou": _sonlu(x["esit_alan_iou"]),
+                "dice": _sonlu(x["bitis_dice"]),
             }
             for x in deneyler
         ],
@@ -237,12 +279,17 @@ def _model_ozeti(kayit: dict, baseline: dict | None) -> dict:
 
 
 def _guncel_olay_paketi(ad: str) -> olay.OlayPaketi:
-    _senaryo(ad)
+    senaryo = _senaryo(ad)
     d = _web_dizini(ad)
-    # Olasılık rasterı Adım 7'de eklendi; eski simülasyonlarda yok, o zaman yeniden çalıştırılır.
-    if not all((d / f).exists() for f in ("model_toa.tif", "model_olasilik.tif", "sonuc.json")):
+    if not _onbellek_guncel(d, senaryo):
         _simulasyon_calistir(ad, calisma=20)
-    return _olay_paketi(ad, (d / "model_toa.tif").stat().st_mtime)
+    rapor = ISLENMIS_VERI_DIZINI / ad / "dogrulama" / "rapor.json"
+    surum = (
+        (d / "model_toa.tif").stat().st_mtime,
+        (d / "sonuc.json").stat().st_mtime,
+        rapor.stat().st_mtime if rapor.exists() else 0.0,
+    )
+    return _olay_paketi(ad, surum)
 
 
 @app.get("/api/yanginlar/{ad}/olay")

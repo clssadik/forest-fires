@@ -107,6 +107,35 @@ def idw_ortalama(agirlik: np.ndarray, degerler: np.ndarray) -> np.ndarray:
     return np.divide(pay, payda, out=np.full(pay.shape, np.nan), where=payda > 0)
 
 
+def _tekil_konumlar(nokta_xy: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Çakışık noktaları (`_MIN_MESAFE`'den yakın) tek konuma indirger.
+
+    Open-Meteo bazen birden çok isteği aynı ERA5 hücre merkezine yuvarlar; bunlar IDW'de
+    çift ağırlık almamalı. Döner: her noktanın tekil konum indeksi ve tekil koordinatlar
+    (grubun ilk noktası).
+    """
+    grup = np.empty(len(nokta_xy), dtype=np.intp)
+    temsilciler: list[int] = []
+    for i, xy in enumerate(nokta_xy):
+        for g, temsilci in enumerate(temsilciler):
+            if np.hypot(*(xy - nokta_xy[temsilci])) < _MIN_MESAFE:
+                grup[i] = g
+                break
+        else:
+            grup[i] = len(temsilciler)
+            temsilciler.append(i)
+    return grup, nokta_xy[temsilciler]
+
+
+def _grup_ortalamasi(veri: np.ndarray, grup: np.ndarray) -> np.ndarray:
+    """(saat, nokta) verisini tekil konumlara indirger: grup başına NaN atlayan ortalama."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)  # tamamen NaN grup
+        return np.column_stack(
+            [np.nanmean(veri[:, grup == g], axis=1) for g in range(int(grup.max()) + 1)]
+        )
+
+
 def kaba_alan_hesapla(
     nokta_xy: np.ndarray,
     nokta_rakim: np.ndarray,
@@ -120,7 +149,9 @@ def kaba_alan_hesapla(
     `olcumler`: ad -> (saat, nokta) ham değerler; `sicaklik_c` °C olmalı. Sıcaklık deniz
     seviyesine indirilip hücre yüksekliğine çıkarılır; rüzgar bileşenleri ve nem olduğu gibi
     enterpole edilir. `hucre_rakim` hücrenin DEM ortalaması (m, NaN olabilir).
-    `deniz_dahil=False` iken rakımı <= 0 olan noktalar kullanılmaz.
+    `deniz_dahil=False` iken rakımı <= 0 olan noktalar kullanılmaz. Çakışık noktalar tek
+    kaynakta birleştirilir (sıcaklık deniz seviyesine indirildikten sonra); böylece aynı
+    ERA5 hücresi IDW'de birden çok kez sayılmaz.
     """
     if deniz_dahil:
         kullanilan = np.ones(len(nokta_rakim), dtype=bool)
@@ -129,15 +160,17 @@ def kaba_alan_hesapla(
     if not kullanilan.any():
         raise ValueError("IDW için kullanılabilir nokta yok; hepsi deniz üzerinde olabilir.")
 
-    agirlik = idw_agirliklari(hucre_xy, nokta_xy[kullanilan])
+    grup, tekil_xy = _tekil_konumlar(nokta_xy[kullanilan])
+    agirlik = idw_agirliklari(hucre_xy, tekil_xy)
     sonuc = {}
     for ad, degerler in olcumler.items():
         veri = np.asarray(degerler, dtype=np.float64)[:, kullanilan]
-        if ad == "sicaklik_c":
+        sicaklik = ad == "sicaklik_c"
+        if sicaklik:
             veri = veri + SICAKLIK_DUSUS_C_PER_M * nokta_rakim[kullanilan]
-            ortalama = idw_ortalama(agirlik, veri) - SICAKLIK_DUSUS_C_PER_M * hucre_rakim
-        else:
-            ortalama = idw_ortalama(agirlik, veri)
+        ortalama = idw_ortalama(agirlik, _grup_ortalamasi(veri, grup))
+        if sicaklik:
+            ortalama = ortalama - SICAKLIK_DUSUS_C_PER_M * hucre_rakim
         sonuc[ad] = ortalama.astype(np.float32)
     return sonuc
 

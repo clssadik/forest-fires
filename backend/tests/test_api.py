@@ -69,3 +69,24 @@ def test_olay_ilk_istekte_simulasyonu_calistirir(tmp_path, monkeypatch):
         assert client.get(f"/api/yanginlar/{AD}/sahne/yok.bin").status_code == 404
     finally:
         api._olay_paketi.cache_clear()
+
+
+def test_onbellek_parametre_veya_senaryo_degisince_gecersizlesir(tmp_path):
+    senaryo = api.SENARYOLAR[AD]
+    d = tmp_path / AD
+    d.mkdir()
+    (d / "model_toa.tif").write_bytes(b"x")
+    (d / "model_olasilik.tif").write_bytes(b"x")
+    _, parametreler = DENEYLER[GUNCEL_MODEL]
+    gecerli = {
+        "model": GUNCEL_MODEL,
+        "parametreler": api._parametre_sozlugu(parametreler),
+        "senaryo_imzasi": api._senaryo_imzasi(senaryo),
+    }
+    (d / "sonuc.json").write_text(json.dumps(gecerli))
+    assert api._onbellek_guncel(d, senaryo)
+    bozuk = dict(gecerli, parametreler=dict(gecerli["parametreler"], c1=999.0))
+    (d / "sonuc.json").write_text(json.dumps(bozuk))
+    assert not api._onbellek_guncel(d, senaryo)
+    assert api._sonlu(float("nan")) is None
+    assert api._sonlu(1.5) == 1.5

@@ -70,6 +70,16 @@ def test_cephe_mesafesi_birikimli_en_uzak():
     assert mesafe == pytest.approx([0, 60, 60, 30 * np.hypot(2, 2)])
 
 
+def test_cephe_mesafesi_coklu_tutusmada_en_yakin_odaga_olcer():
+    toa = np.full((20, 20), np.nan, dtype=np.float32)
+    toa[2, 2] = 0
+    toa[2, 4] = 50  # ana odağa 60 m
+    toa[18, 18] = 70  # uzak ikinci odak (0 m uzaklıkta), yapay sıçrama yapmamalı
+    toa[18, 15] = 110  # ikinci odağa 90 m
+    mesafe = olay.cephe_mesafesi(toa, [(2, 2, 0.0), (18, 18, 70.0)], 30.0, [0, 1, 2])
+    assert mesafe == pytest.approx([0, 60, 90])
+
+
 def test_hiz_serisi_metre_dakika():
     hiz = olay.hiz_serisi([0, 600, 1200, 1800], yumusatma=1)
     assert hiz == pytest.approx([0, 10, 10, 10])

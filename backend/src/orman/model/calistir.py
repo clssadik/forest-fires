@@ -1,7 +1,7 @@
 """Model v1'i bir senaryoda çalıştırır ve sonucu `data/islenmis/<ad>/model_v1/` altına yazar.
 
     uv run orman-model manavgat_2021              # tek çalıştırma (tohum 0)
-    uv run orman-model manavgat_2021 --calisma 20 # 20 tohum: olasılık haritası + TOA ortancası
+    uv run orman-model manavgat_2021 --calisma 20 # 20 tohum: olasılık haritası + topluluk TOA'sı
 
 Çıktılar: toa.tif (dakika, NaN = yanmadı), çoklu çalıştırmada olasilik.tif, ozet.json
 (parametreler, süre, zamana göre yanan alan, bitişte gerçek yanmış alanla örtüşme) ve
@@ -83,7 +83,7 @@ def calistir(
         sonuc = coklu_yayilim(
             arazi, ruzgar, tutusmalar, parametreler, range(tohum, tohum + calisma), bitis_dk
         )
-        toa, olasilik = sonuc.toa_ortanca, sonuc.olasilik
+        toa, olasilik = sonuc.toa_topluluk, sonuc.olasilik
     sure = time.perf_counter() - baslangic
 
     d = ISLENMIS_VERI_DIZINI / senaryo.ad / MODEL_SURUMU

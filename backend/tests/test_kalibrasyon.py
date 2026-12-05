@@ -75,7 +75,7 @@ def test_hedef_bitis_verilirse_uc_parcanin_ortalamasi():
 
 def test_arama_sondurmeyi_de_arar_ve_tabani_korur():
     assert set(ARALIKLAR) < set(ORTAK_ARALIKLAR)
-    assert {"sondurme_esigi", "sondurme_olasiligi", "sondurme_doygunluk_ha_sa"} <= set(
+    assert {"sondurme_esigi", "sondurme_olasiligi", "sondurme_gecis_genisligi"} <= set(
         ORTAK_ARALIKLAR
     )
     rng = np.random.default_rng(3)
@@ -85,6 +85,8 @@ def test_arama_sondurmeyi_de_arar_ve_tabani_korur():
         for aday in (p, q):
             for ad, (alt, ust, _) in ORTAK_ARALIKLAR.items():
                 assert alt <= getattr(aday, ad) <= ust, ad
+            assert aday.c2 > aday.c1
+            assert aday.a > 0
             # Aranmayanlar tabandan: söndürmenin başlangıcı, pencere, yakıt tablosu.
             assert aday.sondurme_baslangic_dk == V1.sondurme_baslangic_dk
             assert aday.sondurme_pencere_dk == V1.sondurme_pencere_dk

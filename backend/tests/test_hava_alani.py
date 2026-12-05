@@ -138,6 +138,36 @@ def test_deniz_noktasi_varsayilan_olarak_disarida():
     assert sonuc["bagil_nem"][0, 0] == pytest.approx(50.0)  # eşit ağırlık: (1 + 99) / 2
 
 
+def test_cakisan_noktalar_tek_kaynak_olarak_ortalanir():
+    # Nokta 0 ve 1, Open-Meteo'nun aynı ERA5 hücresine yuvarladığı çakışık noktalar.
+    # Hücre ikisine de eşit uzaklıkta: birleşik konum tek kaynak sayılmalı, üçe bölünmemeli.
+    nokta_xy = np.array([[0.0, 0.0], [0.0, 0.0], [1000.0, 0.0]])
+    sonuc = kaba_alan_hesapla(
+        nokta_xy,
+        np.array([100.0, 100.0, 100.0]),
+        {"bagil_nem": np.array([[10.0, 20.0, 30.0]])},
+        np.array([[500.0, 0.0]]),
+        np.array([100.0]),
+    )
+    assert sonuc["bagil_nem"][0, 0] == pytest.approx(22.5)  # (15 + 30) / 2, (10 + 20 + 30) / 3 değil
+
+
+def test_cakisan_noktalar_sicaklikta_deniz_seviyesinde_ortalanir():
+    # Aynı ERA5 hücresi, farklı yükseklikler (76 m ve 242 m gibi): sıcaklıklar önce deniz
+    # seviyesine indirilip sonra ortalanmalı.
+    nokta_xy = np.array([[0.0, 0.0], [0.0, 0.0], [1000.0, 0.0]])
+    sonuc = kaba_alan_hesapla(
+        nokta_xy,
+        np.array([100.0, 1100.0, 100.0]),
+        {"sicaklik_c": np.array([[20.0, 20.0, 30.0]])},
+        np.array([[500.0, 0.0]]),
+        np.array([100.0]),
+    )
+    # Deniz seviyesinde 20,65 ve 27,15 → 23,9; diğer noktayla eşit ağırlık 27,275;
+    # 100 m'de 26,625.
+    assert sonuc["sicaklik_c"][0, 0] == pytest.approx(26.625)
+
+
 def test_kaba_izgara_boyut_ve_kose():
     kaba = kaba_izgara(MANAVGAT_2021, 30)
     assert kaba.cozunurluk == 900.0

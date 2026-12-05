@@ -106,13 +106,28 @@ def ortu_sinifi(worldcover: np.ndarray) -> np.ndarray:
 
 
 def cephe_mesafesi(
-    toa: np.ndarray, merkez: tuple[int, int], hucre_m: float, saatler
+    toa: np.ndarray,
+    merkez: tuple[int, int] | list[tuple[int, int]] | list[tuple[int, int, float]],
+    hucre_m: float,
+    saatler,
 ) -> list[float]:
-    """Her saatte, o ana kadar yanmış hücrelerin tutuşmaya en büyük uzaklığı (m): baş cephe."""
+    """Her saatte, o ana kadar yanmış hücrelerin en yakın tutuşmaya en büyük uzaklığı (m): baş cephe.
+
+    Tek tutuşmada `(satır, sütun)`, çoklu tutuşmada `(satır, sütun[, dk])` listesi verilebilir;
+    böylece uzakta başlayan ek bir yangın yapay hız sıçraması üretmez.
+    """
     satir, sutun = np.nonzero(~np.isnan(toa))
     zaman = toa[satir, sutun]
     sira = np.argsort(zaman)
-    uzaklik = np.hypot(satir - merkez[0], sutun - merkez[1])[sira] * hucre_m
+    merkezler = (
+        [(merkez[0], merkez[1])]
+        if isinstance(merkez, tuple) and len(merkez) >= 2 and isinstance(merkez[0], (int, np.integer))
+        else [(m[0], m[1]) for m in merkez]
+    )
+    en_yakin = np.full(satir.shape, np.inf, dtype=np.float64)
+    for r0, c0 in merkezler:
+        np.minimum(en_yakin, np.hypot(satir - r0, sutun - c0), out=en_yakin)
+    uzaklik = en_yakin[sira] * hucre_m
     birikimli = np.maximum.accumulate(uzaklik) if uzaklik.size else uzaklik
     adet = np.searchsorted(zaman[sira], np.asarray(saatler, dtype=np.float64) * 60.0, "right")
     return [float(birikimli[n - 1]) if n > 0 else 0.0 for n in adet]
@@ -337,7 +352,7 @@ def olay_paketi(ortam, toa: np.ndarray, olasilik: np.ndarray, ozet: dict) -> Ola
     saatler = list(range(int(np.ceil(bitis_saat)) + 1))
     model_ha = buyume_egrisi(toa, referans.kapsam, saatler, referans.hucre_ha)
     firms_ha = buyume_egrisi(referans.firms_toa, referans.kapsam, saatler, referans.hucre_ha)
-    cephe = cephe_mesafesi(toa, ortam.tutusma, hucre_m, saatler)
+    cephe = cephe_mesafesi(toa, ortam.model_tutusmalari, hucre_m, saatler)
 
     def temsilci(hucreler: tuple[np.ndarray, np.ndarray]) -> tuple[int, int]:
         """Ağırlık merkezine en yakın hücre: yangın birkaç parçaysa merkez yanmamış bir yere düşebilir."""
@@ -345,7 +360,14 @@ def olay_paketi(ortam, toa: np.ndarray, olasilik: np.ndarray, ozet: dict) -> Ola
         en = int(np.argmin((s - s.mean()) ** 2 + (c - c.mean()) ** 2))
         return int(s[en]), int(c[en])
 
-    olaylar = [{"tur": "tutusma", "saat": 0.0, **sahne(*ortam.tutusma, 1)}]
+    olaylar = [
+        {
+            "tur": "tutusma",
+            "saat": round(float(t[2]) / 60.0, 2) if len(t) > 2 else 0.0,
+            **sahne(t[0], t[1], 1),
+        }
+        for t in ortam.model_tutusmalari
+    ]
     onceki = -np.inf
     for an in gecis_anlari(referans.firms_toa, referans.kapsam, en_az_oran=0.0):
         hucreler = np.nonzero((referans.firms_toa > onceki) & (referans.firms_toa <= an))
@@ -402,7 +424,7 @@ def olay_paketi(ortam, toa: np.ndarray, olasilik: np.ndarray, ozet: dict) -> Ola
         cs = np.clip(np.round(tc + (sutunlar[i] - tc) * oran).astype(int), 0, sutun_n - 1)
         uzunluk_km = float(np.hypot(satirlar[i] - tr, sutunlar[i] - tc)) * kaba_m / 1000
         eksen = {
-            "bas": sahne(tr - 0.5, tc - 0.5, k),
+            "bas": sahne(*ortam.tutusma, 1),
             "son": sahne(satirlar[i], sutunlar[i], k),
             "uzunluk_km": round(uzunluk_km, 2),
             "saat": esit_saat,

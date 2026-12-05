@@ -18,7 +18,7 @@ from dataclasses import asdict, replace
 
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.dogrulama.calistir import DENEYLER, GUNCEL_MODEL, DeneyOrtami
-from orman.dogrulama.kalibrasyon import ARALIKLAR, degerlendir, gecis_anlari
+from orman.dogrulama.kalibrasyon import ARALIKLAR, ORTAK_ARALIKLAR, degerlendir, gecis_anlari
 from orman.model.yayilim import Parametreler
 from orman.veri.bolge_paketi import SENARYOLAR
 
@@ -27,15 +27,16 @@ TOHUM_BASI = 2000
 
 
 def oynatmalar(taban: Parametreler, oran: float = 0.2) -> list[tuple[str, str, Parametreler]]:
-    """(parametre, yön, parametreler) listesi: her aranan parametre için −oran ve +oran."""
+    """(parametre, yön, parametreler) listesi: her etkin aranan parametre için −oran ve +oran."""
+    araliklar = ORTAK_ARALIKLAR if taban.sondurme_esigi > 0 else ARALIKLAR
     sonuc = []
-    for ad, (alt, ust, _) in ARALIKLAR.items():
+    for ad, (alt, ust, _) in araliklar.items():
         x = getattr(taban, ad)
         if x == 0:
             sonuc.append((ad, "+", replace(taban, **{ad: oran * (ust - alt)})))
             continue
         sonuc.append((ad, "-", replace(taban, **{ad: x * (1 - oran)})))
-        sonuc.append((ad, "+", replace(taban, **{ad: x * (1 + oran)})))
+        sonuc.append((ad, "+", replace(taban, **{ad: min(x * (1 + oran), 1.0) if ad == "sondurme_olasiligi" else x * (1 + oran)})))
     return sonuc
 
 
