@@ -30,8 +30,8 @@ AGAC_DERINLIK.customProgramCacheKey = () => 'agac-derinlik'
  * ve gölgeli yamaçlarda sık kümeler, sırtta ve dik kayalıkta seyrek. Karenin dışındaki çevre
  * şeridinde sahte örtü yoğunluğu kullanılır (oradaki ağaçlar hiç yanmaz).
  *
- * Gerçek boyda ağaçlar birkaç km öteden piksel altına iner: ağaçlar yalnız bakılan noktanın
- * çevresine, her yerde aynı sıklıkla dikilir ve kenara doğru seyrelir; uzaktaki ormanı zemindeki
+ * Gerçek boyda ağaçlar birkaç km öteden piksel altına iner: ağaçlar yalnız kameranın
+ * çevresine, her yerde aynı sıklıkla dikilir ve uzaklıkla seyrelir; uzaktaki ormanı zemindeki
  * koyu yeşil tac dokusu gösterir (arazi gölgelendiricisi); dairenin sınırı zeminde görünmez. Katman 1 km'lik karolardan kurulur,
  * kamera kaydıkça yeniden yazılır.
  */
@@ -101,8 +101,12 @@ const YAKIN_SIKLIK_KM2 = 1700
 const YAKIN_EN_FAZLA: Record<'ayrinti' | 'basit', number> = { ayrinti: 40_000, basit: 160_000 }
 /** Bellekte tutulan en çok yakın karo (1 km²); kamera gezdikçe en eskisi atılır. */
 const YAKIN_KARO_SINIRI = 400
-/** Sık katmanda ayrıntılı modelin çizildiği en büyük uzaklık (km, bakılan noktadan); ötesi basit model. */
+/** Ayrıntılı modelin çizildiği en büyük uzaklık (km, kameradan); ötesi basit model. */
 const YAKIN_AYRINTI_KM = 0.9
+/** Ağaç çizilen en büyük uzaklık (km, kameradan); dış yarıda yavaşça seyrelir. */
+const YAKIN_YARICAP_KM = 6
+/** Kamera bu kadar kayınca (km) örnekler yeniden yazılır. */
+const YENIDEN_KUR_KM = 0.15
 type Duzey = 'ayrinti' | 'basit'
 const KUMELER: [AgacTuru, Duzey][] = TURLER.flatMap(
   (t) =>
@@ -128,9 +132,8 @@ interface YakinKaro {
 const karoTohumu = (i: number, j: number) => ((i * 73_856_093) ^ (j * 19_349_663) ^ 2021) >>> 0
 
 /**
- * Bakılan noktanın çevresinde sık ağaç katmanı. Yarıçap kameranın uzaklığıyla büyür (1,5–6 km); yakında ayrıntılı, ötede basit model;
- * dış yarıda yavaşça seyrelir, kenarı daire gibi görünmesin;
- * bakılan nokta yarım karo kayınca ya da yarıçap belirgin değişince örnekler yeniden yazılır.
+ * Kameranın çevresinde ağaç katmanı: her yerde aynı sıklık, yalnız kameraya uzaklıkla seyrelir
+ * (sabit yarıçap). Yakında ayrıntılı, ötede basit model; kamera biraz kayınca örnekler yeniden yazılır.
  */
 function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre; gorunur: boolean }) {
   const geometriler = useMemo(
@@ -142,7 +145,7 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
   )
   const refler = useRef<Partial<Record<string, InstancedMesh | null>>>({})
   const karolar = useRef(new Map<string, YakinKaro>())
-  const son = useRef({ x: Infinity, z: Infinity, r: 0 })
+  const son = useRef({ x: Infinity, y: Infinity, z: Infinity })
   const g = useMemo(() => simplexOlustur(77), [])
 
   const karo = (ki: number, kj: number) => {
@@ -206,13 +209,14 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
     return yeni
   }
 
-  useFrame(({ camera, controls }) => {
-    const hedef = (controls as unknown as { target?: Vector3 } | null)?.target
-    if (!hedef) return
-    const yaricap = Math.min(Math.max(camera.position.distanceTo(hedef) * 0.9, 1.2), 4.5)
+  useFrame(({ camera }) => {
+    // Sıklık yalnız ağacın kameraya uzaklığına bağlı (sabit yarıçap): yakınlaşınca görüşün ortasında
+    // yeni ağaç belirmez, ağaçlar yalnız uzak kenarda yavaşça seyrelir.
+    const kam = camera.position
+    const yaricap = YAKIN_YARICAP_KM
     const s = son.current
-    if (Math.hypot(hedef.x - s.x, hedef.z - s.z) < YAKIN_KARO_KM / 2 && Math.abs(yaricap - s.r) / s.r < 0.25) return
-    son.current = { x: hedef.x, z: hedef.z, r: yaricap }
+    if (Math.hypot(kam.x - s.x, kam.y - s.y, kam.z - s.z) < YENIDEN_KUR_KM) return
+    son.current = { x: kam.x, y: kam.y, z: kam.z }
 
     const sayac: Record<string, number> = {}
     const toaDizileri: Record<string, Float32Array> = {}
@@ -222,20 +226,20 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
       const mesh = refler.current[k]
       if (mesh) toaDizileri[k] = (mesh.geometry.getAttribute('aToa') as InstancedBufferAttribute).array as Float32Array
     }
-    const ayrintiSiniri = Math.min(YAKIN_AYRINTI_KM, yaricap * 0.4)
+    const ayrintiSiniri = YAKIN_AYRINTI_KM
     const kenar = Math.ceil(yaricap / YAKIN_KARO_KM)
-    const ki0 = Math.floor(hedef.z / YAKIN_KARO_KM)
-    const kj0 = Math.floor(hedef.x / YAKIN_KARO_KM)
+    const ki0 = Math.floor(kam.z / YAKIN_KARO_KM)
+    const kj0 = Math.floor(kam.x / YAKIN_KARO_KM)
     for (let di = -kenar; di <= kenar; di++) {
       for (let dj = -kenar; dj <= kenar; dj++) {
         // Karo merkezi daireden uzaksa atla
-        const cx = (kj0 + dj + 0.5) * YAKIN_KARO_KM - hedef.x
-        const cz = (ki0 + di + 0.5) * YAKIN_KARO_KM - hedef.z
+        const cx = (kj0 + dj + 0.5) * YAKIN_KARO_KM - kam.x
+        const cz = (ki0 + di + 0.5) * YAKIN_KARO_KM - kam.z
         if (Math.hypot(cx, cz) > yaricap + YAKIN_KARO_KM * 0.71) continue
         const kr = karo(ki0 + di, kj0 + dj)
         for (let a = 0; a < kr.n; a++) {
-          const d = Math.hypot(kr.matris[a * 16 + 12] - hedef.x, kr.matris[a * 16 + 14] - hedef.z)
-          if (kr.p[a] > 1 - yumusakBasamak(yaricap * 0.5, yaricap, d)) continue
+          const d = Math.hypot(kr.matris[a * 16 + 12] - kam.x, kr.matris[a * 16 + 13] - kam.y, kr.matris[a * 16 + 14] - kam.z)
+          if (kr.p[a] > 1 - yumusakBasamak(yaricap * 0.55, yaricap, d)) continue
           const duzey = d < ayrintiSiniri ? 'ayrinti' : 'basit'
           const k = `${TURLER[kr.tur[a]]}:${duzey}`
           const mesh = refler.current[k]
@@ -272,7 +276,7 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
       mesh.setColorAt(0, TONLAR[0])
       mesh.count = 0
     }
-    son.current = { x: Infinity, z: Infinity, r: 1 }
+    son.current = { x: Infinity, y: Infinity, z: Infinity }
   }, [geometriler, veri, cevre])
 
   return (

@@ -346,6 +346,8 @@ float kayaAlan = egimK + (n2 - 0.5) * 0.14 + (n3 - 0.5) * 0.12 + (d3 - 0.5) * 0.
 float kayaW = max(fwidth(kayaAlan), 0.012);
 float kaya = smoothstep(0.32 - kayaW, 0.32 + kayaW, kayaAlan);
 float katman = 0.92 + 0.08 * sin(vGurultuY * 80.0 + n1 * 14.0 + n2 * 6.0);
+// Ormanda kaya tacın altında kalır: dik ormanlık yamaç kahverengi şeritlere dönmesin
+kaya *= 1.0 - 0.85 * smoothstep(0.75, 1.0, vOrman);
 renk = mix(renk, vec3(0.5, 0.44, 0.36) * katman * (0.7 + 0.35 * n3 + 0.25 * d1), kaya * 0.55);
 
 // Açık alan (ot, tarla, seyrek maki): güneşe bakan yamaç ve sırtta kuru altın sarısı, gölgeli
