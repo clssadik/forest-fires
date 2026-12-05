@@ -69,9 +69,6 @@ export const yanginUniformlari = {
   uHucreBoyut: { value: new Vector2(1, 1) },
   /** Örtü sınıfına göre zemin rengi (doğrusal); Arazi.tsx doldurur. */
   uOrtuZemin: { value: ORTU_SIRASI.map(() => new Color()) },
-  /** Ağaçların dikildiği dairenin merkezi (x, z) ve yarıçapı (km); dışında orman zeminde tac rengiyle okunur. */
-  uAgacMerkez: { value: new Vector2(0, 0) },
-  uAgacYaricap: { value: 0 },
 }
 
 /** Bitki örtüsü katmanının sınıf renkleri; renksiz sınıf siyah (katmanda boyanmaz). */
@@ -213,8 +210,6 @@ uniform vec2 uZeminAdim;
 uniform vec2 uSahneBoyu;
 uniform sampler2D uSuDoku;
 uniform float uSuVar;
-uniform vec2 uAgacMerkez;
-uniform float uAgacYaricap;
 #ifdef CEVRE
 ${CEVRE_PARCA_GLSL}
 #else
@@ -330,16 +325,16 @@ vec3 renk;
 }
 #endif
 
-// Ağaç çizilmeyen yerde (dairenin dışı, ağaçlar kapalı ya da piksel altı) orman, ağaçların ortalama
-// tac rengiyle örtülür; kümeler gürültüyle. Daire kenarında ağaçların seyrelmesiyle örtüşür. Çevre
-// arazisinde de aynı kural: orada ağaç ancak bakılan nokta yakınsa dikilir.
+// Orman örtüsü: orman zemini her yerde koyu yeşil tac dokusudur (yakında da uzakta da). Tac tepeleri
+// açık, aralar koyu; kümeler 30 m ölçekte. Uzakta doku ortalamaya iner ve orman yeşil okunur;
+// yakında gerçek boydaki ağaç modelleri bu örtünün üstüne doku katar. Makide seyrek, açık tonlu.
 {
   float fO = smoothstep(0.75, 1.0, vOrman);
   float fM = (1.0 - fO) * smoothstep(0.3, 0.55, vOrman);
-  float agacsiz = max(smoothstep(0.55, 1.0, length(yp - uAgacMerkez) / max(uAgacYaricap, 1e-3)),
-                      smoothstep(0.012, 0.03, length(fwidth(yp))));
-  float tacOrtu = (fO * (0.62 + 0.3 * n2) + fM * 0.3) * agacsiz;
-  renk = mix(renk, vec3(0.034, 0.064, 0.027) * (0.85 + 0.3 * n3), tacOrtu);
+  float tac = smoothstep(0.38, 0.66, d3 * 0.6 + d1 * 0.4);
+  vec3 kanopi = mix(vec3(0.016, 0.032, 0.013), vec3(0.05, 0.088, 0.034), tac) * (0.82 + 0.36 * n2);
+  float tacOrtu = fO * (0.88 + 0.12 * n3) + fM * 0.5 * smoothstep(0.42, 0.62, d1 * 0.7 + n3 * 0.3);
+  renk = mix(renk, mix(kanopi, kanopi * vec3(1.15, 1.1, 0.85), fM), tacOrtu);
 }
 
 // Arazi ayrıntısı: dik yamaçta katmanlı kaya. Eğim 30 m yükseklikten (örgünün 75 m normali
@@ -351,7 +346,7 @@ float kayaAlan = egimK + (n2 - 0.5) * 0.14 + (n3 - 0.5) * 0.12 + (d3 - 0.5) * 0.
 float kayaW = max(fwidth(kayaAlan), 0.012);
 float kaya = smoothstep(0.32 - kayaW, 0.32 + kayaW, kayaAlan);
 float katman = 0.92 + 0.08 * sin(vGurultuY * 80.0 + n1 * 14.0 + n2 * 6.0);
-renk = mix(renk, vec3(0.42, 0.32, 0.21) * katman * (0.7 + 0.35 * n3 + 0.25 * d1), kaya * 0.5);
+renk = mix(renk, vec3(0.5, 0.44, 0.36) * katman * (0.7 + 0.35 * n3 + 0.25 * d1), kaya * 0.55);
 
 // Açık alan (ot, tarla, seyrek maki): güneşe bakan yamaç ve sırtta kuru altın sarısı, gölgeli
 // yamaçta serin ve koyu. Yönelim 30 m yamacın güneşe düz zeminden ne kadar fazla baktığıdır.

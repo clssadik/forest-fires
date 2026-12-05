@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
   BufferGeometry,
   DynamicDrawUsage,
@@ -17,7 +17,7 @@ import { ORMAN_YOGUNLUGU, sahneY, type OlayVerisi } from '../olay/veri'
 import { agacGeometrisi, basitAgacGeometrisi, type AgacTuru } from './agacGeometrisi'
 import { araziSikligi, golgePayi, korulukCarpani, tonIndeksi, TONLAR, vadiDegeri } from './agacYerlesimi'
 import type { Cevre } from './cevre'
-import { agacGolgeDerinligi, agacGolgelendirici, YANMADI_SAAT, yanginUniformlari as U } from './yanginMalzemesi'
+import { agacGolgeDerinligi, agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
 
 /** Gölge geçişi de yanma ve 2B basıklığını uygulasın (yoksa yanmış ağaçlar tam boy gölge düşürür). */
 const AGAC_DERINLIK = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
@@ -32,7 +32,7 @@ AGAC_DERINLIK.customProgramCacheKey = () => 'agac-derinlik'
  *
  * Gerçek boyda ağaçlar birkaç km öteden piksel altına iner: ağaçlar yalnız bakılan noktanın
  * çevresine, her yerde aynı sıklıkla dikilir ve kenara doğru seyrelir; uzaktaki ormanı zemindeki
- * koyu ağaç benekleri gösterir (arazi gölgelendiricisi). Katman 1 km'lik karolardan kurulur,
+ * koyu yeşil tac dokusu gösterir (arazi gölgelendiricisi); dairenin sınırı zeminde görünmez. Katman 1 km'lik karolardan kurulur,
  * kamera kaydıkça yeniden yazılır.
  */
 
@@ -185,7 +185,7 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
       }
       if (r() > yogunluk * yogunluk * yer.carpan) continue
       const t = turSec(yogunluk, r)
-      // Videodaki gibi gerçeğinden ~2 kat büyük (~55 m): ağaçlar birkaç km'den tek tek koni olarak okunsun
+      // Gerçeğinden ~2 kat büyük (~55 m): ağaçlar birkaç km'den tek tek koni olarak okunsun
       const s = 2 * (0.85 + r() * 0.35)
       agacMatrisi(r, x, sahneY(hM), z, s, matris, matris.length)
       tur.push(TURLER.indexOf(t))
@@ -206,13 +206,6 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
     return yeni
   }
 
-  // Ağaçlar kapanınca zemin her yerde tac rengini alsın
-  const gorunurRef = useRef(gorunur)
-  useEffect(() => {
-    gorunurRef.current = gorunur
-    U.uAgacYaricap.value = gorunur ? son.current.r : 0
-  }, [gorunur])
-
   useFrame(({ camera, controls }) => {
     const hedef = (controls as unknown as { target?: Vector3 } | null)?.target
     if (!hedef) return
@@ -220,8 +213,6 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
     const s = son.current
     if (Math.hypot(hedef.x - s.x, hedef.z - s.z) < YAKIN_KARO_KM / 2 && Math.abs(yaricap - s.r) / s.r < 0.25) return
     son.current = { x: hedef.x, z: hedef.z, r: yaricap }
-    U.uAgacMerkez.value.set(hedef.x, hedef.z)
-    U.uAgacYaricap.value = gorunurRef.current ? yaricap : 0
 
     const sayac: Record<string, number> = {}
     const toaDizileri: Record<string, Float32Array> = {}
