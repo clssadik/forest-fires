@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
-  Color,
+  BufferGeometry,
   DynamicDrawUsage,
   Euler,
   Fog,
@@ -18,6 +18,7 @@ import { rastgeleUreteci, simplexOlustur, yumusakBasamak } from '../model/gurult
 import { ORMAN_YOGUNLUGU, sahneY, type OlayVerisi } from '../olay/veri'
 import { agacGeometrisi, basitAgacGeometrisi, type AgacTuru } from './agacGeometrisi'
 import { araziSikligi, golgePayi, korulukCarpani, tonIndeksi, TONLAR, vadiDegeri } from './agacYerlesimi'
+import { diziyiBirak } from './Arazi'
 import type { Cevre } from './cevre'
 import { agacGolgeDerinligi, agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
 
@@ -57,10 +58,33 @@ const KARO_KM = 10
 /** Bu uzaklıktan (km, karonun en yakın noktası) ötedeki karolar basit modelle çizilir. */
 const AYRINTI_KM = 3
 
+/**
+ * Bir karonun bir türdeki ağaçları, düz dizilerde (ağaç başına nesne yok: Manavgat'ta yüz binlerce
+ * Matrix4 ve Color nesnesi JS belleğinde ~150 MB tutuyordu). Ayrıntılı ve basit model aynı örnek
+ * tamponlarını paylaşır.
+ */
 interface Ornekler {
-  matrisler: Matrix4[]
-  renkler: Color[]
+  n: number
+  matris: InstancedBufferAttribute
+  renk: InstancedBufferAttribute
+  toa: InstancedBufferAttribute
+}
+
+/** Karo kurulurken büyüyen düz diziler. */
+interface Toplayici {
+  matris: number[]
+  renk: number[]
   toa: number[]
+}
+
+/** Kaynak geometrinin köşe tamponlarını paylaşan kopya (örnek başı nitelik ayrı eklenebilsin diye). */
+function paylasimliGeometri(kaynak: BufferGeometry) {
+  const g = new BufferGeometry()
+  g.setIndex(kaynak.index)
+  for (const [ad, a] of Object.entries(kaynak.attributes)) g.setAttribute(ad, a)
+  g.boundingSphere = kaynak.boundingSphere
+  g.boundingBox = kaynak.boundingBox
+  return g
 }
 
 const TURLER: AgacTuru[] = ['cam', 'servi', 'maki']
@@ -92,11 +116,15 @@ const disariYer = (g: (x: number, y: number) => number, x: number, z: number): Y
 
 const _q = new Quaternion()
 const _e = new Euler()
-/** Rastgele yönlü, hafif eğik, boyu ve eni değişken ağaç matrisi. */
-function agacMatrisi(r: () => number, x: number, y: number, z: number, s: number) {
+const _m = new Matrix4()
+const _p = new Vector3()
+const _s = new Vector3()
+/** Rastgele yönlü, hafif eğik, boyu ve eni değişken ağaç matrisi; `hedef`e `i`. sıradan yazılır. */
+function agacMatrisi(r: () => number, x: number, y: number, z: number, s: number, hedef: number[] | Float32Array, i: number) {
   _e.set((r() - 0.5) * 0.12, r() * Math.PI * 2, (r() - 0.5) * 0.12, 'YXZ')
   _q.setFromEuler(_e)
-  return new Matrix4().compose(new Vector3(x, y - 0.01, z), _q, new Vector3(s, s * (0.75 + r() * 0.6), s))
+  _m.compose(_p.set(x, y - 0.01, z), _q, _s.set(s, s * (0.75 + r() * 0.6), s))
+  for (let k = 0; k < 16; k++) hedef[i + k] = _m.elements[k]
 }
 
 /** Yoğunluk ve yükseklikten tür seçimi. */
@@ -113,15 +141,16 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
   const ornekler = useMemo(() => {
     const r = rastgeleUreteci(2021)
     const g = simplexOlustur(77)
-    const karolar = new Map<string, Ornekler>()
+    const karolar = new Map<string, Toplayici>()
     const ekle = (x: number, y: number, z: number, yogunluk: number, hM: number, toa: number, karanlik: number) => {
       const tur = turSec(yogunluk, hM, r)
       const s = BOY * (0.6 + r() * 0.75) * (tur === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
       const anahtar = `${tur}:${Math.floor(x / KARO_KM)}:${Math.floor(z / KARO_KM)}`
       let o = karolar.get(anahtar)
-      if (!o) karolar.set(anahtar, (o = { matrisler: [], renkler: [], toa: [] }))
-      o.matrisler.push(agacMatrisi(r, x, y, z, s))
-      o.renkler.push(TONLAR[tonIndeksi(karanlik, r())])
+      if (!o) karolar.set(anahtar, (o = { matris: [], renk: [], toa: [] }))
+      agacMatrisi(r, x, y, z, s, o.matris, o.matris.length)
+      const ton = TONLAR[tonIndeksi(karanlik, r())]
+      o.renk.push(ton.r, ton.g, ton.b)
       o.toa.push(toa)
     }
 
@@ -160,7 +189,12 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
     return [...karolar.entries()].map(([anahtar, o]) => ({
       anahtar,
       tur: anahtar.split(':')[0] as AgacTuru,
-      o,
+      o: {
+        n: o.toa.length,
+        matris: new InstancedBufferAttribute(new Float32Array(o.matris), 16),
+        renk: new InstancedBufferAttribute(new Float32Array(o.renk), 3),
+        toa: new InstancedBufferAttribute(new Float32Array(o.toa), 1),
+      } satisfies Ornekler,
     }))
   }, [veri, cevre])
 
@@ -198,7 +232,10 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
 /** Yakın katmanın karo kenarı (km), orman yoğunluğu 1'de km² başına ağaç denemesi ve tür başına üst sınır. */
 const YAKIN_KARO_KM = 1
 const YAKIN_SIKLIK_KM2 = 560
-const YAKIN_EN_FAZLA = 70_000
+/** Tür başına örnek üst sınırı: ayrıntılı model en çok ~2 km içinde (birkaç bin), basit model geniş halkada. */
+const YAKIN_EN_FAZLA: Record<'ayrinti' | 'basit', number> = { ayrinti: 20_000, basit: 70_000 }
+/** Bellekte tutulan en çok yakın karo (1 km²); kamera gezdikçe en eskisi atılır. */
+const YAKIN_KARO_SINIRI = 400
 /** Sık katmanda ayrıntılı modelin çizildiği en büyük uzaklık (km, bakılan noktadan); ötesi basit model. */
 const YAKIN_AYRINTI_KM = 2.2
 type Duzey = 'ayrinti' | 'basit'
@@ -210,13 +247,16 @@ const KUMELER: [AgacTuru, Duzey][] = TURLER.flatMap(
     ] as [AgacTuru, Duzey][],
 )
 
-interface YakinAgac {
-  tur: AgacTuru
-  m: Matrix4
-  ton: Color
-  toa: number
+/** Bir yakın karonun ağaçları, düz dizilerde. */
+interface YakinKaro {
+  n: number
+  /** TURLER indeksi. */
+  tur: Uint8Array
+  matris: Float32Array
+  ton: Uint8Array
+  toa: Float32Array
   /** Kenarda seyreltme eşiği (0–1). */
-  p: number
+  p: Float32Array
 }
 
 /** Karo (i, j) için sabit tohum: aynı karo her seferinde aynı ağaçları verir. */
@@ -231,20 +271,30 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
   const geometriler = useMemo(
     () =>
       Object.fromEntries(
-        KUMELER.map(([t, d]) => [`${t}:${d}`, (d === 'ayrinti' ? agacGeometrisi(t) : basitAgacGeometrisi(t)).clone()]),
+        KUMELER.map(([t, d]) => [`${t}:${d}`, paylasimliGeometri(d === 'ayrinti' ? agacGeometrisi(t) : basitAgacGeometrisi(t))]),
       ),
     [],
   )
   const refler = useRef<Partial<Record<string, InstancedMesh | null>>>({})
-  const karolar = useRef(new Map<string, YakinAgac[]>())
+  const karolar = useRef(new Map<string, YakinKaro>())
   const son = useRef({ x: Infinity, z: Infinity, r: 0 })
   const g = useMemo(() => simplexOlustur(77), [])
 
   const karo = (ki: number, kj: number) => {
     const anahtar = `${ki}:${kj}`
-    let liste = karolar.current.get(anahtar)
-    if (liste) return liste
-    liste = []
+    const onbellek = karolar.current
+    const var_ = onbellek.get(anahtar)
+    if (var_) {
+      // En son kullanılan sona: atılacak olan baştaki en eskisi
+      onbellek.delete(anahtar)
+      onbellek.set(anahtar, var_)
+      return var_
+    }
+    const tur: number[] = []
+    const matris: number[] = []
+    const ton: number[] = []
+    const toaListe: number[] = []
+    const pListe: number[] = []
     const r = rastgeleUreteci(karoTohumu(ki, kj))
     const deneme = Math.round(YAKIN_SIKLIK_KM2 * YAKIN_KARO_KM * YAKIN_KARO_KM)
     for (let n = 0; n < deneme; n++) {
@@ -269,13 +319,25 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
         yer = disariYer(g, x, z)
       }
       if (r() > yogunluk * yogunluk * yer.carpan) continue
-      const tur = turSec(yogunluk, hM, r)
-      const s = BOY * 0.8 * (0.55 + r() * 0.8) * (tur === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
-      const m = agacMatrisi(r, x, sahneY(hM), z, s)
-      liste.push({ tur, m, ton: TONLAR[tonIndeksi(yer.karanlik, r())], toa, p: r() })
+      const t = turSec(yogunluk, hM, r)
+      const s = BOY * 0.8 * (0.55 + r() * 0.8) * (t === 'maki' ? 1.3 : yogunluk < 1 ? 0.75 : 1)
+      agacMatrisi(r, x, sahneY(hM), z, s, matris, matris.length)
+      tur.push(TURLER.indexOf(t))
+      ton.push(tonIndeksi(yer.karanlik, r()))
+      toaListe.push(toa)
+      pListe.push(r())
     }
-    karolar.current.set(anahtar, liste)
-    return liste
+    const yeni: YakinKaro = {
+      n: tur.length,
+      tur: new Uint8Array(tur),
+      matris: new Float32Array(matris),
+      ton: new Uint8Array(ton),
+      toa: new Float32Array(toaListe),
+      p: new Float32Array(pListe),
+    }
+    onbellek.set(anahtar, yeni)
+    if (onbellek.size > YAKIN_KARO_SINIRI) onbellek.delete(onbellek.keys().next().value!)
+    return yeni
   }
 
   useFrame(({ camera, controls }) => {
@@ -304,16 +366,18 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
         const cx = (kj0 + dj + 0.5) * YAKIN_KARO_KM - hedef.x
         const cz = (ki0 + di + 0.5) * YAKIN_KARO_KM - hedef.z
         if (Math.hypot(cx, cz) > yaricap + YAKIN_KARO_KM * 0.71) continue
-        for (const a of karo(ki0 + di, kj0 + dj)) {
-          const d = Math.hypot(a.m.elements[12] - hedef.x, a.m.elements[14] - hedef.z)
-          if (a.p > 1 - yumusakBasamak(yaricap * 0.5, yaricap, d)) continue
-          const k = `${a.tur}:${d < ayrintiSiniri ? 'ayrinti' : 'basit'}`
+        const kr = karo(ki0 + di, kj0 + dj)
+        for (let a = 0; a < kr.n; a++) {
+          const d = Math.hypot(kr.matris[a * 16 + 12] - hedef.x, kr.matris[a * 16 + 14] - hedef.z)
+          if (kr.p[a] > 1 - yumusakBasamak(yaricap * 0.5, yaricap, d)) continue
+          const duzey = d < ayrintiSiniri ? 'ayrinti' : 'basit'
+          const k = `${TURLER[kr.tur[a]]}:${duzey}`
           const mesh = refler.current[k]
           const i = sayac[k]
-          if (!mesh || i >= YAKIN_EN_FAZLA) continue
-          mesh.setMatrixAt(i, a.m)
-          mesh.setColorAt(i, a.ton)
-          toaDizileri[k][i] = a.toa
+          if (!mesh || i >= YAKIN_EN_FAZLA[duzey]) continue
+          mesh.instanceMatrix.array.set(kr.matris.subarray(a * 16, a * 16 + 16), i * 16)
+          TONLAR[kr.ton[a]].toArray(mesh.instanceColor!.array, i * 3)
+          toaDizileri[k][i] = kr.toa[a]
           sayac[k] = i + 1
         }
       }
@@ -335,7 +399,7 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
       const mesh = refler.current[`${tur}:${duzey}`]
       if (!mesh) continue
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
-      const toa = new InstancedBufferAttribute(new Float32Array(YAKIN_EN_FAZLA).fill(YANMADI_SAAT), 1)
+      const toa = new InstancedBufferAttribute(new Float32Array(YAKIN_EN_FAZLA[duzey]).fill(YANMADI_SAAT), 1)
       toa.setUsage(DynamicDrawUsage)
       mesh.geometry.setAttribute('aToa', toa)
       // İlk boyamada renk tamponu oluşsun
@@ -353,7 +417,7 @@ function YakinAgaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre
           ref={(m) => {
             refler.current[`${tur}:${duzey}`] = m
           }}
-          args={[geometriler[`${tur}:${duzey}`], undefined, YAKIN_EN_FAZLA]}
+          args={[geometriler[`${tur}:${duzey}`], undefined, YAKIN_EN_FAZLA[duzey]]}
           raycast={() => null}
           frustumCulled={false}
           castShadow={duzey === 'ayrinti'}
@@ -375,37 +439,39 @@ function AgacKumesi({
   ornekler,
   golge = false,
 }: {
-  geometri: ReturnType<typeof agacGeometrisi>
+  geometri: BufferGeometry
   ornekler: Ornekler
   golge?: boolean
 }) {
   const ref = useRef<InstancedMesh>(null)
-  const { matrisler, renkler, toa } = ornekler
-  // Her karonun kendi varış niteliği var: geometri kopyalanır (köşe tamponları paylaşılır)
-  const kopya = useMemo(() => geometri.clone(), [geometri])
+  // Her karonun kendi varış niteliği var: köşe tamponları paylaşılır, yalnız aToa eklenir
+  const kopya = useMemo(() => {
+    const g = paylasimliGeometri(geometri)
+    g.setAttribute('aToa', ornekler.toa)
+    return g
+  }, [geometri, ornekler])
 
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
-    matrisler.forEach((m, i) => {
-      mesh.setMatrixAt(i, m)
-      mesh.setColorAt(i, renkler[i])
-    })
-    mesh.count = matrisler.length
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    mesh.geometry.setAttribute('aToa', new InstancedBufferAttribute(new Float32Array(toa), 1))
+    mesh.instanceMatrix = ornekler.matris
+    mesh.instanceColor = ornekler.renk
+    mesh.count = ornekler.n
     mesh.computeBoundingSphere()
     // Kabartma için pay
     mesh.boundingSphere?.expandByPoint(
       mesh.boundingSphere.center.clone().add(new Vector3(0, mesh.boundingSphere.radius * 0.1 + 0.3, 0)),
     )
-  }, [matrisler, renkler, toa])
+    // Karo ağaçları değişmez: ekran kartına yüklenince JS kopyası bırakılır
+    for (const a of [ornekler.matris, ornekler.renk, ornekler.toa]) a.onUpload(diziyiBirak)
+  }, [ornekler])
+  useLayoutEffect(() => () => kopya.dispose(), [kopya])
 
   return (
     <instancedMesh
       ref={ref}
-      args={[kopya, undefined, Math.max(matrisler.length, 1)]}
+      // Örnek tamponu sonradan paylaşılan diziyle değiştirilir; burada boşuna büyük dizi ayrılmasın
+      args={[kopya, undefined, 1]}
       raycast={() => null}
       castShadow={golge}
       customDepthMaterial={AGAC_DERINLIK}

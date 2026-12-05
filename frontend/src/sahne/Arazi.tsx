@@ -268,7 +268,14 @@ function araziGeometrisi(veri: OlayVerisi, suMaske: Float32Array) {
   geo.setAttribute('position', new BufferAttribute(konum, 3))
   geo.computeVertexNormals()
   geo.computeBoundingSphere()
+  // Örgü bir daha değişmez: ekran kartına yüklenince JS kopyası bırakılır (~22 MB)
+  for (const a of [geo.index!, geo.attributes.position, geo.attributes.normal]) a.onUpload(diziyiBirak)
   return geo
+}
+
+/** Yüklendikten sonra CPU kopyasını bırakan `onUpload` geri çağrısı (three.js örneklerindeki yöntem). */
+export function diziyiBirak(this: { array: unknown }) {
+  this.array = null
 }
 
 /** İmleç için kaba örgü (kaba hücre merkezleri): sık örgüde her fare hareketinde ışın atmak pahalı. */
