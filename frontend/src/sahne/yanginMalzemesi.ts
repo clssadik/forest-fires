@@ -1,16 +1,16 @@
 import { Color, Vector2, Vector3, type Texture, type WebGLProgramParametersWithUniforms } from 'three'
+import { ORMAN_YOGUNLUGU, ORTU_SIRASI } from '../olay/veri'
 import { DOKU_GURULTU_GLSL, gurultuDokusu } from './gurultuDokusu'
-import { HATA_RENKLERI, RAMPALAR, rampaGlsl, renkGlsl } from './tematikRenkler'
+import { HATA_RENKLERI, ORTU_RENKLERI, RAMPALAR, rampaGlsl, renkGlsl } from './tematikRenkler'
 
 /**
- * Arazi ve ağaç malzemelerinin ortak yangın gölgelendiricisi. Her köşe/örnek
- * bir model varış zamanı (aToa, tutuşmadan sonra saat) taşır; global zaman `uT`
- * değiştikçe yalnızca uniform güncellenir, geometri yeniden kurulmaz.
+ * Arazi ve ağaç malzemelerinin ortak yangın gölgelendiricisi. Global zaman `uT` değiştikçe
+ * yalnızca uniform güncellenir, geometri yeniden kurulmaz.
  *
- * Arazi köşesi ayrıca gerçek yanık oranını (aGercek, Sentinel-2 dNBR), modelin yanma
- * olasılığını (aOlasilik), FIRMS varışını (aFirms, aFirmsVar), yanma şiddetini (aSiddet),
- * örtü rengini (aOrtuRengi) ve köşenin modelde hiç yanıp yanmadığını
- * (aYandi) taşır.
+ * Arazi örgüsü yalnız konum ve normal taşır. Kaba ızgaranın hücre değerleri (model ve FIRMS
+ * varışı, örtü sınıfı, gerçek yanık oranı, yanma olasılığı, şiddet) tek bir tamsayı dokusundan
+ * (`uHucre`) parça başına okunur: köşe başına 13 nitelik taşımaktan çok daha az bellek, ve örtü
+ * sınırları köşe aralığına bağlı kalmadan keskin çizilebilir. Ağaç örnekleri kendi varışını (aToa) taşır.
  */
 
 /** Yanmayan hücrelerin varış zamanı yerine yazılan değer (saat); hiçbir `uT` ona ulaşmaz. */
@@ -63,7 +63,18 @@ export const yanginUniformlari = {
   /** Kaba ızgaranın su maskesi (küçük lekeler silinmiş, yumuşatılmış); kıyı buradan okunur. */
   uSuDoku: { value: null as Texture | null },
   uSuVar: { value: 0 },
+  /** Kaba ızgara hücreleri (RGBA16UI): model varışı, FIRMS varışı, örtü | gerçek << 8, olasılık | şiddet << 8. */
+  uHucre: { value: null as Texture | null },
+  /** Kaba ızgaranın boyutu (sütun, satır). */
+  uHucreBoyut: { value: new Vector2(1, 1) },
+  /** Örtü sınıfına göre zemin rengi (doğrusal); Arazi.tsx doldurur. */
+  uOrtuZemin: { value: ORTU_SIRASI.map(() => new Color()) },
 }
+
+/** Bitki örtüsü katmanının sınıf renkleri; renksiz sınıf siyah (katmanda boyanmaz). */
+const ORTU_TEMA_GLSL = ORTU_SIRASI.map((o) => (ORTU_RENKLERI[o] ? renkGlsl(ORTU_RENKLERI[o]!) : 'vec3(0.0)')).join(', ')
+const ORMAN_YOG_GLSL = ORTU_SIRASI.map((o) => ORMAN_YOGUNLUGU[o].toFixed(3)).join(', ')
+const N_ORTU = ORTU_SIRASI.length
 
 /** Değer gürültüsü: ortak dokudan tek okuma (bkz. gurultuDokusu.ts). */
 const GURULTU_GLSL = /* glsl */ `
@@ -97,14 +108,38 @@ uniform float uGece;
 `
 
 /**
- * Köşe nitelikleri `centroid` ile aktarılır: MSAA'da kısmen örtülen kenar pikselleri üçgenin dışındaki
- * piksel merkezinde değerlendirilir; yanmadı nöbetçisine (10.000 sa) dik sıçrayan varış zamanı orada
- * dışdeğerlenip sıfıra iniyor, yanık alanın dış kenarı tutuşma anından itibaren cephe gibi parlıyordu.
+ * Çevre arazisinin köşe nitelikleri (yalnız orman yoğunluğu ve su). Kare içindeki arazi bunları
+ * hücre dokusundan okur. `centroid`: MSAA'da kısmen örtülen kenar pikselleri üçgenin dışındaki
+ * piksel merkezinde değerlendirilir, değer dışdeğerlenir; centroid örnekleme bunu önler.
  */
-const DEGISKENLER = ['Toa', 'Yandi', 'Gercek', 'Olasilik', 'Firms', 'FirmsVar', 'Siddet', 'Orman', 'Su']
+export const CEVRE_NITELIKLERI = ['aOrman', 'aSu']
 
-/** Arazi örgüsünün taşıması gereken köşe nitelikleri (çevre arazisi bunları sabit değerle doldurur). */
-export const ARAZI_NITELIKLERI = DEGISKENLER.map((d) => `a${d}`)
+/**
+ * Kare içi: hücre dokusundan parça başına okuma. Varış zamanı dört komşudan bilineer; yanmayan
+ * komşusu varsa karıştırılmaz (en yakın hücre), yoksa cephe yanmayan hücreye doğru yayılırdı.
+ */
+const HUCRE_GLSL = /* glsl */ `
+uniform highp usampler2D uHucre;
+uniform vec2 uHucreBoyut;
+uniform vec3 uOrtuZemin[${N_ORTU}];
+const vec3 ORTU_TEMA[${N_ORTU}] = vec3[](${ORTU_TEMA_GLSL});
+const float ORMAN_YOG[${N_ORTU}] = float[](${ORMAN_YOG_GLSL});
+const uint YOK_K = 65535u;
+uvec4 hucreOku(ivec2 h) { return texelFetch(uHucre, clamp(h, ivec2(0), ivec2(uHucreBoyut) - 1), 0); }
+float zamanOku(uvec4 t, vec4 w) {
+  if (any(equal(t, uvec4(YOK_K)))) {
+    uint e = t.x; float m = w.x;
+    if (w.y > m) { m = w.y; e = t.y; }
+    if (w.z > m) { m = w.z; e = t.z; }
+    if (w.w > m) { e = t.w; }
+    return e == YOK_K ? -1.0 : float(e) / 60.0;
+  }
+  return dot(vec4(t), w) / 60.0;
+}
+vec4 bilineer(vec2 f) { return vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y); }
+float vToa; float vYandi; float vGercek; float vOlasilik; float vFirms; float vFirmsVar; float vSiddet;
+float vOrman; float vSu; vec3 vOrtuRengi;
+`
 
 const TEMATIK_GLSL = [
   rampaGlsl('rampaVaris', RAMPALAR.varis),
@@ -120,17 +155,30 @@ float suDalga(vec2 p, float t) {
 }
 `
 
-/** Arazi malzemesi için onBeforeCompile. */
-export function araziGolgelendirici(s: WebGLProgramParametersWithUniforms) {
+/** Kare dışı (çevre arazisi): hücre verisi yok; renk köşeden, orman ve su nitelikten. */
+const CEVRE_PARCA_GLSL = /* glsl */ `
+centroid varying float vOrman;
+centroid varying float vSu;
+const float vToa = ${YANMADI_SAAT.toFixed(1)}; const float vYandi = 0.0; const float vGercek = 0.0;
+const float vOlasilik = 0.0; const float vFirms = ${YANMADI_SAAT.toFixed(1)}; const float vFirmsVar = 0.0;
+const float vSiddet = 0.0; const vec3 vOrtuRengi = vec3(0.0);
+`
+
+/** Arazi malzemesi için onBeforeCompile: kare içi (hücre dokusu) ya da çevre (köşe nitelikleri). */
+export const araziGolgelendirici = (cevre: boolean) => (s: WebGLProgramParametersWithUniforms) => {
   Object.assign(s.uniforms, yanginUniformlari)
-  s.vertexShader = s.vertexShader
+  const tanim = cevre ? '#define CEVRE\n' : ''
+  s.vertexShader = tanim + s.vertexShader
     .replace(
       '#include <common>',
       `#include <common>
 ${UNIFORM_GLSL}
-${DEGISKENLER.map((d) => `attribute float a${d};\ncentroid varying float v${d};`).join('\n')}
-attribute vec3 aOrtuRengi;
-varying vec3 vOrtuRengi;
+#ifdef CEVRE
+attribute float aOrman;
+attribute float aSu;
+centroid varying float vOrman;
+centroid varying float vSu;
+#endif
 varying vec3 vDunya;
 varying float vEgim;
 varying float vGurultuY;`,
@@ -140,13 +188,15 @@ varying float vGurultuY;`,
       `#include <begin_vertex>
 vGurultuY = transformed.y;
 transformed.y *= uKabartma;
-${DEGISKENLER.map((d) => `v${d} = a${d};`).join(' ')}
-vOrtuRengi = aOrtuRengi;
+#ifdef CEVRE
+vOrman = aOrman;
+vSu = aSu;
+#endif
 vDunya = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vEgim = 1.0 - normal.y;`,
     )
 
-  s.fragmentShader = s.fragmentShader
+  s.fragmentShader = tanim + s.fragmentShader
     .replace(
       '#include <common>',
       `#include <common>
@@ -160,8 +210,11 @@ uniform vec2 uZeminAdim;
 uniform vec2 uSahneBoyu;
 uniform sampler2D uSuDoku;
 uniform float uSuVar;
-${DEGISKENLER.map((d) => `centroid varying float v${d};`).join('\n')}
-varying vec3 vOrtuRengi;
+#ifdef CEVRE
+${CEVRE_PARCA_GLSL}
+#else
+${HUCRE_GLSL}
+#endif
 varying vec3 vDunya;
 varying float vEgim;
 varying float vGurultuY;
@@ -177,7 +230,6 @@ vec2 np = yp + vec2(0.71, -0.53) * vGurultuY;
 float n1 = yGurultu(np * 9.0);
 float n2 = yGurultu(np * 33.0);
 float n3 = yGurultu(np * 90.0);
-vec3 renk = diffuseColor.rgb;
 
 // Işık, eğim ve eğrilik 30 m yükseklikten: sırtlar, dereler, yamaçlar mesh'in örgüsünden incedir.
 // Renk örtüden gelir; burada yalnızca ışığa ve şekle göre tonlanır.
@@ -194,13 +246,92 @@ vec2 zeminEgim = vec2(
 // 60 m ince oluklar, 150 m vadi ve sırt hatları.
 float h0 = zH(hUv);
 float c1 = 0.25 * (zH(hUv + vec2(2.0 * ad.x, 0.0)) + zH(hUv - vec2(2.0 * ad.x, 0.0)) + zH(hUv + vec2(0.0, 2.0 * ad.y)) + zH(hUv - vec2(0.0, 2.0 * ad.y))) - h0;
-float c2 = 0.25 * (zH(hUv + vec2(5.0 * ad.x, 0.0)) + zH(hUv - vec2(5.0 * ad.x, 0.0)) + zH(hUv + vec2(0.0, 5.0 * ad.y)) + zH(hUv - vec2(0.0, 5.0 * ad.y))) - h0;
+vec4 h5 = vec4(zH(hUv + vec2(5.0 * ad.x, 0.0)), zH(hUv - vec2(5.0 * ad.x, 0.0)), zH(hUv + vec2(0.0, 5.0 * ad.y)), zH(hUv - vec2(0.0, 5.0 * ad.y)));
+float c2 = 0.25 * (h5.x + h5.y + h5.z + h5.w) - h0;
 float oyuk = clamp((c1 * 1.4 + c2 * 0.45) / 14.0, -1.0, 1.0) * ince;
 
-// Arazi ayrıntısı: dik yamaçta katmanlı kaya
-float kaya = smoothstep(0.22, 0.42, vEgim + (n2 - 0.5) * 0.18);
+// Metre ölçeğinde ayrıntı gürültüsü (yakında zemin dokusu ve mikro kabartı); doku mipmap'i
+// uzakta ortalamaya indirir, titreşmez
+float d1 = yGurultu(np * 260.0);
+float d2 = yGurultu(np * 720.0);
+float d3 = yGurultu(np * 140.0);
+
+#ifdef CEVRE
+vec3 renk = diffuseColor.rgb;
+#else
+// Hücre değerleri (bükülmemiş): varış, FIRMS, yanık oranı, olasılık, şiddet
+vec2 hc = hUv * uHucreBoyut - 0.5;
+{
+  ivec2 i0 = ivec2(floor(hc));
+  vec4 w = bilineer(fract(hc));
+  uvec4 a = hucreOku(i0), b = hucreOku(i0 + ivec2(1, 0)), c = hucreOku(i0 + ivec2(0, 1)), d = hucreOku(i0 + ivec2(1, 1));
+  float t = zamanOku(uvec4(a.r, b.r, c.r, d.r), w);
+  vToa = t < 0.0 ? ${YANMADI_SAAT.toFixed(1)} : t;
+  vYandi = step(0.0, t);
+  float f = zamanOku(uvec4(a.g, b.g, c.g, d.g), w);
+  vFirms = f < 0.0 ? ${YANMADI_SAAT.toFixed(1)} : f;
+  vFirmsVar = step(0.0, f);
+  uvec4 ob = uvec4(a.b, b.b, c.b, d.b), oa = uvec4(a.a, b.a, c.a, d.a);
+  vGercek = dot(vec4(ob >> 8u), w) / 255.0;
+  vOlasilik = dot(vec4(oa & 255u), w) / 255.0;
+  vSiddet = dot(vec4(oa >> 8u), w) / 255.0;
+}
+// Örtü: sınırlar iki ölçekli gürültüyle bükülür ve keskinleşir; kaba ızgaranın kareleri ve
+// bulanık geçişleri yerine doğal kıyılı lekeler. Keskinlik piksel başına düşen hücreye göre:
+// uzakta yumuşak (titreşmesin), yakında net.
+vec3 renk;
+{
+  vec2 bk = vec2(dFbm(np * 4.5), dFbm(np * 4.5 + 37.0)) - 0.5;
+  vec2 bi = vec2(yGurultu(np * 48.0), yGurultu(np * 48.0 + 11.0)) - 0.5;
+  vec2 hb = hc + bk * 1.4 + bi * 0.4;
+  ivec2 i0 = ivec2(floor(hb));
+  uvec4 k = uvec4(hucreOku(i0).b, hucreOku(i0 + ivec2(1, 0)).b, hucreOku(i0 + ivec2(0, 1)).b, hucreOku(i0 + ivec2(1, 1)).b) & 255u;
+  float kes = clamp(0.7 / max(length(fwidth(hc)), 1e-4), 1.0, 9.0);
+  // Hücre başına farklı ince titreşim: sınır düz bir çizgi değil, taneli bir geçiş olur
+  vec4 w = pow(bilineer(fract(hb)) * (0.7 + 0.6 * vec4(d1, d2, d3, n3)), vec4(kes));
+  w /= dot(w, vec4(1.0));
+  vec3 taban = uOrtuZemin[k.x] * w.x + uOrtuZemin[k.y] * w.y + uOrtuZemin[k.z] * w.z + uOrtuZemin[k.w] * w.w;
+  vOrtuRengi = ORTU_TEMA[k.x] * w.x + ORTU_TEMA[k.y] * w.y + ORTU_TEMA[k.z] * w.z + ORTU_TEMA[k.w] * w.w;
+  vOrman = dot(vec4(ORMAN_YOG[k.x], ORMAN_YOG[k.y], ORMAN_YOG[k.z], ORMAN_YOG[k.w]), w);
+  vSu = 0.0;
+  // Yükseklik ve çukurluğa göre ton (eskiden köşe renginde): yükseklerde açık kahve, vadide koyu.
+  // Dik yamaç kayası burada geniş bir yumuşak leke olarak değil, aşağıda keskin kenarlı boyanır.
+  float hM = mix(vGurultuY * 500.0, h0, uZeminVar);
+  float cuk = 0.25 * (zH(hUv + vec2(15.0 * ad.x, 0.0)) + zH(hUv - vec2(15.0 * ad.x, 0.0)) + zH(hUv + vec2(0.0, 15.0 * ad.y)) + zH(hUv - vec2(0.0, 15.0 * ad.y))) - h0;
+  taban = mix(taban, ${renkGlsl('#b39a72')}, clamp((hM - 800.0) / 1200.0, 0.0, 1.0) * 0.5);
+  renk = taban * (1.0 - clamp(cuk * uZeminVar / 120.0, -0.18, 0.3));
+  // Lekelerin içi düz boya gibi durmasın: 10–30 m ölçekte parlaklık ve ton oynar
+  renk *= (0.86 + 0.28 * n2) * mix(vec3(1.0), vec3(1.06, 0.98, 0.9), n3);
+}
+
+// Yakın ayrıntı, örtüye göre. Orman altı: tac lekeleri (yeşil) ile iğne döküntüsü (kahve);
+// maki: kızıl toprakta küçük çalı kümeleri; açık alan: ot ve taşlık benekleri.
+{
+  float fOrman = smoothstep(0.75, 1.0, vOrman);
+  float fMaki = (1.0 - fOrman) * smoothstep(0.3, 0.55, vOrman);
+  float fAcik = 1.0 - fOrman - fMaki;
+  float tac = smoothstep(0.42, 0.62, d3 * 0.7 + d1 * 0.3);
+  vec3 orman = mix(renk * vec3(1.08, 0.95, 0.8), renk * vec3(0.78, 1.0, 0.72), tac) * (0.88 + 0.24 * d2);
+  float cali = smoothstep(0.55, 0.7, d1 * 0.75 + d2 * 0.25);
+  vec3 maki = mix(renk * (0.92 + 0.16 * d2), renk * vec3(0.62, 0.78, 0.5), cali);
+  float tas = smoothstep(0.72, 0.85, d2);
+  vec3 acikR = renk * (0.8 + 0.3 * d1 + 0.14 * d3) * mix(vec3(1.0), vec3(1.12, 1.1, 1.05), tas);
+  renk = orman * fOrman + maki * fMaki + acikR * fAcik;
+  // Taneli yüzey: küçük çukur ve tümsekler (kabartıyla aynı gürültü) her örtüde koyu/açık benek
+  renk *= 0.8 + 0.4 * (d3 * 0.5 + d1 * 0.3 + d2 * 0.2);
+}
+#endif
+
+// Arazi ayrıntısı: dik yamaçta katmanlı kaya. Eğim 30 m yükseklikten (örgünün 75 m normali
+// kayayı bulanık şeritlere yayıyordu); sahne abartısıyla aynı ölçekte
+float egimInce = 1.0 - inversesqrt(1.0 + dot(zeminEgim, zeminEgim) * 4.0);
+float egimK = mix(vEgim, egimInce, ince);
+// Kaya parçalı ve keskin kenarlı: eğim yalnız olasılığı verir, sınırı ince gürültü çizer (dar eşik)
+float kayaAlan = egimK + (n2 - 0.5) * 0.14 + (n3 - 0.5) * 0.12 + (d3 - 0.5) * 0.1;
+float kayaW = max(fwidth(kayaAlan), 0.012);
+float kaya = smoothstep(0.32 - kayaW, 0.32 + kayaW, kayaAlan);
 float katman = 0.92 + 0.08 * sin(vGurultuY * 80.0 + n1 * 14.0 + n2 * 6.0);
-renk = mix(renk, vec3(0.5, 0.44, 0.36) * katman * (0.85 + 0.3 * n3), kaya * 0.4);
+renk = mix(renk, vec3(0.5, 0.44, 0.36) * katman * (0.7 + 0.35 * n3 + 0.25 * d1), kaya * 0.55);
 
 // Açık alan (ot, tarla, seyrek maki): güneşe bakan yamaç ve sırtta kuru altın sarısı, gölgeli
 // yamaçta serin ve koyu. Yönelim 30 m yamacın güneşe düz zeminden ne kadar fazla baktığıdır.
@@ -221,6 +352,9 @@ renk *= (1.0 - 0.15 * ormanGolge) * (1.0 - 0.15 * dokuntu);
 // Su: durgun, koyu ve soluk mavi yeşil; kıyı süzgeçli maskenin 0,5 eş çizgisi (piksel basamağı yok)
 float icKare = uSuVar * step(0.0, min(min(hUv.x, hUv.y), min(1.0 - hUv.x, 1.0 - hUv.y)));
 float suDeger = mix(vSu, texture2D(uSuDoku, hUv).r, icKare);
+// Kıyı: süzgeçli maske kaba ızgaradan yuvarlak lekeler verir; yalnız 0,5 eş çizgisinin yakınında
+// üç ölçekli gürültüyle bükülür, kıyı yakından girintili çıkıntılı ve keskin okunur
+suDeger += ((n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.14 + (d3 - 0.5) * 0.08) * 4.0 * suDeger * (1.0 - suDeger) * icKare;
 float suW = max(fwidth(suDeger) * 0.75, 0.015);
 float suM = smoothstep(0.5 - suW, 0.5 + suW, suDeger);
 float suDerin = smoothstep(0.6, 1.0, suDeger);
@@ -318,7 +452,7 @@ roughnessFactor = mix(roughnessFactor, 0.5, suM);`,
 // Su dalgaları ve kara mikro kabartısı: yükseklik alanının ekran türevlerinden normal bozma
 // (Mikkelsen 2010, three.js bumpmap ile aynı yöntem); ek gürültü okuması gerekmez.
 {
-  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.00025 * suM : 0.0) + (n2 * 0.7 + n3 * 0.3) * (0.0016 + 0.003 * vOrman) * (1.0 - suM);
+  float kabarti = (suM > 0.01 ? suDalga(yp, uZaman) * 0.00025 * suM : 0.0) + ((n2 * 0.7 + n3 * 0.3) * (0.0016 + 0.003 * vOrman) + (d3 * 1.6 + d1 * 0.8 + d2 * 0.35) * 0.0011 * (1.0 + 1.5 * kaya)) * (1.0 - suM);
   vec3 sx = dFdx(-vViewPosition);
   vec3 sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal);

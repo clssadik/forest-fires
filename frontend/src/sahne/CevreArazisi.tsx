@@ -4,7 +4,6 @@ import { yumusakBasamak } from '../model/gurultu'
 import { sahneY, type OlayVerisi } from '../olay/veri'
 import { AraziMalzemesi, ORTU_RENGI, zeminRengi } from './Arazi'
 import type { Cevre, CevreOrgusu } from './cevre'
-import { ARAZI_NITELIKLERI, YANMADI_SAAT } from './yanginMalzemesi'
 
 /**
  * Karenin dışındaki sahte çevre arazisi (yalnızca görünüm). Örgü kenarda gerçek arazinin
@@ -139,12 +138,6 @@ function orguKur(veri: OlayVerisi, cevre: Cevre, orgu: CevreOrgusu, etekAlti: nu
   g.setAttribute('position', new BufferAttribute(konum, 3))
   g.setAttribute('normal', new BufferAttribute(normal, 3))
   g.setAttribute('color', new BufferAttribute(renk, 3))
-  const sabit = (deger: number) => new BufferAttribute(new Float32Array(n).fill(deger), 1)
-  for (const ad of ARAZI_NITELIKLERI) {
-    if (ad === 'aToa' || ad === 'aFirms') g.setAttribute(ad, sabit(YANMADI_SAAT))
-    else g.setAttribute(ad, sabit(0))
-  }
-  g.setAttribute('aOrtuRengi', new BufferAttribute(new Float32Array(n * 3), 3))
   g.setAttribute('aOrman', new BufferAttribute(ormanDizi, 1))
   g.setAttribute('aSu', new BufferAttribute(suDizi, 1))
   g.computeBoundingSphere()
