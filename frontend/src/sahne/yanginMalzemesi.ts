@@ -353,11 +353,11 @@ totalEmissiveRadiance += renk * vec3(1.0, 0.42, 0.14) * atesIsigi * (0.45 + 1.6 
 
 /**
  * Ağaç malzemesi (örneklenmiş çam, maki, servi) için onBeforeCompile. Geometri `aTac` taşır
- * (yaprak/dal 1, gövde 0). Ağaçlar rüzgârda salınır; yangın gelince tacı alev alır, sonra
+ * (yaprak/dal 1, gövde 0). Yangın gelince tacı alev alır, sonra
  * kömürleşip küçülür, gövdesi bir süre kor halinde kalır.
  */
 /**
- * Ağaç köşe gölgelendiricisi (yanınca alçalma ve çökme, salınım, 2B'de basıklık). Hem renk hem
+ * Ağaç köşe gölgelendiricisi (yanınca alçalma ve çökme, 2B'de basıklık). Hem renk hem
  * gölge derinliği malzemesi bunu kullanır: gölge, çizilen ağaçla aynı biçimde düşer.
  */
 function agacKoseleri(s: WebGLProgramParametersWithUniforms) {
@@ -391,10 +391,7 @@ float yanik = uYayilim * smoothstep(0.1, 1.5, vYas);
 // Yanmış ağaçlar alçalır (yanık yamaç siyah çubuk tarağına dönmesin); yarısına yakını tümden çöker
 float cokme = step(fract(sin(vFaz * 0.0137) * 43758.5453), 0.45);
 transformed.xz *= mix(1.0, (1.0 - 0.7 * aTac) * (1.0 - cokme), yanik);
-transformed.y *= mix(1.0, 0.4 * (1.0 - cokme), yanik);
-// Rüzgârda salınım: tepeye doğru artar (karesel)
-float sal = 0.75 + 0.25 * sin(uZaman * 1.7 + vFaz) + 0.12 * sin(uZaman * 4.3 + vFaz * 1.7);
-transformed.xz += uRuzgar * sal * transformed.y * transformed.y * 1.4 * (1.0 - yanik * 0.7);`,
+transformed.y *= mix(1.0, 0.4 * (1.0 - cokme), yanik);`,
     )
     .replace(
       '#include <project_vertex>',

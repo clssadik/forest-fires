@@ -21,7 +21,7 @@ import { araziSikligi, golgePayi, korulukCarpani, tonIndeksi, TONLAR, vadiDegeri
 import type { Cevre } from './cevre'
 import { agacGolgeDerinligi, agacGolgelendirici, YANMADI_SAAT } from './yanginMalzemesi'
 
-/** Gölge geçişi de yanma, salınım ve 2B basıklığını uygulasın (yoksa yanmış ağaçlar tam boy gölge düşürür). */
+/** Gölge geçişi de yanma ve 2B basıklığını uygulasın (yoksa yanmış ağaçlar tam boy gölge düşürür). */
 const AGAC_DERINLIK = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
 AGAC_DERINLIK.onBeforeCompile = agacGolgeDerinligi
 AGAC_DERINLIK.customProgramCacheKey = () => 'agac-derinlik'
@@ -396,7 +396,7 @@ function AgacKumesi({
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     mesh.geometry.setAttribute('aToa', new InstancedBufferAttribute(new Float32Array(toa), 1))
     mesh.computeBoundingSphere()
-    // Salınım ve kabartma için pay
+    // Kabartma için pay
     mesh.boundingSphere?.expandByPoint(
       mesh.boundingSphere.center.clone().add(new Vector3(0, mesh.boundingSphere.radius * 0.1 + 0.3, 0)),
     )
