@@ -27,8 +27,8 @@ import { araziGolgelendirici, yanginUniformlari as U } from './yanginMalzemesi'
  */
 export const ORTU_RENGI: Record<OrtuSinifi, Color> = {
   diger: new Color('#a48f6c'),
-  orman: new Color('#4b5232'),
-  maki: new Color('#86673f'),
+  orman: new Color('#a88a5e'),
+  maki: new Color('#a58055'),
   ot: new Color('#b8985a'),
   tarim: new Color('#b08a57'),
   su: new Color('#2c4a4c'),
