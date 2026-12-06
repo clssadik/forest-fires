@@ -18,31 +18,39 @@ import json
 import math
 import threading
 import time
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-import rasterio
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, Response
 
-from orman import __version__, olay
+from orman import __version__
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
-from orman.dogrulama.calistir import (
-    BUYUME_SAATLERI,
-    DENEYLER,
-    GUNCEL_MODEL,
-    DeneyOrtami,
-    model_deneyi,
-)
-from orman.dogrulama.olcutler import buyume_egrisi
-from orman.model.calistir import yaz_raster
-from orman.senaryo import Senaryo
-from orman.veri.bolge_paketi import SENARYOLAR
+from orman.model.parametreler import GUNCEL_MODEL, V1
+from orman.senaryo import MANAVGAT_2021, MARMARIS_2022, Senaryo
+from orman.statik import statik_bagla
+
+SENARYOLAR = {s.ad: s for s in (MANAVGAT_2021, MARMARIS_2022)}
+_YOK = np.iinfo(np.uint16).max
+_ONBELLEK_SURUM = 1
+
+
+@dataclass
+class _OlayPaketi:
+    bilgi: dict
+    bantlar: dict[str, np.ndarray]
+
+
+def _dakika_kodla(dakika: np.ndarray) -> np.ndarray:
+    sonuc = np.full(dakika.shape, _YOK, dtype=np.uint16)
+    var = np.isfinite(dakika)
+    sonuc[var] = np.clip(np.round(dakika[var]), 0, _YOK - 1)
+    return sonuc
 
 app = FastAPI(title="Orman Yangını Yayılım API", version=__version__)
 
@@ -75,10 +83,11 @@ def _senaryo(ad: str) -> Senaryo:
     return SENARYOLAR[ad]
 
 
-@lru_cache(maxsize=2)
-def _ortam(ad: str) -> DeneyOrtami:
-    """Paket, referans, arazi, rüzgâr; ilk istekte bir kez yüklenir (birkaç saniye)."""
-    return DeneyOrtami.hazirla(SENARYOLAR[ad])
+def _ortam(ad: str, *, numba_isit: bool = True):
+    """Paket, referans, arazi, rüzgâr; gerektiğinde yüklenir (RAM'de tutulmaz)."""
+    from orman.dogrulama.calistir import DeneyOrtami
+
+    return DeneyOrtami.hazirla(SENARYOLAR[ad], numba_isit=numba_isit)
 
 
 def _baseline_ozeti(ad: str) -> dict | None:
@@ -172,10 +181,9 @@ def _onbellek_guncel(d: Path, senaryo: Senaryo) -> bool:
         kayit = json.loads((d / "sonuc.json").read_text())
     except (OSError, json.JSONDecodeError):
         return False
-    _, parametreler = DENEYLER[GUNCEL_MODEL]
     return (
         kayit.get("model") == GUNCEL_MODEL
-        and kayit.get("parametreler") == _parametre_sozlugu(parametreler)
+        and kayit.get("parametreler") == _parametre_sozlugu(V1)
         and kayit.get("senaryo_imzasi") == _senaryo_imzasi(senaryo)
     )
 
@@ -186,6 +194,10 @@ def _simulasyon_calistir(ad: str, calisma: int = 20) -> dict:
     if not _simulasyon_kilidi.acquire(blocking=False):
         raise HTTPException(409, "Bir simülasyon zaten çalışıyor.")
     try:
+        from orman.dogrulama.calistir import BUYUME_SAATLERI, DENEYLER, model_deneyi
+        from orman.dogrulama.olcutler import buyume_egrisi
+        from orman.model.calistir import yaz_raster
+
         ortam = _ortam(ad)
         baslangic = time.perf_counter()
         aciklama, parametreler = DENEYLER[GUNCEL_MODEL]
@@ -219,16 +231,62 @@ def _simulasyon_calistir(ad: str, calisma: int = 20) -> dict:
         _simulasyon_kilidi.release()
 
 
+def _olay_onbellek_oku(d: Path, surum: tuple[float, float, float]) -> _OlayPaketi | None:
+    """Diskteki kaba `OlayPaketi` önbelleği güncelse tam çözünürlüklü rasterları açmadan yükler."""
+    json_yol = d / "olay_paketi.json"
+    npz_yol = d / "olay_paketi.npz"
+    if not (json_yol.is_file() and npz_yol.is_file()):
+        return None
+    try:
+        veri = json.loads(json_yol.read_text())
+        if veri.get("bicim") != _ONBELLEK_SURUM or veri.get("surum") != list(surum):
+            return None
+        with np.load(npz_yol) as arsiv:
+            if not all(b in arsiv.files for b in OLAY_BANTLARI):
+                return None
+            bantlar = {b: np.array(arsiv[b]) for b in OLAY_BANTLARI}
+        return _OlayPaketi(bilgi=veri["bilgi"], bantlar=bantlar)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        return None
+
+
+def _olay_onbellek_yaz(d: Path, surum: tuple[float, float, float], paket) -> None:
+    """Kaba `OlayPaketi`'ni sonraki açılışlarda doğrudan okunmak üzere diske yazar."""
+    if not all(b in paket.bantlar for b in OLAY_BANTLARI):
+        return
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        np.savez(d / "olay_paketi.npz", **{b: paket.bantlar[b] for b in OLAY_BANTLARI})
+        (d / "olay_paketi.json").write_text(
+            json.dumps(
+                {"bicim": _ONBELLEK_SURUM, "surum": list(surum), "bilgi": paket.bilgi},
+                ensure_ascii=False,
+            )
+        )
+    except OSError:
+        pass
+
+
 @lru_cache(maxsize=2)
-def _olay_paketi(ad: str, surum: tuple[float, float, float]) -> olay.OlayPaketi:
+def _olay_paketi(ad: str, surum: tuple[float, float, float]):
     """`surum`: (model_toa, sonuc, rapor) zamanları; yeni simülasyon veya raporda paket yenilenir."""
     d = _web_dizini(ad)
+    if (onbellek := _olay_onbellek_oku(d, surum)) is not None:
+        return onbellek
+    import rasterio
+
+    from orman import olay
+
     with rasterio.open(d / "model_toa.tif") as ds:
         toa = ds.read(1)
     with rasterio.open(d / "model_olasilik.tif") as ds:
         olasilik = ds.read(1)
     kayit = json.loads((d / "sonuc.json").read_text())
-    return olay.olay_paketi(_ortam(ad), toa, olasilik, _model_ozeti(kayit, _baseline_ozeti(ad)))
+    paket = olay.olay_paketi(
+        _ortam(ad, numba_isit=False), toa, olasilik, _model_ozeti(kayit, _baseline_ozeti(ad))
+    )
+    _olay_onbellek_yaz(d, surum, paket)
+    return paket
 
 
 def _model_ozeti(kayit: dict, baseline: dict | None) -> dict:
@@ -276,7 +334,7 @@ def _model_ozeti(kayit: dict, baseline: dict | None) -> dict:
     }
 
 
-def _guncel_olay_paketi(ad: str) -> olay.OlayPaketi:
+def _guncel_olay_paketi(ad: str):
     senaryo = _senaryo(ad)
     d = _web_dizini(ad)
     if not _onbellek_guncel(d, senaryo):
@@ -304,7 +362,7 @@ def olay_bandi(ad: str, bant: str) -> Response:
         raise HTTPException(404, f"Bilinmeyen bant: {bant}")
     veri = _guncel_olay_paketi(ad).bantlar[bant]
     if bant in ("model_toa", "firms_toa"):
-        veri = olay.dakika_kodla(veri)
+        veri = _dakika_kodla(veri)
     elif bant in ("gercek", "olasilik", "siddet"):
         veri = np.round(np.nan_to_num(veri, nan=0.0) * 255).astype(np.uint8)
     elif bant == "yukseklik":
@@ -318,3 +376,6 @@ def olay_bandi(ad: str, bant: str) -> Response:
             "X-Yukseklik": str(veri.shape[0]),
         },
     )
+
+
+statik_bagla(app)

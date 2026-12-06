@@ -67,6 +67,15 @@ def test_olay_ilk_istekte_simulasyonu_calistirir(tmp_path, monkeypatch):
         assert yanan.size > 0 and yanan.max() <= 159 * 60
 
         assert client.get(f"/api/yanginlar/{AD}/sahne/yok.bin").status_code == 404
+
+        # Diskteki önbellekten yeniden yüklerken Numba ısınması (`yayilim`) çalışmamalı.
+        from orman.dogrulama import calistir
+
+        api._olay_paketi.cache_clear()
+        monkeypatch.setattr(
+            calistir, "yayilim", lambda *a, **kw: pytest.fail("önbellekli olay yayilim çağırmamalı")
+        )
+        assert client.get(f"/api/yanginlar/{AD}/olay").status_code == 200
     finally:
         api._olay_paketi.cache_clear()
 
@@ -90,3 +99,85 @@ def test_onbellek_parametre_veya_senaryo_degisince_gecersizlesir(tmp_path):
     assert not api._onbellek_guncel(d, senaryo)
     assert api._sonlu(float("nan")) is None
     assert api._sonlu(1.5) == 1.5
+
+
+def test_ortam_onbellekte_tutulmaz_ve_olay_paketi_numba_isitmaz(tmp_path, monkeypatch):
+    assert not hasattr(api._ortam, "cache_info")
+
+    d = tmp_path / AD
+    d.mkdir()
+    _, parametreler = DENEYLER[GUNCEL_MODEL]
+    (d / "sonuc.json").write_text(
+        json.dumps(
+            {
+                "model": GUNCEL_MODEL,
+                "aciklama": "Model v1",
+                "calisma_sayisi": 2,
+                "parametreler": api._parametre_sozlugu(parametreler),
+                "olcutler": {
+                    "esit_alan": {
+                        "dogru_ha": 1.0,
+                        "yanlis_alarm_ha": 0.0,
+                        "kacirilan_ha": 0.0,
+                        "iou": 1.0,
+                        "dice": 1.0,
+                        "kappa": 1.0,
+                    },
+                    "esit_alan_esik": 10.0,
+                },
+            }
+        )
+    )
+
+    class _SahteRaster:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, _):
+            return np.zeros((2, 2), dtype=np.float32)
+
+    cagrilar = []
+
+    def sahte_hazirla(senaryo, *, numba_isit=True):
+        cagrilar.append((senaryo.ad, numba_isit))
+        return object()
+
+    import rasterio
+    from orman.dogrulama import calistir
+
+    monkeypatch.setattr(api, "_web_dizini", lambda ad: tmp_path / ad)
+    monkeypatch.setattr(api, "_baseline_ozeti", lambda ad: None)
+    monkeypatch.setattr(rasterio, "open", lambda yol: _SahteRaster())
+    monkeypatch.setattr(
+        calistir.DeneyOrtami, "hazirla", classmethod(lambda cls, s, **kw: sahte_hazirla(s, **kw))
+    )
+    sahte_bantlar = {b: np.zeros((2, 2), dtype=np.float32) for b in api.OLAY_BANTLARI}
+    monkeypatch.setattr(
+        olay,
+        "olay_paketi",
+        lambda ortam, toa, olasilik, ozet: olay.OlayPaketi({"ad": AD}, sahte_bantlar),
+    )
+    api._olay_paketi.cache_clear()
+    try:
+        paket = api._olay_paketi(AD, (1.0, 1.0, 0.0))
+        assert paket.bilgi["ad"] == AD
+        assert cagrilar == [(AD, False)]
+        assert (d / "olay_paketi.json").is_file()
+        assert (d / "olay_paketi.npz").is_file()
+
+        # Aynı sürümle RAM önbelleği temizlense bile diskten okunmalı (_ortam çağrılmamalı).
+        api._olay_paketi.cache_clear()
+        paket2 = api._olay_paketi(AD, (1.0, 1.0, 0.0))
+        assert paket2.bilgi["ad"] == AD
+        assert set(paket2.bantlar) == set(api.OLAY_BANTLARI)
+        assert cagrilar == [(AD, False)]
+
+        # Sürüm değişince disk önbelleği geçersizleşip yeniden üretilmeli.
+        api._olay_paketi.cache_clear()
+        api._olay_paketi(AD, (2.0, 1.0, 0.0))
+        assert cagrilar == [(AD, False), (AD, False)]
+    finally:
+        api._olay_paketi.cache_clear()

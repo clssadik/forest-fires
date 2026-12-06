@@ -93,7 +93,7 @@ class DeneyOrtami:
         return self.tutusmalar or [self.tutusma]
 
     @classmethod
-    def hazirla(cls, senaryo: Senaryo) -> "DeneyOrtami":
+    def hazirla(cls, senaryo: Senaryo, *, numba_isit: bool = True) -> "DeneyOrtami":
         paket = yukle(senaryo)
         ortam = cls(
             paket=paket,
@@ -103,7 +103,8 @@ class DeneyOrtami:
             tutusma=tutusma_hucresi(paket),
             tutusmalar=tutusma_hucreleri(paket),
         )
-        yayilim(ortam.arazi, ortam.ruzgar, [ortam.tutusma], V1, 0, 1.0)  # Numba derlemesi
+        if numba_isit:
+            yayilim(ortam.arazi, ortam.ruzgar, [ortam.tutusma], V1, 0, 1.0)  # Numba derlemesi
         return ortam
 
 
