@@ -1,47 +1,58 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, MeshBasicMaterial } from 'three'
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
+  DynamicDrawUsage,
+  Mesh,
+  MeshBasicMaterial,
+  OrthographicCamera,
+  PerspectiveCamera,
+} from 'three'
 import { useZaman } from '../durum/zaman'
 import { rastgeleUreteci } from '../model/gurultu'
 import type { OlayVerisi } from '../olay/veri'
 import { yanginUniformlari } from './yanginMalzemesi'
 
 /**
- * Rüzgâr katmanı: arazinin üzerinde rüzgâr yönünde yavaşça süzülen az sayıda uzun, yumuşak
- * akım şeridi. Yön ve hız global zamanda tutuşma noktasındaki saatlik rüzgârdan gelir
- * (hava verisi ~25 km çözünürlüklü; bölge içinde değişim küçük). Şeritler hafifçe kıvrılsın
- * diye yöne yavaş değişen küçük bir uzamsal sapma eklenir; bu yalnızca görseldir.
+ * Rüzgâr katmanı: arazinin üzerinde rüzgâr yönünde akan, uzun ve yumuşak akım şeritleri
+ * (kullanıcının seçtiği taslak, 2026-12-07). Yön ve hız global zamanda tutuşma noktasındaki
+ * saatlik rüzgârdan gelir (hava verisi ~25 km çözünürlüklü; bölge içinde değişim küçük).
+ * Şeritler kıvrılsın diye yöne yavaş değişen bir uzamsal sapma eklenir; yalnızca görseldir.
+ *
+ * Bütün ölçüler taslaktan alındı ve haritanın kısa kenarına (L) oranlandı: şerit L'nin
+ * üçte biri uzunluğunda, saniyede L'nin ~%4,5'i kadar akıyor, ~3,5 sn yaşıyor. Kalınlık
+ * ekranda sabit piksel: her karede kameraya göre dünya genişliğine çevrilir; yoksa
+ * yakınlaşınca şeritler kalın bantlara dönüyordu.
  *
  * Her şerit, başından geriye doğru alan boyunca izlenen bir izdir; her noktası araziden
- * yükseklik alır, böylece sırtları ve vadileri izler. WebGL çizgileri hep 1 piksel olduğu
- * için şerit, yatay düzlemde ince bir dörtgen dizisidir. İki ucu ve doğuşu ile ölümü
- * yumuşakça söner. Kısa, hızlı, parlak başlı çizgiler kıvrık kuyruklu bir şekle ve karada
- * yağmura benziyordu; bu yüzden şeritler uzun, yavaş ve seyrek.
+ * yükseklik alır, böylece sırtları ve vadileri izler. İki ucu ve doğuşu ile ölümü söner.
  */
 
-/** km² başına şerit. */
-const KM2_BASINA = 0.022
+/** Haritanın L × L alanı başına şerit sayısı. */
+const L2_BASINA = 36
 /** Şerit başına nokta sayısı. */
-const NOKTA = 64
-/** Şerit uzunluğu (km). */
-const UZUNLUK = 10
+const NOKTA = 40
+/** Şerit uzunluğu (L cinsinden). */
+const UZUNLUK_L = 0.36
+/** Akış hızı (L/sn), 20 km/sa rüzgârda. */
+const HIZ_L = 0.045
+/** Şerit ömrü (sn). */
+const OMUR = 3.3
+/** Ekranda şerit kalınlığı (piksel). */
+const KALINLIK_PX = 1.6
 /** Arazinin üstündeki yükseklik (km); ağaç tepelerinin (görünür boy ~70-110 m) üstünde kalsın. */
 const ZEMIN_USTU = 0.1
 /** Şeridin en yüksek opaklığı. */
-const OPAKLIK = 0.7
+const OPAKLIK = 0.6
 /** Hafif mavimsi beyaz. */
 const RENK = [0.86, 0.92, 1] as const
 
 interface Serit {
   x: number
   z: number
-  omur: number
   yas: number
-}
-
-/** Rüzgâr yönüne eklenen yavaş uzamsal sapma (radyan); şeritleri yumuşakça kıvırır. */
-function sapma(x: number, z: number, t: number) {
-  return 0.3 * Math.sin(x * 0.22 + z * 0.1 + t * 0.02) + 0.12 * Math.cos(z * 0.27 - x * 0.09 - t * 0.015)
 }
 
 export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: number }) {
@@ -49,9 +60,8 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
     () => ({ x0: -veri.genislikKm / 2, x1: veri.genislikKm / 2, z0: -veri.yukseklikKm / 2, z1: veri.yukseklikKm / 2 }),
     [veri],
   )
-  const ADET = Math.max(Math.round(KM2_BASINA * veri.genislikKm * veri.yukseklikKm), 1)
-  /** Şerit yarı genişliği (km); büyük karede uzaktan bakıldığı için biraz kalınlaşır. */
-  const yariGenislik = Math.max(0.025, Math.max(veri.genislikKm, veri.yukseklikKm) * 0.0009)
+  const L = Math.min(veri.genislikKm, veri.yukseklikKm)
+  const ADET = Math.max(Math.round((L2_BASINA * veri.genislikKm * veri.yukseklikKm) / (L * L)), 1)
   const ref = useRef<Mesh>(null)
   const r = useMemo(() => rastgeleUreteci(5), [])
 
@@ -94,28 +104,40 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
   const seritler = useRef<Serit[] | null>(null)
   const izX = useMemo(() => new Float32Array(NOKTA), [])
   const izZ = useMemo(() => new Float32Array(NOKTA), [])
+  const izY = useMemo(() => new Float32Array(NOKTA), [])
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera, size }, dt) => {
     const mesh = ref.current
     if (!mesh || !mesh.visible) return
     const h = veri.hava(useZaman.getState().t)
     // Rüzgârın estiği yön = geldiği yön + 180°
     const yon = ((h.ruzgarYonu + 180) * Math.PI) / 180
-    const hiz = 0.1 + h.ruzgarKmSa * 0.012 // km/s (sahne), görsel ölçek
+    const hiz = HIZ_L * L * Math.min(Math.max(h.ruzgarKmSa / 20, 0.5), 2) // km/sn (sahne)
     const kabartma = yanginUniformlari.uKabartma.value
     const t = clock.elapsedTime
     const adim = Math.min(dt, 0.05)
-    const ds = UZUNLUK / (NOKTA - 1)
+    const ds = (UZUNLUK_L * L) / (NOKTA - 1)
+    // Taslaktaki kıvrım: dalga boyu L'ye oranlı, zamanla yavaşça kayar
+    const f = 4 / L
+    const alan = (x: number, z: number) => yon + 0.25 * Math.sin(x * f + z * f * 0.66 + t * 0.4)
+
+    // Ekranda sabit kalınlık için piksel başına dünya uzunluğu (km)
+    const orto = camera instanceof OrthographicCamera
+    const ortoKmPx = orto ? 1 / camera.zoom : 0
+    const tanYari = camera instanceof PerspectiveCamera ? Math.tan((camera.fov * Math.PI) / 360) : 0
+    const kx = camera.position.x
+    const ky = camera.position.y
+    const kz = camera.position.z
+
     const yeni = (p: Serit) => {
       p.x = bolge.x0 + r() * (bolge.x1 - bolge.x0)
       p.z = bolge.z0 + r() * (bolge.z1 - bolge.z0)
       p.yas = 0
-      p.omur = 12 + r() * 8
     }
     seritler.current ??= Array.from({ length: ADET }, () => {
-      const p = { x: 0, z: 0, omur: 0, yas: 0 }
+      const p = { x: 0, z: 0, yas: 0 }
       yeni(p)
-      p.yas = r() * p.omur
+      p.yas = r() * OMUR
       return p
     })
     let v = 0
@@ -123,19 +145,20 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
     for (let i = 0; i < ADET; i++) {
       const p = seritler.current[i]
       p.yas += adim
-      if (p.yas > p.omur) yeni(p)
-      const a0 = yon + sapma(p.x, p.z, t)
+      if (p.yas > OMUR) yeni(p)
+      const a0 = alan(p.x, p.z)
       p.x += Math.sin(a0) * hiz * adim
       p.z += -Math.cos(a0) * hiz * adim
       // Baştan geriye iz: alan boyunca ters yönde adımlar
       izX[0] = p.x
       izZ[0] = p.z
       for (let k = 1; k < NOKTA; k++) {
-        const a = yon + sapma(izX[k - 1], izZ[k - 1], t)
+        const a = alan(izX[k - 1], izZ[k - 1])
         izX[k] = izX[k - 1] - Math.sin(a) * ds
         izZ[k] = izZ[k - 1] + Math.cos(a) * ds
       }
-      const omurParlaklik = Math.sin((p.yas / p.omur) * Math.PI) * opaklik * OPAKLIK
+      for (let k = 0; k < NOKTA; k++) izY[k] = veri.araziY(izX[k], izZ[k]) * kabartma + ZEMIN_USTU
+      const omurParlaklik = Math.sin((p.yas / OMUR) * Math.PI) * opaklik * OPAKLIK
       for (let k = 0; k < NOKTA; k++) {
         // Şeride dik yatay yön: komşu noktalar arasındaki doğrultudan
         const k0 = Math.max(k - 1, 0)
@@ -143,19 +166,19 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
         const tx = izX[k1] - izX[k0]
         const tz = izZ[k1] - izZ[k0]
         const u = Math.hypot(tx, tz) || 1
-        const s = Math.sin((k / (NOKTA - 1)) * Math.PI)
-        // Uçlar hem sönük hem ince: şerit iğ biçiminde
-        const w = yariGenislik * (0.35 + 0.65 * s)
+        const kmPx = orto
+          ? ortoKmPx
+          : (2 * Math.hypot(izX[k] - kx, izY[k] - ky, izZ[k] - kz) * tanYari) / size.height
+        const w = (KALINLIK_PX / 2) * kmPx
         const nx = (-tz / u) * w
         const nz = (tx / u) * w
-        const y = veri.araziY(izX[k], izZ[k]) * kabartma + ZEMIN_USTU
         konum[v++] = izX[k] + nx
-        konum[v++] = y
+        konum[v++] = izY[k]
         konum[v++] = izZ[k] + nz
         konum[v++] = izX[k] - nx
-        konum[v++] = y
+        konum[v++] = izY[k]
         konum[v++] = izZ[k] - nz
-        const a = omurParlaklik * Math.pow(s, 0.6)
+        const a = omurParlaklik * Math.sin((k / (NOKTA - 1)) * Math.PI)
         for (let j = 0; j < 2; j++) {
           renk[c++] = RENK[0]
           renk[c++] = RENK[1]
