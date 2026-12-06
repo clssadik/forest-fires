@@ -21,9 +21,9 @@ const DUMAN_RENGI = new Color('#9a7458')
 /** Bulanıklığın tam olduğu yanma hızı (ha/sa). */
 const DUMAN_DOYGUNLUK_HA_SA = 2500
 const GOLGE_MERKEZ = new Vector3()
-/** Ana ışığın yüksekliği (yön vektörünün y bileşeni) bu aralıkta tutulur: ~12° ile ~30°. */
-const ISIK_Y_ALT = 0.21
-const ISIK_Y_UST = 0.5
+/** Ana ışığın yüksekliği (yön vektörünün y bileşeni) bu aralıkta tutulur: ~17° ile ~34°. */
+const ISIK_Y_ALT = 0.29
+const ISIK_Y_UST = 0.56
 /** Gölge haritası çözünürlüğü; kutu boyu ile birlikte normal sapması bundan hesaplanır. */
 const GOLGE_HARITASI = 2048
 /** Işığın bakılan noktadan uzaklığı (sahne birimi, km); gölge kamerasının derinliği buna göre. */

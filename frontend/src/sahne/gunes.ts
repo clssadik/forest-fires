@@ -72,10 +72,10 @@ const ANAHTARLAR: {
   { y: -8, tepe: '#0b1530', ufuk: '#2a2c48', isik: '#a9b4d8', s: 0.6, gok: '#7f8cb4', zemin: '#2a2428', o: 0.6, pus: '#23263d', sicak: '#3a2f45' },
   { y: -2, tepe: '#1e3360', ufuk: '#b0604a', isik: '#e0906a', s: 0.9, gok: '#8a8eb0', zemin: '#3d3029', o: 0.6, pus: '#5d5266', sicak: '#c2704f' },
   { y: 3, tepe: '#3a5f96', ufuk: '#f0a066', isik: '#ffab6b', s: 1.8, gok: '#a3a8c4', zemin: '#4a3b30', o: 0.56, pus: '#9a8f98', sicak: '#f2a86e' },
-  // Gündüz: ışık sıcak ve güçlü, yarıküre ışığı serin ve zayıf: gölgeli yamaç mavimsi, karanlık değil.
-  { y: 12, tepe: '#4a7cbc', ufuk: '#e6c7a4', isik: '#ffd29a', s: 3.0, gok: '#b4c4da', zemin: '#4f4234', o: 0.46, pus: '#b4b6bb', sicak: '#e9c9a2' },
-  { y: 30, tepe: '#3d77c6', ufuk: '#bcd2e6', isik: '#ffe4bf', s: 3.4, gok: '#c4d3e6', zemin: '#544636', o: 0.42, pus: '#a9b9c8', sicak: '#dccfbd' },
-  { y: 90, tepe: '#2f6cc4', ufuk: '#aecbe6', isik: '#fff1dc', s: 3.5, gok: '#cbd8e8', zemin: '#584a38', o: 0.44, pus: '#a6b8ca', sicak: '#d6d0c4' },
+  // Gündüz: ışık sıcak ve güçlü, yarıküre ışığı gölgeli orman yamaçlarını boğmadan serin dolgu verir.
+  { y: 12, tepe: '#4a7cbc', ufuk: '#e6c7a4', isik: '#ffd29a', s: 2.9, gok: '#b8c9df', zemin: '#584e3d', o: 0.62, pus: '#b4b6bb', sicak: '#e9c9a2' },
+  { y: 30, tepe: '#3d77c6', ufuk: '#bcd2e6', isik: '#ffe6c6', s: 3.1, gok: '#c8d8eb', zemin: '#5d5341', o: 0.58, pus: '#a9b9c8', sicak: '#dccfbd' },
+  { y: 90, tepe: '#2f6cc4', ufuk: '#aecbe6', isik: '#fff2e0', s: 3.2, gok: '#d0ddee', zemin: '#625845', o: 0.6, pus: '#a6b8ca', sicak: '#d6d0c4' },
 ]
 
 const gecici = { a: new Color(), b: new Color() }

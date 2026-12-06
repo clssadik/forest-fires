@@ -12,9 +12,9 @@ import { rastgeleUreteci } from '../model/gurultu'
 export type AgacTuru = 'cam' | 'maki'
 
 const GOVDE = new Color('#4a3424')
-/** Taç renkleri: alt (gölgede kalan iç) ve üst (güneş alan uç). */
-const KONI = ['#122210', '#2f4d24']
-const CALI = ['#283a17', '#5a7832']
+/** Taç renkleri: alt (gölgede kalan iç) ve üst (güneş alan çam uçları). */
+const KONI = ['#1a3115', '#4c722f']
+const CALI = ['#2e461c', '#6c8a3d']
 
 interface Parca {
   g: BufferGeometry
@@ -105,33 +105,45 @@ function birlestir(parcalar: Parca[]) {
 }
 
 /**
- * İğne yapraklı ağaç: kısa ince gövde üstünde tek, köşeli, koyu yeşil koni. Gerçek boyuta yakın
- * (örnek ölçeği 1'de ~28 m): uzaktan tek tek değil, sık bir benek dokusu olarak okunur.
+ * İğne yapraklı ağaç (kızılçam): kısa gövde üstünde iki katmanlı, dolgun çam tacı.
+ * Geniş taç silueti hem yakından hem birkaç km öteden gerçek ağaç olarak okunur.
  */
-function koni(kenar: number, tohum: number) {
+function koni(kenar: number, tohum: number, ikiKat: boolean) {
   const r = rastgeleUreteci(tohum)
-  const ham = new ConeGeometry(0.0062, 0.024, kenar, 1, true)
-  ham.translate(0, 0.004 + 0.012, 0)
-  ham.deleteAttribute('uv')
-  const g = koseli(ham)
-  return birlestir([
-    govde(0.006, 0.0011, 0.0008, r),
-    { g: boya(g, new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.028, true, r), tac: true },
-  ])
+  const parcalar: Parca[] = [govde(0.006, 0.0014, 0.001, r)]
+  if (ikiKat) {
+    const alt = new ConeGeometry(0.0115, 0.017, kenar, 1, true)
+    alt.translate(0, 0.0045 + 0.0085, 0)
+    alt.deleteAttribute('uv')
+    const ust = new ConeGeometry(0.0086, 0.018, kenar, 1, true)
+    ust.rotateY(Math.PI / kenar)
+    ust.translate(0, 0.0125 + 0.009, 0)
+    ust.deleteAttribute('uv')
+    parcalar.push(
+      { g: boya(koseli(alt), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r), tac: true },
+      { g: boya(koseli(ust), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r), tac: true },
+    )
+  } else {
+    const ham = new ConeGeometry(0.011, 0.026, kenar, 1, true)
+    ham.translate(0, 0.0045 + 0.013, 0)
+    ham.deleteAttribute('uv')
+    parcalar.push({ g: boya(koseli(ham), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r), tac: true })
+  }
+  return birlestir(parcalar)
 }
 
 /** Çalı: yere yakın, yuvarlak, köşeli tek küme; koniden açık zeytin yeşili. */
 function cali(tohum: number) {
   const r = rastgeleUreteci(tohum)
-  const g = kume(new Vector3(0, 0.0045, 0), 0.0065, 0.72, r)
-  return birlestir([{ g: boya(g, new Color(CALI[0]), new Color(CALI[1]), 0, 0.01, true, r), tac: true }])
+  const g = kume(new Vector3(0, 0.0055, 0), 0.009, 0.68, r)
+  return birlestir([{ g: boya(g, new Color(CALI[0]), new Color(CALI[1]), 0, 0.012, true, r), tac: true }])
 }
 
 export function agacGeometrisi(tur: AgacTuru): BufferGeometry {
-  return tur === 'maki' ? cali(13) : koni(7, 11)
+  return tur === 'maki' ? cali(13) : koni(6, 11, true)
 }
 
-/** Uzak ağaçlar için basit model (ayrıntı düzeyi): aynı siluet, daha az yüz. */
+/** Uzak ağaçlar için basit model (ayrıntı düzeyi): aynı dolgun siluet, daha az yüz. */
 export function basitAgacGeometrisi(tur: AgacTuru): BufferGeometry {
-  return tur === 'maki' ? cali(21) : koni(4, 21)
+  return tur === 'maki' ? cali(21) : koni(5, 21, false)
 }
