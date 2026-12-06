@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   OrthographicCamera,
   PerspectiveCamera,
+  Vector3,
 } from 'three'
 import { useZaman } from '../durum/zaman'
 import { rastgeleUreteci } from '../model/gurultu'
@@ -130,6 +131,7 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
   useEffect(() => () => malzeme.dispose(), [malzeme])
 
   const izY = useMemo(() => new Float32Array(NOKTA), [])
+  const bakis = useMemo(() => new Vector3(), [])
 
   useFrame(({ camera, size }, dt) => {
     const mesh = ref.current
@@ -139,9 +141,6 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
     const yon = ((h.ruzgarYonu + 180) * Math.PI) / 180
     const yx = Math.sin(yon)
     const yz = -Math.cos(yon)
-    // Kuyruğa dik yatay yön
-    const dx = -yz
-    const dz = yx
     const yol = YOL_L * L * Math.min(Math.max(h.ruzgarKmSa / 20, 0.5), 2)
     const kuyruk = KUYRUK_L * L
     const kabartma = yanginUniformlari.uKabartma.value
@@ -152,6 +151,7 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
     const ortoKmPx = orto ? 1 / camera.zoom : 0
     const tanYari = camera instanceof PerspectiveCamera ? Math.tan((camera.fov * Math.PI) / 360) : 0
     const { x: kx, y: ky, z: kz } = camera.position
+    camera.getWorldDirection(bakis)
 
     let v = 0
     let c = 0
@@ -173,19 +173,47 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
       const y1 = izY[NOKTA - 1]
       let kaldir = 0
       for (let k = 1; k < NOKTA - 1; k++) kaldir = Math.max(kaldir, izY[k] - (y0 + (y1 - y0) * (k / (NOKTA - 1))))
+      // Şerit kameraya bakar: genişlik yönü kuyruk doğrultusu ile bakış yönünün dik çarpımı.
+      // Yere yatık şerit eğik bakışta ve kameradan öteye eğilen yamaçta 1 pikselin altına
+      // inip noktalı, kırık görünüyordu.
+      const tx = -yx * kuyruk
+      const ty = y1 - y0
+      const tz = -yz * kuyruk
+      let vx = bakis.x
+      let vy = bakis.y
+      let vz = bakis.z
+      if (!orto) {
+        vx = bx - kx
+        vy = y0 + kaldir + ZEMIN_USTU - ky
+        vz = bz - kz
+      }
+      let dx = ty * vz - tz * vy
+      let dy = tz * vx - tx * vz
+      let dz = tx * vy - ty * vx
+      const dl = Math.hypot(dx, dy, dz)
+      if (dl < 1e-9) {
+        // Kuyruk tam kameraya doğru: yatay dik yöne dön
+        dx = -yz
+        dy = 0
+        dz = yx
+      } else {
+        dx /= dl
+        dy /= dl
+        dz /= dl
+      }
       for (let k = 0; k < NOKTA; k++) {
         const s = k / (NOKTA - 1)
         const x = bx - yx * kuyruk * s
         const z = bz - yz * kuyruk * s
         const y = y0 + (y1 - y0) * s + kaldir + ZEMIN_USTU
         const kmPx = orto ? ortoKmPx : (2 * Math.hypot(x - kx, y - ky, z - kz) * tanYari) / size.height
-        // Baş tam kalınlıkta, kuyruk ucu incelir
-        const w = (KALINLIK_PX / 2) * kmPx * (1 - 0.5 * s)
+        // Baş tam kalınlıkta, kuyruk ucu biraz incelir (1 pikselin altına inmeden)
+        const w = (KALINLIK_PX / 2) * kmPx * (1 - 0.3 * s)
         konum[v++] = x + dx * w
-        konum[v++] = y
+        konum[v++] = y + dy * w
         konum[v++] = z + dz * w
         konum[v++] = x - dx * w
-        konum[v++] = y
+        konum[v++] = y - dy * w
         konum[v++] = z - dz * w
         const a = parlaklik * (1 - s)
         renk[c + 3] = a
