@@ -19,11 +19,11 @@ import { yanginUniformlari } from './yanginMalzemesi'
 /** km² başına çizgi; sabit sayı küçük karede çizgileri sıklaştırıyordu. */
 const KM2_BASINA = 0.22
 /** Çizgi başına nokta sayısı. */
-const NOKTA = 10
+const NOKTA = 24
 /** Çizgi uzunluğu (km). */
 const UZUNLUK = 2.2
-/** Arazinin üstündeki yükseklik (km). */
-const ZEMIN_USTU = 0.025
+/** Arazinin üstündeki yükseklik (km); ağaç tepelerinin (görünür boy ~70-110 m) üstünde kalsın. */
+const ZEMIN_USTU = 0.1
 
 interface Cizgi {
   x: number
@@ -75,7 +75,7 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
     const h = veri.hava(useZaman.getState().t)
     // Rüzgârın estiği yön = geldiği yön + 180°
     const yon = ((h.ruzgarYonu + 180) * Math.PI) / 180
-    const hiz = 0.5 + h.ruzgarKmSa * 0.06 // km/s (sahne), görsel ölçek
+    const hiz = 0.2 + h.ruzgarKmSa * 0.025 // km/s (sahne), görsel ölçek
     const kabartma = yanginUniformlari.uKabartma.value
     const t = clock.elapsedTime
     const adim = Math.min(dt, 0.05)
@@ -84,7 +84,7 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
       p.x = bolge.x0 + r() * (bolge.x1 - bolge.x0)
       p.z = bolge.z0 + r() * (bolge.z1 - bolge.z0)
       p.yas = 0
-      p.omur = 2.5 + r() * 2.5
+      p.omur = 4 + r() * 4
     }
     cizgiler.current ??= Array.from({ length: ADET }, () => {
       const p = { x: 0, z: 0, omur: 0, yas: 0 }
@@ -110,7 +110,7 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
         izZ[k] = izZ[k - 1] + Math.cos(a) * ds
       }
       // Doğuş ve ölüm yumuşak; çizgi boyunca iki uç saydam, orta parlak
-      const omurParlaklik = Math.sin((p.yas / p.omur) * Math.PI) * opaklik * 0.45
+      const omurParlaklik = Math.sin((p.yas / p.omur) * Math.PI) * opaklik * 0.9
       let onceY = veri.araziY(izX[0], izZ[0]) * kabartma + ZEMIN_USTU
       for (let k = 0; k < NOKTA - 1; k++) {
         const sonrakiY = veri.araziY(izX[k + 1], izZ[k + 1]) * kabartma + ZEMIN_USTU
@@ -120,8 +120,8 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
         konum[v++] = izX[k + 1]
         konum[v++] = sonrakiY
         konum[v++] = izZ[k + 1]
-        const a1 = omurParlaklik * Math.sin((k / (NOKTA - 1)) * Math.PI)
-        const a2 = omurParlaklik * Math.sin(((k + 1) / (NOKTA - 1)) * Math.PI)
+        const a1 = omurParlaklik * Math.sqrt(Math.sin((k / (NOKTA - 1)) * Math.PI))
+        const a2 = omurParlaklik * Math.sqrt(Math.sin(((k + 1) / (NOKTA - 1)) * Math.PI))
         renk[c] = 1
         renk[c + 1] = 1
         renk[c + 2] = 1
