@@ -24,8 +24,8 @@ import { yanginUniformlari } from './yanginMalzemesi'
  * gelir (hava verisi ~25 km çözünürlüklü; bölge içinde değişim küçük).
  *
  * Ölçüler taslaktan alındı ve haritanın uzun kenarına (L) oranlandı. Kalınlık ekranda
- * sabit piksel: her karede kameraya göre dünya genişliğine çevrilir. Kuyruk araziye
- * gömülmeyen düz bir çizgidir; taneler ağaç tepelerinin üstünde durur.
+ * sabit piksel: her karede kameraya göre dünya genişliğine çevrilir. Kuyruk eğimden
+ * etkilenmez: altındaki en yüksek arazinin üstünde yatay düz bir çizgidir.
  */
 
 /** Izgara aralığı (L cinsinden). */
@@ -130,7 +130,6 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
   useEffect(() => () => geometri.dispose(), [geometri])
   useEffect(() => () => malzeme.dispose(), [malzeme])
 
-  const izY = useMemo(() => new Float32Array(NOKTA), [])
   const bakis = useMemo(() => new Vector3(), [])
 
   useFrame(({ camera, size }, dt) => {
@@ -162,29 +161,26 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
       const parlaklik = Math.sin(e * Math.PI) * opaklik * OPAKLIK
       const bx = p.x + yx * yol * e
       const bz = p.z + yz * yol * e
-      // Kuyruk 3B'de düz bir çizgi: uçlardaki arazi yüksekliğinden doğrusal, ara noktalarda
-      // arazi çizgiyi aşıyorsa bütün çizgi o kadar yükselir. Her nokta kendi yüksekliğini
-      // alınca eğimli yerlerde kuyruk girintilerde kırılıyordu.
+      // Kuyruk eğimden hiç etkilenmez: altındaki en yüksek arazinin üstünde yatay düz bir
+      // çizgi. Araziyi izleyen ya da yamaca göre eğilen kuyruk eğimli yerlerde kırık görünüyordu.
+      let tepe = -Infinity
       for (let k = 0; k < NOKTA; k++) {
         const s = k / (NOKTA - 1)
-        izY[k] = veri.araziY(bx - yx * kuyruk * s, bz - yz * kuyruk * s) * kabartma
+        tepe = Math.max(tepe, veri.araziY(bx - yx * kuyruk * s, bz - yz * kuyruk * s) * kabartma)
       }
-      const y0 = izY[0]
-      const y1 = izY[NOKTA - 1]
-      let kaldir = 0
-      for (let k = 1; k < NOKTA - 1; k++) kaldir = Math.max(kaldir, izY[k] - (y0 + (y1 - y0) * (k / (NOKTA - 1))))
+      const yS = tepe + ZEMIN_USTU
       // Şerit kameraya bakar: genişlik yönü kuyruk doğrultusu ile bakış yönünün dik çarpımı.
       // Yere yatık şerit eğik bakışta ve kameradan öteye eğilen yamaçta 1 pikselin altına
       // inip noktalı, kırık görünüyordu.
       const tx = -yx * kuyruk
-      const ty = y1 - y0
+      const ty = 0
       const tz = -yz * kuyruk
       let vx = bakis.x
       let vy = bakis.y
       let vz = bakis.z
       if (!orto) {
         vx = bx - kx
-        vy = y0 + kaldir + ZEMIN_USTU - ky
+        vy = yS - ky
         vz = bz - kz
       }
       let dx = ty * vz - tz * vy
@@ -205,7 +201,7 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
         const s = k / (NOKTA - 1)
         const x = bx - yx * kuyruk * s
         const z = bz - yz * kuyruk * s
-        const y = y0 + (y1 - y0) * s + kaldir + ZEMIN_USTU
+        const y = yS
         const kmPx = orto ? ortoKmPx : (2 * Math.hypot(x - kx, y - ky, z - kz) * tanYari) / size.height
         // Baş tam kalınlıkta, kuyruk ucu biraz incelir (1 pikselin altına inmeden)
         const w = (KALINLIK_PX / 2) * kmPx * (1 - 0.3 * s)
