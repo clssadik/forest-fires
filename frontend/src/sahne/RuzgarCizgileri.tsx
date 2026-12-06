@@ -12,15 +12,16 @@ import { yanginUniformlari } from './yanginMalzemesi'
  * (hava verisi ~25 km çözünürlüklü; bölge içinde değişim küçük). Çizgiler hafifçe kıvrılsın
  * diye yöne yavaş değişen küçük bir uzamsal sapma eklenir; bu yalnızca görseldir.
  * Her çizgi, başından geriye doğru alan boyunca izlenen bir izdir; her noktası araziden
- * yükseklik alır, böylece sırtları ve vadileri izler. Kuyruk saydamlaşarak söner.
+ * yükseklik alır, böylece sırtları ve vadileri izler. İki ucu da saydamlaşarak söner;
+ * yalnızca kuyruk sönerse çizgi parlak başlı, kıvrık kuyruklu bir şekle benziyordu.
  */
 
 /** km² başına çizgi; sabit sayı küçük karede çizgileri sıklaştırıyordu. */
 const KM2_BASINA = 0.22
 /** Çizgi başına nokta sayısı. */
-const NOKTA = 8
+const NOKTA = 10
 /** Çizgi uzunluğu (km). */
-const UZUNLUK = 1.6
+const UZUNLUK = 2.2
 /** Arazinin üstündeki yükseklik (km). */
 const ZEMIN_USTU = 0.025
 
@@ -33,7 +34,7 @@ interface Cizgi {
 
 /** Rüzgâr yönüne eklenen yavaş uzamsal sapma (radyan); çizgileri kıvrımlı akım gibi gösterir. */
 function sapma(x: number, z: number, t: number) {
-  return 0.32 * Math.sin(x * 0.35 + z * 0.12 + t * 0.05) + 0.18 * Math.cos(z * 0.41 - x * 0.17 - t * 0.04)
+  return 0.12 * Math.sin(x * 0.18 + z * 0.06 + t * 0.03) + 0.06 * Math.cos(z * 0.2 - x * 0.08 - t * 0.02)
 }
 
 export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: number }) {
@@ -108,8 +109,8 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
         izX[k] = izX[k - 1] - Math.sin(a) * ds
         izZ[k] = izZ[k - 1] + Math.cos(a) * ds
       }
-      // Doğuş ve ölüm yumuşak; baş parlak, kuyruk saydam
-      const omurParlaklik = Math.sin((p.yas / p.omur) * Math.PI) * opaklik * 0.55
+      // Doğuş ve ölüm yumuşak; çizgi boyunca iki uç saydam, orta parlak
+      const omurParlaklik = Math.sin((p.yas / p.omur) * Math.PI) * opaklik * 0.45
       let onceY = veri.araziY(izX[0], izZ[0]) * kabartma + ZEMIN_USTU
       for (let k = 0; k < NOKTA - 1; k++) {
         const sonrakiY = veri.araziY(izX[k + 1], izZ[k + 1]) * kabartma + ZEMIN_USTU
@@ -119,8 +120,8 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
         konum[v++] = izX[k + 1]
         konum[v++] = sonrakiY
         konum[v++] = izZ[k + 1]
-        const a1 = omurParlaklik * Math.pow(1 - k / (NOKTA - 1), 1.5)
-        const a2 = omurParlaklik * Math.pow(1 - (k + 1) / (NOKTA - 1), 1.5)
+        const a1 = omurParlaklik * Math.sin((k / (NOKTA - 1)) * Math.PI)
+        const a2 = omurParlaklik * Math.sin(((k + 1) / (NOKTA - 1)) * Math.PI)
         renk[c] = 1
         renk[c + 1] = 1
         renk[c + 2] = 1
