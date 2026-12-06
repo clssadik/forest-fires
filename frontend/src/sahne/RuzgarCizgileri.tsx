@@ -43,6 +43,8 @@ const NOKTA = 6
 const KALINLIK_PX = 2
 /** Arazinin üstündeki yükseklik (km); ağaç tepelerinin (görünür boy ~70-110 m) üstünde kalsın. */
 const ZEMIN_USTU = 0.1
+/** Derinlikte kameraya doğru öne çekme (km); ağaç boyunu (~110 m) rahatça aşar. */
+const ONE_CEKME = 0.25
 /** Başın en yüksek opaklığı. */
 const OPAKLIK = 0.95
 
@@ -96,17 +98,33 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
     return { geometri, konum, renk }
   }, [ADET])
 
-  const malzeme = useMemo(
-    () =>
-      new MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        side: DoubleSide,
-        toneMapped: false,
-      }),
-    [],
-  )
+  const malzeme = useMemo(() => {
+    const m = new MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      toneMapped: false,
+    })
+    // Derinlikte kameraya doğru öne çekme: bakış ışını boyunca kaydırıldığı için ekrandaki
+    // yer değişmez. Yamaçta öndeki ağaçlar ve küçük tümsekler kuyruğu parça parça kesiyordu;
+    // büyük sırtlar yine gizler.
+    m.onBeforeCompile = (gs) => {
+      gs.vertexShader = gs.vertexShader.replace(
+        '#include project_vertex',
+        `#include project_vertex
+        if (projectionMatrix[2][3] == 0.0) {
+          mvPosition.z += ${ONE_CEKME.toFixed(3)};
+        } else {
+          float uzak = length(mvPosition.xyz);
+          mvPosition.xyz *= max(uzak - ${ONE_CEKME.toFixed(3)}, 0.01) / uzak;
+        }
+        gl_Position = projectionMatrix * mvPosition;`,
+      )
+    }
+    m.customProgramCacheKey = () => 'ruzgar-one-cekme'
+    return m
+  }, [])
 
   useEffect(() => () => geometri.dispose(), [geometri])
   useEffect(() => () => malzeme.dispose(), [malzeme])
