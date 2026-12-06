@@ -3,8 +3,11 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
+from orman.izgara import CANAKKALE_2023 as CANAKKALE_2023_IZGARASI
+from orman.izgara import IZMIR_2024 as IZMIR_2024_IZGARASI
 from orman.izgara import MANAVGAT_2021 as MANAVGAT_2021_IZGARASI
 from orman.izgara import MARMARIS_2022 as MARMARIS_2022_IZGARASI
+from orman.izgara import MERSIN_2021 as MERSIN_2021_IZGARASI
 from orman.izgara import Izgara
 
 
@@ -66,3 +69,46 @@ MARMARIS_2022 = Senaryo(
     baslik="Marmaris 2022",
     konum="Marmaris, Muğla",
 )
+
+# Çanakkale 2023 (Damyeri / Kemel): 22 Ağu 2023 ~12:00 yerel (09:00 UTC); ilk VIIRS geçişi
+# 10:07 UTC, en güçlü yüksek güvenli tespit 40,1409 K 26,5641 D (165 MW).
+CANAKKALE_2023 = Senaryo(
+    izgara=CANAKKALE_2023_IZGARASI,
+    baslangic=date(2023, 8, 20),
+    bitis=date(2023, 8, 26),
+    tutusma_utc=datetime(2023, 8, 22, 9, 0, tzinfo=UTC),
+    tutusma_konumu=(40.1409, 26.5641),
+    model_bitis_utc=datetime(2023, 8, 24, 12, 0, tzinfo=UTC),
+    baslik="Çanakkale 2023",
+    konum="Damyeri, Çanakkale",
+)
+
+# İzmir 2024 (Karşıyaka / Yamanlar): 15 Ağu 2024 ~21:00 yerel (18:00 UTC, ilk ana küme
+# 38,5274 K 27,1805 D); 16 Ağu'da şiddetli poyrazla büyüyüp 17 Ağu gece kontrol altına alındı.
+IZMIR_2024 = Senaryo(
+    izgara=IZMIR_2024_IZGARASI,
+    baslangic=date(2024, 8, 12),
+    bitis=date(2024, 8, 20),
+    tutusma_utc=datetime(2024, 8, 15, 18, 0, tzinfo=UTC),
+    tutusma_konumu=(38.5274, 27.1805),
+    model_bitis_utc=datetime(2024, 8, 18, 0, 0, tzinfo=UTC),
+    baslik="İzmir 2024",
+    konum="Karşıyaka, İzmir",
+)
+
+# Mersin 2021 (Aydıncık): 28 Tem 2021 (ilk MODIS 10:42 UTC 287 MW, ilk VIIRS 11:01 UTC
+# 36,2387 K 33,2473 D 112 MW); 1 Ağu sabahı sona erdi.
+MERSIN_2021 = Senaryo(
+    izgara=MERSIN_2021_IZGARASI,
+    baslangic=date(2021, 7, 26),
+    bitis=date(2021, 8, 3),
+    tutusma_utc=datetime(2021, 7, 28, 9, 0, tzinfo=UTC),
+    tutusma_konumu=(36.2387, 33.2473),
+    model_bitis_utc=datetime(2021, 8, 1, 6, 0, tzinfo=UTC),
+    baslik="Mersin 2021",
+    konum="Aydıncık, Mersin",
+)
+
+SENARYOLAR: dict[str, Senaryo] = {
+    s.ad: s for s in (MANAVGAT_2021, MARMARIS_2022, CANAKKALE_2023, IZMIR_2024, MERSIN_2021)
+}

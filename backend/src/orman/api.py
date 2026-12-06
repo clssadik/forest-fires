@@ -32,10 +32,9 @@ from fastapi.responses import FileResponse, Response
 from orman import __version__
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.model.parametreler import GUNCEL_MODEL, V1
-from orman.senaryo import MANAVGAT_2021, MARMARIS_2022, Senaryo
+from orman.senaryo import SENARYOLAR, Senaryo
 from orman.statik import statik_bagla
 
-SENARYOLAR = {s.ad: s for s in (MANAVGAT_2021, MARMARIS_2022)}
 _YOK = np.iinfo(np.uint16).max
 _ONBELLEK_SURUM = 1
 

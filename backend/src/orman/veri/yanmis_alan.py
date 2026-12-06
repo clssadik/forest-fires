@@ -93,6 +93,21 @@ SAHNELER: dict[str, SahneSecimi] = {
         sonra=(date(2022, 6, 28), date(2022, 7, 8), date(2022, 7, 3)),
         esik=0.10,
     ),
+    "canakkale_2023": SahneSecimi(
+        once=(date(2023, 8, 18), date(2023, 8, 5), date(2023, 8, 3)),
+        sonra=(date(2023, 8, 25), date(2023, 8, 28), date(2023, 8, 30)),
+        esik=0.10,
+    ),
+    "izmir_2024": SahneSecimi(
+        once=(date(2024, 8, 9), date(2024, 8, 4), date(2024, 7, 30)),
+        sonra=(date(2024, 8, 19), date(2024, 8, 24), date(2024, 8, 29)),
+        esik=0.10,
+    ),
+    "mersin_2021": SahneSecimi(
+        once=(date(2021, 7, 27), date(2021, 7, 17), date(2021, 7, 12)),
+        sonra=(date(2021, 8, 16), date(2021, 8, 21), date(2021, 8, 11)),
+        esik=0.10,
+    ),
 }
 
 

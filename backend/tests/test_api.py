@@ -26,7 +26,13 @@ def test_saglik():
 def test_yangin_listesi():
     yanginlar = client.get("/api/yanginlar").json()
     basliklar = {y["ad"]: y["baslik"] for y in yanginlar}
-    assert basliklar == {AD: "Manavgat 2021", "marmaris_2022": "Marmaris 2022"}
+    assert basliklar == {
+        AD: "Manavgat 2021",
+        "marmaris_2022": "Marmaris 2022",
+        "canakkale_2023": "Çanakkale 2023",
+        "izmir_2024": "İzmir 2024",
+        "mersin_2021": "Mersin 2021",
+    }
 
 
 def test_bilinmeyen_yangin_404():

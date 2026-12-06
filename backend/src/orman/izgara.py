@@ -119,3 +119,21 @@ MANAVGAT_2021 = Izgara.bboxtan(
 MARMARIS_2022 = Izgara.bboxtan(
     "marmaris_2022", (27.99, 36.78, 28.26, 36.94), crs="EPSG:32635", cozunurluk=30.0
 )
+
+# Çanakkale 2023 (Damyeri / Kemel): FIRMS tespitleri (26,43–26,57 D, 40,06–40,15 K) + ~5 km tampon;
+# UTM 35N, 30 m hücre.
+CANAKKALE_2023 = Izgara.bboxtan(
+    "canakkale_2023", (26.37, 40.00, 26.64, 40.21), crs="EPSG:32635", cozunurluk=30.0
+)
+
+# İzmir 2024 (Karşıyaka / Yamanlar): FIRMS tespitleri (27,08–27,26 D, 38,47–38,62 K) + ~4 km tampon;
+# UTM 35N, 30 m hücre.
+IZMIR_2024 = Izgara.bboxtan(
+    "izmir_2024", (27.03, 38.44, 27.30, 38.66), crs="EPSG:32635", cozunurluk=30.0
+)
+
+# Mersin 2021 (Aydıncık): FIRMS tespitleri (33,20–33,68 D, 36,13–36,26 K) + ~4 km tampon;
+# UTM 36N, 30 m hücre.
+MERSIN_2021 = Izgara.bboxtan(
+    "mersin_2021", (33.15, 36.08, 33.72, 36.31), crs="EPSG:32636", cozunurluk=30.0
+)

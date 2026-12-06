@@ -22,12 +22,10 @@ from pyproj import Transformer
 from rasterio.errors import NotGeoreferencedWarning
 
 from orman.ayarlar import HAM_VERI_DIZINI, ISLENMIS_VERI_DIZINI
-from orman.senaryo import MANAVGAT_2021, MARMARIS_2022, Senaryo
+from orman.senaryo import SENARYOLAR, Senaryo
 from orman.veri import arazi_ortusu, dem, firms, hava, sahne_zemini, yanmis_alan
 from orman.veri import hava_alani as hava_alani_modulu
 from orman.veri.hava_alani import HavaAlani
-
-SENARYOLAR = {s.ad: s for s in (MANAVGAT_2021, MARMARIS_2022)}
 
 # Önizleme renkleri (RGB): yakıt sınıfı kodu -> renk
 YAKIT_RENKLERI = {
