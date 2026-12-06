@@ -1,5 +1,5 @@
 import { type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -9,11 +9,14 @@ import {
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
+  Mesh,
   NearestFilter,
   RedFormat,
   RGBAIntegerFormat,
   UnsignedByteType,
   UnsignedShortType,
+  type Intersection,
+  type Raycaster,
 } from 'three'
 import { useOlay } from '../durum/olay'
 import { ORTU_SIRASI, sahneY, type OlayVerisi, type OrtuSinifi } from '../olay/veri'
@@ -321,7 +324,9 @@ function araziGeometrisi(veri: OlayVerisi, suMaske: Float32Array) {
   geo.computeVertexNormals()
   geo.computeBoundingSphere()
   // Örgü bir daha değişmez: ekran kartına yüklenince JS kopyası bırakılır (~22 MB)
-  for (const a of [geo.index!, geo.attributes.position, geo.attributes.normal]) a.onUpload(diziyiBirak)
+  for (const a of [geo.index!, geo.attributes.position, geo.attributes.normal]) {
+    if (a instanceof BufferAttribute) a.onUpload(diziyiBirak)
+  }
   return geo
 }
 
@@ -330,13 +335,20 @@ export function diziyiBirak(this: { array: unknown }) {
   this.array = null
 }
 
-/** İmleç için kaba örgü (kaba hücre merkezleri): sık örgüde her fare hareketinde ışın atmak pahalı. */
-function isinGeometrisi(veri: OlayVerisi) {
-  const { satir, sutun } = veri
+/** Işın tarama örgüsünün en uzun kenarındaki azami hücre sayısı. */
+export const ISIN_EN_FAZLA = 80
+
+/** İmleç için seyreltilmiş örgü: en uzun kenar en çok `ISIN_EN_FAZLA` hücre, dış sınırlar birebir korunur. */
+export function isinGeometrisi(veri: OlayVerisi) {
+  const enUzun = Math.max(veri.satir, veri.sutun)
+  const olcek = enUzun > ISIN_EN_FAZLA ? ISIN_EN_FAZLA / enUzun : 1
+  const satir = Math.max(2, Math.round(veri.satir * olcek))
+  const sutun = Math.max(2, Math.round(veri.sutun * olcek))
   const konum = new Float32Array(satir * sutun * 3)
   for (let i = 0; i < satir; i++) {
+    const z = (i / (satir - 1) - 0.5) * veri.yukseklikKm
     for (let j = 0; j < sutun; j++) {
-      const { x, z } = veri.hucreKonumu(i, j)
+      const x = (j / (sutun - 1) - 0.5) * veri.genislikKm
       konum.set([x, veri.araziY(x, z), z], (i * sutun + j) * 3)
     }
   }
@@ -364,14 +376,45 @@ export function Arazi({ veri }: { veri: OlayVerisi }) {
     [geometri, isin],
   )
 
-  const imlec = (e: ThreeEvent<PointerEvent>) => imlecAyarla({ x: e.point.x, z: e.point.z })
+  const surukleniyorRef = useRef(false)
+  useEffect(() => {
+    const baslat = () => {
+      surukleniyorRef.current = true
+    }
+    const bitir = (e: PointerEvent) => {
+      surukleniyorRef.current = e.buttons !== 0
+    }
+    const iptal = () => {
+      surukleniyorRef.current = false
+    }
+    window.addEventListener('pointerdown', baslat, true)
+    window.addEventListener('pointerup', bitir, true)
+    window.addEventListener('pointercancel', iptal, true)
+    window.addEventListener('blur', iptal)
+    return () => {
+      window.removeEventListener('pointerdown', baslat, true)
+      window.removeEventListener('pointerup', bitir, true)
+      window.removeEventListener('pointercancel', iptal, true)
+      window.removeEventListener('blur', iptal)
+    }
+  }, [])
+
+  const isinTara = useCallback(function (this: Mesh, raycaster: Raycaster, intersects: Intersection[]) {
+    if (surukleniyorRef.current) return
+    Mesh.prototype.raycast.call(this, raycaster, intersects)
+  }, [])
+
+  const imlec = (e: ThreeEvent<PointerEvent>) => {
+    if (e.buttons !== 0) return
+    imlecAyarla({ x: e.point.x, z: e.point.z })
+  }
 
   return (
     <>
       <mesh geometry={geometri} receiveShadow raycast={() => null}>
         <AraziMalzemesi />
       </mesh>
-      <mesh geometry={isin} onPointerMove={imlec} onPointerOut={() => imlecAyarla(null)}>
+      <mesh geometry={isin} raycast={isinTara} onPointerMove={imlec} onPointerOut={() => imlecAyarla(null)}>
         <meshBasicMaterial visible={false} />
       </mesh>
     </>

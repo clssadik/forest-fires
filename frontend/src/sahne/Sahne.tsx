@@ -95,7 +95,7 @@ export function Sahne({ veri }: { veri: OlayVerisi }) {
 
       <UniformGuncelleyici veri={veri} />
       <KameraKontrol veri={veri} />
-      <EffectComposer multisampling={4}>
+      <EffectComposer multisampling={0}>
         {/* Eşik güneşli yamacın ve bulutun üstünde (ışıklandırma ton eşlemesiz, 1'i aşabilir):
             yalnızca yangın cephesi, kor ve güneş diski parlar. */}
         <Bloom mipmapBlur intensity={0.6} luminanceThreshold={1.1} luminanceSmoothing={0.3} />

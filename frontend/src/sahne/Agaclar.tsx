@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
   BufferGeometry,
   Euler,
@@ -41,8 +41,8 @@ const TURLER: AgacTuru[] = ['cam', 'maki']
 
 /** Orman yoğunluğu 1'de km² başına ağaç yeri denemesi (örtü ve arazi çarpanıyla elenir). */
 const SIKLIK_KM2 = 500
-/** Toplam deneme üst sınırı: büyük bir karede sıklık buna göre düşer (bellek ve açılış süresi). */
-const EN_FAZLA_DENEME = 2_000_000
+/** Toplam deneme üst sınırı: büyük bir karede sıklık buna göre düşer (bellek, açılış ve GPU yükü). */
+const EN_FAZLA_DENEME = 1_000_000
 /** Karenin dışında ağaç dikilen şeridin genişliği (km); ötesini zemindeki tac dokusu taşır. */
 const DISARI_SERIT_KM = 6
 /** Karo kenarı (km): görünürlük ve ayrıntı düzeyi karo başına seçilir. */
@@ -240,9 +240,27 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
   )
   useEffect(() => () => malzeme.dispose(), [malzeme])
 
+  const son = useRef<{ karolar: Karo[]; konum: Vector3; sinir: number } | null>(null)
+
   // Her karede yalnız görünürlük: yakında ayrıntılı, uzakta basit model, sisin ötesi gizli.
   useFrame(({ camera, scene }) => {
     const sinir = scene.fog instanceof Fog ? scene.fog.far : Infinity
+    const onceki = son.current
+    if (
+      onceki &&
+      onceki.karolar === karolar &&
+      onceki.sinir === sinir &&
+      onceki.konum.distanceToSquared(camera.position) < 1e-6
+    ) {
+      return
+    }
+    if (onceki) {
+      onceki.karolar = karolar
+      onceki.konum.copy(camera.position)
+      onceki.sinir = sinir
+    } else {
+      son.current = { karolar, konum: camera.position.clone(), sinir }
+    }
     for (const { ayrintili, basit } of karolar) {
       const k = ayrintili.boundingSphere
       if (!k) continue
