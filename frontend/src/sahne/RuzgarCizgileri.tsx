@@ -16,59 +16,70 @@ import type { OlayVerisi } from '../olay/veri'
 import { yanginUniformlari } from './yanginMalzemesi'
 
 /**
- * Rüzgâr katmanı: arazinin üzerinde rüzgâr yönünde akan, uzun ve yumuşak akım şeritleri
- * (kullanıcının seçtiği taslak, 2026-12-07). Yön ve hız global zamanda tutuşma noktasındaki
- * saatlik rüzgârdan gelir (hava verisi ~25 km çözünürlüklü; bölge içinde değişim küçük).
- * Şeritler kıvrılsın diye yöne yavaş değişen bir uzamsal sapma eklenir; yalnızca görseldir.
+ * Rüzgâr katmanı: kuyruklu taneler (kullanıcının seçtiği taslak, 2026-12-07). Taneler
+ * haritaya titreşimli bir ızgarayla dağılır; her biri kendi hücresinden rüzgâr yönünde
+ * kısa bir yol alır, belirip söner ve başa döner. Parlak baştan geriye ince, düz bir kuyruk
+ * saydamlaşarak uzanır. Yön ve hız global zamanda tutuşma noktasındaki saatlik rüzgârdan
+ * gelir (hava verisi ~25 km çözünürlüklü; bölge içinde değişim küçük).
  *
- * Bütün ölçüler taslaktan alındı ve haritanın kısa kenarına (L) oranlandı: şerit L'nin
- * üçte biri uzunluğunda, saniyede L'nin ~%4,5'i kadar akıyor, ~3,5 sn yaşıyor. Kalınlık
- * ekranda sabit piksel: her karede kameraya göre dünya genişliğine çevrilir; yoksa
- * yakınlaşınca şeritler kalın bantlara dönüyordu.
- *
- * Her şerit, başından geriye doğru alan boyunca izlenen bir izdir; her noktası araziden
- * yükseklik alır, böylece sırtları ve vadileri izler. İki ucu ve doğuşu ile ölümü söner.
+ * Ölçüler taslaktan alındı ve haritanın uzun kenarına (L) oranlandı. Kalınlık ekranda
+ * sabit piksel: her karede kameraya göre dünya genişliğine çevrilir. Kuyruk noktaları
+ * araziden yükseklik alır; taneler ağaç tepelerinin üstünde durur.
  */
 
-/** Haritanın L × L alanı başına şerit sayısı. */
-const L2_BASINA = 36
-/** Şerit başına nokta sayısı. */
-const NOKTA = 40
-/** Şerit uzunluğu (L cinsinden). */
-const UZUNLUK_L = 0.36
-/** Akış hızı (L/sn), 20 km/sa rüzgârda. */
-const HIZ_L = 0.045
-/** Şerit ömrü (sn). */
-const OMUR = 3.3
-/** Ekranda şerit kalınlığı (piksel). */
-const KALINLIK_PX = 1.6
+/** Izgara aralığı (L cinsinden). */
+const ARALIK_L = 0.085
+/** Hücre içi rastgele kayma (aralık cinsinden). */
+const TITRESIM = 0.7
+/** Ömür boyunca alınan yol (L cinsinden), 20 km/sa rüzgârda. */
+const YOL_L = 0.17
+/** Kuyruk uzunluğu (L cinsinden). */
+const KUYRUK_L = 0.042
+/** Tane ömrü (sn). */
+const OMUR = 2.5
+/** Kuyruk başına nokta sayısı (araziyi izlemek için). */
+const NOKTA = 6
+/** Ekranda kalınlık (piksel). */
+const KALINLIK_PX = 2
 /** Arazinin üstündeki yükseklik (km); ağaç tepelerinin (görünür boy ~70-110 m) üstünde kalsın. */
 const ZEMIN_USTU = 0.1
-/** Şeridin en yüksek opaklığı. */
-const OPAKLIK = 0.6
-/** Hafif mavimsi beyaz. */
-const RENK = [0.86, 0.92, 1] as const
+/** Başın en yüksek opaklığı. */
+const OPAKLIK = 0.95
 
-interface Serit {
+interface Tane {
   x: number
   z: number
   yas: number
 }
 
 export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: number }) {
-  const bolge = useMemo(
-    () => ({ x0: -veri.genislikKm / 2, x1: veri.genislikKm / 2, z0: -veri.yukseklikKm / 2, z1: veri.yukseklikKm / 2 }),
-    [veri],
-  )
-  const L = Math.min(veri.genislikKm, veri.yukseklikKm)
-  const ADET = Math.max(Math.round((L2_BASINA * veri.genislikKm * veri.yukseklikKm) / (L * L)), 1)
+  const L = Math.max(veri.genislikKm, veri.yukseklikKm)
   const ref = useRef<Mesh>(null)
-  const r = useMemo(() => rastgeleUreteci(5), [])
+
+  /** Titreşimli ızgara üzerinde başlangıç noktaları ve rastgele evreler. */
+  const taneler = useMemo<Tane[]>(() => {
+    const r = rastgeleUreteci(11)
+    const aralik = ARALIK_L * L
+    const nx = Math.max(Math.round(veri.genislikKm / aralik), 1)
+    const nz = Math.max(Math.round(veri.yukseklikKm / aralik), 1)
+    const liste: Tane[] = []
+    for (let i = 0; i < nx; i++) {
+      for (let j = 0; j < nz; j++) {
+        liste.push({
+          x: -veri.genislikKm / 2 + (i + 0.5 + (r() - 0.5) * TITRESIM) * (veri.genislikKm / nx),
+          z: -veri.yukseklikKm / 2 + (j + 0.5 + (r() - 0.5) * TITRESIM) * (veri.yukseklikKm / nz),
+          yas: r() * OMUR,
+        })
+      }
+    }
+    return liste
+  }, [veri, L])
+  const ADET = taneler.length
 
   const { geometri, konum, renk } = useMemo(() => {
     const kose = ADET * NOKTA * 2
     const konum = new Float32Array(kose * 3)
-    const renk = new Float32Array(kose * 4)
+    const renk = new Float32Array(kose * 4).fill(1)
     const indeks = new Uint32Array(ADET * (NOKTA - 1) * 6)
     let n = 0
     for (let i = 0; i < ADET; i++) {
@@ -100,91 +111,55 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
   useEffect(() => () => geometri.dispose(), [geometri])
   useEffect(() => () => malzeme.dispose(), [malzeme])
 
-  // Parçacık durumu her karede değişir; React durumu değil, ref'te tutulur.
-  const seritler = useRef<Serit[] | null>(null)
-  const izX = useMemo(() => new Float32Array(NOKTA), [])
-  const izZ = useMemo(() => new Float32Array(NOKTA), [])
-  const izY = useMemo(() => new Float32Array(NOKTA), [])
-
-  useFrame(({ clock, camera, size }, dt) => {
+  useFrame(({ camera, size }, dt) => {
     const mesh = ref.current
     if (!mesh || !mesh.visible) return
     const h = veri.hava(useZaman.getState().t)
-    // Rüzgârın estiği yön = geldiği yön + 180°
+    // Rüzgârın estiği yön = geldiği yön + 180°; sahnede x doğu, -z kuzey
     const yon = ((h.ruzgarYonu + 180) * Math.PI) / 180
-    const hiz = HIZ_L * L * Math.min(Math.max(h.ruzgarKmSa / 20, 0.5), 2) // km/sn (sahne)
+    const yx = Math.sin(yon)
+    const yz = -Math.cos(yon)
+    // Kuyruğa dik yatay yön
+    const dx = -yz
+    const dz = yx
+    const yol = YOL_L * L * Math.min(Math.max(h.ruzgarKmSa / 20, 0.5), 2)
+    const kuyruk = KUYRUK_L * L
     const kabartma = yanginUniformlari.uKabartma.value
-    const t = clock.elapsedTime
     const adim = Math.min(dt, 0.05)
-    const ds = (UZUNLUK_L * L) / (NOKTA - 1)
-    // Taslaktaki kıvrım: dalga boyu L'ye oranlı, zamanla yavaşça kayar
-    const f = 4 / L
-    const alan = (x: number, z: number) => yon + 0.25 * Math.sin(x * f + z * f * 0.66 + t * 0.4)
 
     // Ekranda sabit kalınlık için piksel başına dünya uzunluğu (km)
     const orto = camera instanceof OrthographicCamera
     const ortoKmPx = orto ? 1 / camera.zoom : 0
     const tanYari = camera instanceof PerspectiveCamera ? Math.tan((camera.fov * Math.PI) / 360) : 0
-    const kx = camera.position.x
-    const ky = camera.position.y
-    const kz = camera.position.z
+    const { x: kx, y: ky, z: kz } = camera.position
 
-    const yeni = (p: Serit) => {
-      p.x = bolge.x0 + r() * (bolge.x1 - bolge.x0)
-      p.z = bolge.z0 + r() * (bolge.z1 - bolge.z0)
-      p.yas = 0
-    }
-    seritler.current ??= Array.from({ length: ADET }, () => {
-      const p = { x: 0, z: 0, yas: 0 }
-      yeni(p)
-      p.yas = r() * OMUR
-      return p
-    })
     let v = 0
     let c = 0
     for (let i = 0; i < ADET; i++) {
-      const p = seritler.current[i]
-      p.yas += adim
-      if (p.yas > OMUR) yeni(p)
-      const a0 = alan(p.x, p.z)
-      p.x += Math.sin(a0) * hiz * adim
-      p.z += -Math.cos(a0) * hiz * adim
-      // Baştan geriye iz: alan boyunca ters yönde adımlar
-      izX[0] = p.x
-      izZ[0] = p.z
-      for (let k = 1; k < NOKTA; k++) {
-        const a = alan(izX[k - 1], izZ[k - 1])
-        izX[k] = izX[k - 1] - Math.sin(a) * ds
-        izZ[k] = izZ[k - 1] + Math.cos(a) * ds
-      }
-      for (let k = 0; k < NOKTA; k++) izY[k] = veri.araziY(izX[k], izZ[k]) * kabartma + ZEMIN_USTU
-      const omurParlaklik = Math.sin((p.yas / OMUR) * Math.PI) * opaklik * OPAKLIK
+      const p = taneler[i]
+      p.yas = (p.yas + adim) % OMUR
+      const e = p.yas / OMUR
+      const parlaklik = Math.sin(e * Math.PI) * opaklik * OPAKLIK
+      const bx = p.x + yx * yol * e
+      const bz = p.z + yz * yol * e
       for (let k = 0; k < NOKTA; k++) {
-        // Şeride dik yatay yön: komşu noktalar arasındaki doğrultudan
-        const k0 = Math.max(k - 1, 0)
-        const k1 = Math.min(k + 1, NOKTA - 1)
-        const tx = izX[k1] - izX[k0]
-        const tz = izZ[k1] - izZ[k0]
-        const u = Math.hypot(tx, tz) || 1
-        const kmPx = orto
-          ? ortoKmPx
-          : (2 * Math.hypot(izX[k] - kx, izY[k] - ky, izZ[k] - kz) * tanYari) / size.height
-        const w = (KALINLIK_PX / 2) * kmPx
-        const nx = (-tz / u) * w
-        const nz = (tx / u) * w
-        konum[v++] = izX[k] + nx
-        konum[v++] = izY[k]
-        konum[v++] = izZ[k] + nz
-        konum[v++] = izX[k] - nx
-        konum[v++] = izY[k]
-        konum[v++] = izZ[k] - nz
-        const a = omurParlaklik * Math.sin((k / (NOKTA - 1)) * Math.PI)
-        for (let j = 0; j < 2; j++) {
-          renk[c++] = RENK[0]
-          renk[c++] = RENK[1]
-          renk[c++] = RENK[2]
-          renk[c++] = a
-        }
+        const s = k / (NOKTA - 1)
+        const x = bx - yx * kuyruk * s
+        const z = bz - yz * kuyruk * s
+        const y = veri.araziY(x, z) * kabartma + ZEMIN_USTU
+        const kmPx = orto ? ortoKmPx : (2 * Math.hypot(x - kx, y - ky, z - kz) * tanYari) / size.height
+        // Baş tam kalınlıkta, kuyruk ucu incelir
+        const w = (KALINLIK_PX / 2) * kmPx * (1 - 0.5 * s)
+        konum[v++] = x + dx * w
+        konum[v++] = y
+        konum[v++] = z + dz * w
+        konum[v++] = x - dx * w
+        konum[v++] = y
+        konum[v++] = z - dz * w
+        const a = parlaklik * (1 - s)
+        renk[c + 3] = a
+        renk[c + 7] = a
+        c += 8
       }
     }
     geometri.attributes.position.needsUpdate = true
