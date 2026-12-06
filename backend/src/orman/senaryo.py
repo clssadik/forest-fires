@@ -91,20 +91,20 @@ IZMIR_2024 = Senaryo(
     bitis=date(2024, 8, 20),
     tutusma_utc=datetime(2024, 8, 15, 18, 0, tzinfo=UTC),
     tutusma_konumu=(38.5274, 27.1805),
-    model_bitis_utc=datetime(2024, 8, 18, 0, 0, tzinfo=UTC),
+    model_bitis_utc=datetime(2024, 8, 17, 18, 0, tzinfo=UTC),
     baslik="İzmir 2024",
     konum="Karşıyaka, İzmir",
 )
 
-# Mersin 2021 (Aydıncık): 28 Tem 2021 (ilk MODIS 10:42 UTC 287 MW, ilk VIIRS 11:01 UTC
-# 36,2387 K 33,2473 D 112 MW); 1 Ağu sabahı sona erdi.
+# Mersin 2021 (Aydıncık): 28 Tem 2021 ~12:30 yerel (09:30 UTC; ilk MODIS 10:42 UTC 287 MW,
+# ilk VIIRS 11:01 UTC 36,2387 K 33,2473 D 112 MW); 31 Tem sabahı %99,8+ yanmıştı.
 MERSIN_2021 = Senaryo(
     izgara=MERSIN_2021_IZGARASI,
     baslangic=date(2021, 7, 26),
-    bitis=date(2021, 8, 3),
-    tutusma_utc=datetime(2021, 7, 28, 9, 0, tzinfo=UTC),
+    bitis=date(2021, 8, 2),
+    tutusma_utc=datetime(2021, 7, 28, 9, 30, tzinfo=UTC),
     tutusma_konumu=(36.2387, 33.2473),
-    model_bitis_utc=datetime(2021, 8, 1, 6, 0, tzinfo=UTC),
+    model_bitis_utc=datetime(2021, 7, 31, 6, 0, tzinfo=UTC),
     baslik="Mersin 2021",
     konum="Aydıncık, Mersin",
 )
