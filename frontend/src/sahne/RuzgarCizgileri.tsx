@@ -23,8 +23,8 @@ import { yanginUniformlari } from './yanginMalzemesi'
  * gelir (hava verisi ~25 km çözünürlüklü; bölge içinde değişim küçük).
  *
  * Ölçüler taslaktan alındı ve haritanın uzun kenarına (L) oranlandı. Kalınlık ekranda
- * sabit piksel: her karede kameraya göre dünya genişliğine çevrilir. Kuyruk noktaları
- * araziden yükseklik alır; taneler ağaç tepelerinin üstünde durur.
+ * sabit piksel: her karede kameraya göre dünya genişliğine çevrilir. Kuyruk araziye
+ * gömülmeyen düz bir çizgidir; taneler ağaç tepelerinin üstünde durur.
  */
 
 /** Izgara aralığı (L cinsinden). */
@@ -111,6 +111,8 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
   useEffect(() => () => geometri.dispose(), [geometri])
   useEffect(() => () => malzeme.dispose(), [malzeme])
 
+  const izY = useMemo(() => new Float32Array(NOKTA), [])
+
   useFrame(({ camera, size }, dt) => {
     const mesh = ref.current
     if (!mesh || !mesh.visible) return
@@ -142,11 +144,22 @@ export function RuzgarCizgileri({ veri, opaklik }: { veri: OlayVerisi; opaklik: 
       const parlaklik = Math.sin(e * Math.PI) * opaklik * OPAKLIK
       const bx = p.x + yx * yol * e
       const bz = p.z + yz * yol * e
+      // Kuyruk 3B'de düz bir çizgi: uçlardaki arazi yüksekliğinden doğrusal, ara noktalarda
+      // arazi çizgiyi aşıyorsa bütün çizgi o kadar yükselir. Her nokta kendi yüksekliğini
+      // alınca eğimli yerlerde kuyruk girintilerde kırılıyordu.
+      for (let k = 0; k < NOKTA; k++) {
+        const s = k / (NOKTA - 1)
+        izY[k] = veri.araziY(bx - yx * kuyruk * s, bz - yz * kuyruk * s) * kabartma
+      }
+      const y0 = izY[0]
+      const y1 = izY[NOKTA - 1]
+      let kaldir = 0
+      for (let k = 1; k < NOKTA - 1; k++) kaldir = Math.max(kaldir, izY[k] - (y0 + (y1 - y0) * (k / (NOKTA - 1))))
       for (let k = 0; k < NOKTA; k++) {
         const s = k / (NOKTA - 1)
         const x = bx - yx * kuyruk * s
         const z = bz - yz * kuyruk * s
-        const y = veri.araziY(x, z) * kabartma + ZEMIN_USTU
+        const y = y0 + (y1 - y0) * s + kaldir + ZEMIN_USTU
         const kmPx = orto ? ortoKmPx : (2 * Math.hypot(x - kx, y - ky, z - kz) * tanYari) / size.height
         // Baş tam kalınlıkta, kuyruk ucu incelir
         const w = (KALINLIK_PX / 2) * kmPx * (1 - 0.5 * s)
