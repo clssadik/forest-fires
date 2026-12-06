@@ -364,3 +364,61 @@ def test_yumusak_lojistik_sondurme_esik_cevresinde_surekli_gecer():
     assert np.count_nonzero(np.isfinite(yayilim(arazi, ruzgar, [(20, 20)], sert, 0, 500.0))) == 1
     # Yumuşak geçişte p ≈ eşik olduğundan tutma ≈ 0,52; yangın tamamen kilitlenmez.
     assert np.count_nonzero(np.isfinite(yayilim(arazi, ruzgar, [(20, 20)], yumusak, 0, 500.0))) > 10
+
+
+def test_kivilcim_sicramasi_kapaliyken_sonuc_birebir_ayni():
+    """`sicrama_olasiligi == 0`: ek rastgele çekiliş yapılmaz, sıçrama parametreleri etkisizdir."""
+    assert Parametreler().sicrama_olasiligi == 0.0
+    arazi = _duz_arazi(61)
+    ruzgar = Ruzgar.sabit(9.0, 270.0)
+    a = yayilim(arazi, ruzgar, [(30, 30)], HIZLI, tohum=3, bitis_dk=30.0)
+    b = yayilim(
+        arazi,
+        ruzgar,
+        [(30, 30)],
+        replace(HIZLI, sicrama_min_ruzgar_ms=1.0, sicrama_uzaklik_olcegi_m=200.0, sicrama_azami_m=2000.0),
+        tohum=3,
+        bitis_dk=30.0,
+    )
+    np.testing.assert_array_equal(a, b)
+
+
+def test_kivilcim_sicramasi_ruzgar_altinda_bariyeri_asar_tersine_asmaz():
+    """Güçlü rüzgârda kıvılcım 300 m yanmaz şeridi rüzgâr altına atlar, tersine atlamaz."""
+    arazi = _duz_arazi()
+    # Doğuda (rüzgâr altı) ve batıda (rüzgâr üstü) 10 hücre = 300 m genişliğinde yanmaz şeritler.
+    arazi.yanabilir[:, 110:120] = False
+    arazi.yanabilir[:, 81:91] = False
+    ruzgar = Ruzgar.sabit(8.0, 270.0)  # batıdan doğuya 8 m/s
+    p = replace(
+        HIZLI,
+        sicrama_olasiligi=0.02,
+        sicrama_min_ruzgar_ms=5.0,
+        sicrama_uzaklik_olcegi_m=90.0,
+        sicrama_azami_m=1000.0,
+    )
+    toa = yayilim(arazi, ruzgar, [MERKEZ], p, tohum=0, bitis_dk=60.0)
+    assert not np.isnan(toa[:, 109]).all()  # yangın doğu bariyerine ulaştı
+    assert not np.isnan(toa[:, 120:]).all()  # kıvılcım 300 m bariyeri rüzgâr altına aştı
+    assert np.isnan(toa[:, :81]).all()  # rüzgâr tersine (batıya) sıçrama olmadı
+    assert np.isnan(toa[~arazi.yanabilir]).all()  # yanmaz hücreler hiç yanmadı
+
+
+def test_kivilcim_sicramasi_dusuk_ruzgarda_ve_ormansiz_yakitla_calismaz():
+    """Eşik altı rüzgârda veya orman dışı yakıtta kıvılcım sıçraması tetiklenmez."""
+    arazi = _duz_arazi()
+    arazi.yanabilir[:, 110:120] = False
+    p = replace(HIZLI, sicrama_olasiligi=0.5, sicrama_min_ruzgar_ms=5.0)
+
+    # Eşik altı rüzgâr (4 m/s < 5 m/s): bariyeri geçemez.
+    toa_yavas = yayilim(arazi, Ruzgar.sabit(4.0, 270.0), [MERKEZ], p, tohum=0, bitis_dk=120.0)
+    assert not np.isnan(toa_yavas[:, 109]).all()
+    assert np.isnan(toa_yavas[:, 120:]).all()
+
+    # Orman dışı yakıt (ot = 3): güçlü rüzgârda bile sıçrama tetiklenmez.
+    ot_arazi = _duz_arazi()
+    ot_arazi.yakit[:] = 3
+    ot_arazi.yanabilir[:, 110:120] = False
+    toa_ot = yayilim(ot_arazi, Ruzgar.sabit(8.0, 270.0), [MERKEZ], p, tohum=0, bitis_dk=120.0)
+    assert not np.isnan(toa_ot[:, 109]).all()
+    assert np.isnan(toa_ot[:, 120:]).all()

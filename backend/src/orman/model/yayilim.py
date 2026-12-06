@@ -220,6 +220,7 @@ def _yayilim_cekirdegi(
     p_h, c1, c2, a, hiz_olcegi, yanma_suresi, p_veg, p_den, sonme_nemi,
     sondurme_esigi, sondurme_baslangic_dk, sondurme_olasiligi, doygunluk_ha_sa, pencere_dk,
     sondurme_gecis_genisligi,
+    sicrama_olasiligi, sicrama_min_ruzgar_ms, sicrama_uzaklik_olcegi_m, sicrama_azami_m,
     tohum, bitis_dk, dk, U, V, H, M, sa, su, so, ca, cu, co,
 ):  # fmt: skip
     satir_n, sutun_n = yukseklik.shape
@@ -316,6 +317,35 @@ def _yayilim_cekirdegi(
             if aday < en_iyi[hedef]:
                 en_iyi[hedef] = aday
                 zaman, hucre, n = _kuyruga_ekle(zaman, hucre, n, aday, hedef)
+
+        # Kıvılcım sıçraması: güçlü rüzgârda yanan orman (kızılçam) hücresi rüzgâr altına
+        # kıvılcım fırlatabilir. Kapalıyken (sicrama_olasiligi <= 0) rastgele çekiliş yapılmaz.
+        if (
+            sicrama_olasiligi > 0.0
+            and yakit[r, c] == 1
+            and hiz >= sicrama_min_ruzgar_ms
+            and vektor > 1e-6
+        ):
+            p_sicrama = sicrama_olasiligi * eta_m
+            if p_sicrama > 0.0 and _rastgele(durum) < p_sicrama:
+                ort_uzaklik = sicrama_uzaklik_olcegi_m * (hiz - sicrama_min_ruzgar_ms)
+                uzaklik_m = -ort_uzaklik * math.log(_rastgele(durum))
+                en_az_m = cozunurluk * 2.0
+                if uzaklik_m < en_az_m:
+                    uzaklik_m = en_az_m
+                if uzaklik_m > sicrama_azami_m:
+                    uzaklik_m = sicrama_azami_m
+                # Rüzgârın estiği yön (u doğu, v kuzey) ± 0,25 rad (~14°) üçgensel saçılım.
+                teta = math.atan2(v, u) + (_rastgele(durum) - _rastgele(durum)) * 0.25
+                rr = r - int(math.floor(uzaklik_m * math.sin(teta) / cozunurluk + 0.5))
+                cc = c + int(math.floor(uzaklik_m * math.cos(teta) / cozunurluk + 0.5))
+                if 0 <= rr < satir_n and 0 <= cc < sutun_n:
+                    hedef = rr * sutun_n + cc
+                    if not kesin[hedef] and yanabilir[rr, cc]:
+                        t_sicrama = t + uzaklik_m / (max(hiz, 1.0) * 60.0) + 5.0
+                        if t_sicrama < en_iyi[hedef] and t_sicrama <= bitis_dk:
+                            en_iyi[hedef] = t_sicrama
+                            zaman, hucre, n = _kuyruga_ekle(zaman, hucre, n, t_sicrama, hedef)
     return toa
 
 
@@ -357,6 +387,10 @@ def yayilim(
         float(p.sondurme_doygunluk_ha_sa),
         float(max(p.sondurme_pencere_dk, 1.0)),
         float(p.sondurme_gecis_genisligi),
+        float(p.sicrama_olasiligi),
+        float(p.sicrama_min_ruzgar_ms),
+        float(p.sicrama_uzaklik_olcegi_m),
+        float(p.sicrama_azami_m),
         int(tohum),
         float(bitis_dk),
         *ruzgar._diziler(),

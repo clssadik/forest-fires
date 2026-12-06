@@ -36,6 +36,12 @@ class Parametreler:
     sondurme_pencere_dk: float = 60.0
     # > 0: eşik çevresinde p'ye bağlı yumuşak lojistik geçiş genişliği; 0 = eski sert eşik.
     sondurme_gecis_genisligi: float = 0.0
+    # Kıvılcım sıçraması (ember spotting): yanan orman hücresinin rüzgârla rüzgâr altına
+    # kıvılcım fırlatma olasılığı; 0 = kapalı.
+    sicrama_olasiligi: float = 0.0
+    sicrama_min_ruzgar_ms: float = 5.0  # kıvılcım kaldırmak için en az rüzgâr hızı (m/s)
+    sicrama_uzaklik_olcegi_m: float = 90.0  # eşik üstü m/s başına ortalama sıçrama uzaklığı (m)
+    sicrama_azami_m: float = 1000.0  # kıvılcım uçuş mesafesi üst sınırı (m)
 
 
 def yakit_carpani(parametreler: Parametreler) -> np.ndarray:
@@ -67,4 +73,8 @@ V1 = replace(
     sondurme_baslangic_dk=360.0,
     sondurme_olasiligi=0.92,
     sondurme_gecis_genisligi=0.10,
+    sicrama_olasiligi=0.001,
+    sicrama_min_ruzgar_ms=6.0,
+    sicrama_uzaklik_olcegi_m=90.0,
+    sicrama_azami_m=1000.0,
 )
