@@ -1,22 +1,22 @@
 @import 'tailwindcss';
 
-/* Siyah, yüksek kontrastlı arayüz. Yüzeyler zeminden birer kademe açık nötr
-   grilerdir; vurgu ateş turuncusu. Metin/zemin kontrastı ≥ 4.5:1. */
+/* Sıcak koyu, yüksek kontrastlı arayüz. Yüzeyler koyu zemin üzerinde yumuşak
+   kademeli adalardır; vurgu ateş turuncusu. Metin/zemin kontrastı ≥ 4.5:1. */
 @theme {
-  --color-zemin: #000000;
-  --color-ust: #000000;
-  --color-panel: #0f0f0f;
-  --color-panel-baslik: #161616;
-  --color-olaylar: #0a0a0a;
-  --color-yuzey: #1a1a1a;
-  --color-yuzey-acik: #262626;
-  --color-cizgi: #242424;
-  --color-eksen: #4a4a4a;
-  --color-metin: #ededed;
-  --color-soluk: #a3a3a3;
-  --color-ikincil: #c4c4c4;
-  --color-silik: #6b6b6b;
-  --color-guclu: #e8e8e8;
+  --color-zemin: #09090a;
+  --color-ust: #09090a;
+  --color-panel: #141312;
+  --color-panel-baslik: #1c1a19;
+  --color-olaylar: #131211;
+  --color-yuzey: #1f1d1c;
+  --color-yuzey-acik: #2c2927;
+  --color-cizgi: #262321;
+  --color-eksen: #4f4a46;
+  --color-metin: #f0eeec;
+  --color-soluk: #a6a09a;
+  --color-ikincil: #c9c4be;
+  --color-silik: #6e6863;
+  --color-guclu: #ebe8e5;
   --color-ates: #ec5a3a;
   --color-ates-acik: #f28a5e;
   --color-sari: #f2b84a;

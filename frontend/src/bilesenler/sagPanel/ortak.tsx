@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
  */
 export function Bolum({ baslik, alt, sag, children }: { baslik?: ReactNode; alt?: ReactNode; sag?: ReactNode; children: ReactNode }) {
   return (
-    <section className="border-t border-cizgi px-5 py-4 first:border-t-0">
+    <section className="border-t border-white/[0.05] px-5 py-4 first:border-t-0">
       {baslik && (
         <header className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">

@@ -14,6 +14,7 @@ interface ZamanDurumu {
   hiz: number
   zamanaGit: (t: number) => void
   oynatDuraklat: () => void
+  hizAyarla: (hiz: number) => void
   ilerlet: (gercekMs: number) => void
   /** Senaryo yüklenince zaman aralığını ve başlangıç anını ayarlar. */
   aralikAyarla: (baslangic: number, bitis: number, t?: number) => void
@@ -34,6 +35,7 @@ export const useZaman = create<ZamanDurumu>((set) => ({
       if (!d.oynatiliyor && d.t >= d.bitis) return { oynatiliyor: true, t: d.baslangic }
       return { oynatiliyor: !d.oynatiliyor }
     }),
+  hizAyarla: (hiz) => set({ hiz }),
   ilerlet: (gercekMs) =>
     set((d) => {
       if (!d.oynatiliyor) return d

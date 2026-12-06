@@ -62,7 +62,7 @@ function Dogruluk({ veri }: { veri: OlayVerisi }) {
   const n = eksenler.length
   const vurgu = secili !== null ? eksenler[secili] : null
   return (
-    <section className="shrink-0 border-t border-cizgi px-5 py-4">
+    <section className="shrink-0 border-t border-white/[0.05] px-5 py-4">
       <div className="flex items-baseline justify-between">
         <h2 title={t('olayDuzeni.dogrulukAciklama')} className="text-[13.5px] leading-[18px] font-semibold">
           {t('olayDuzeni.dogruluk')}

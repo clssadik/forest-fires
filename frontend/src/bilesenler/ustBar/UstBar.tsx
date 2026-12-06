@@ -1,11 +1,239 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { gunAy, yuzdeBicim } from '../../bicim'
+import { anahtarEtkin, HARITA_ANAHTARLARI, type HaritaAnahtari, useKatmanlar } from '../../durum/katmanlar'
+import { useOlay } from '../../durum/olay'
+import { useZaman } from '../../durum/zaman'
+import * as api from '../../olay/api'
 
-/** Üst bar: yalnızca ortada logo yazısı. Gezinme ve olay seçimi sol rayda (`SolMenu`). */
+function KatmanIkonu({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {children}
+    </svg>
+  )
+}
+
+const ANAHTAR_IKONLARI: Record<HaritaAnahtari, ReactNode> = {
+  izokron: (
+    <KatmanIkonu>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5.5" />
+      <circle cx="12" cy="12" r="2" />
+    </KatmanIkonu>
+  ),
+  ruzgar: (
+    <KatmanIkonu>
+      <path d="M9.6 4.6A2 2 0 1 1 11 8H3" />
+      <path d="M12.6 19.4A2 2 0 1 0 14 16H3" />
+      <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H3" />
+    </KatmanIkonu>
+  ),
+  duman: (
+    <KatmanIkonu>
+      <path d="M17.5 18H7a4 4 0 0 1-.8-7.9A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 .5 9.5Z" />
+    </KatmanIkonu>
+  ),
+  agaclar: (
+    <KatmanIkonu>
+      <path d="m12 3-5 7h3l-4 6h12l-4-6h3Z" />
+      <path d="M12 16v5" />
+    </KatmanIkonu>
+  ),
+}
+
+/** Üst bar: logo, etkin yangın seçicisi, tarih/doğruluk özeti ve hızlı katman anahtarları. */
 export function UstBar() {
   const { t } = useTranslation()
+  const veri = useOlay((d) => d.veri)
+  const secili = useOlay((d) => d.ad)
+  const baslangic = useZaman((d) => d.baslangic)
+  const bitis = useZaman((d) => d.bitis)
+  const mod = useKatmanlar((d) => d.mod)
+  const anahtarlar = useKatmanlar((d) => d.anahtarlar)
+  const degistir = useKatmanlar((d) => d.degistir)
+  const [acik, setAcik] = useState(false)
+  const [liste, setListe] = useState<api.YanginOzeti[] | null>(null)
+  const kap = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!acik) return
+    if (!liste) api.yanginListesi().then(setListe, () => setListe([]))
+    const disari = (e: PointerEvent) => {
+      if (!kap.current?.contains(e.target as Node)) setAcik(false)
+    }
+    const kacis = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAcik(false)
+    }
+    document.addEventListener('pointerdown', disari)
+    document.addEventListener('keydown', kacis)
+    return () => {
+      document.removeEventListener('pointerdown', disari)
+      document.removeEventListener('keydown', kacis)
+    }
+  }, [acik, liste])
+
+  const tarihVar = bitis > baslangic
+  const bitisDice = veri?.bilgi.model.bitis_dice ?? null
+
   return (
-    <header className="flex h-11 shrink-0 items-center justify-center border-b border-cizgi bg-ust">
-      <h1 className="text-[19px] font-bold tracking-[0.14em] text-white">{t('uygulama.logo')}</h1>
+    <header className="flex h-11 shrink-0 items-center gap-3 bg-zemin px-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <h1 className="shrink-0 text-[16px] font-bold tracking-[0.16em] text-metin">{t('uygulama.logo')}</h1>
+        {veri && (
+          <>
+            <span aria-hidden className="h-3.5 w-px shrink-0 bg-white/[0.12]" />
+            <div ref={kap} className="relative min-w-0">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={acik}
+                onClick={() => setAcik((o) => !o)}
+                className={`flex max-w-full min-w-0 items-center gap-2 rounded-full px-3 py-1 transition-colors hover:bg-white/[0.06] ${
+                  acik ? 'bg-white/[0.06]' : ''
+                }`}
+              >
+                <span className="truncate text-[13px] font-medium text-metin">{veri.bilgi.baslik}</span>
+                {veri.bilgi.konum && (
+                  <span className="hidden truncate text-[12px] text-soluk sm:inline">{veri.bilgi.konum}</span>
+                )}
+                <svg
+                  aria-hidden
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  className={`size-3.5 shrink-0 text-soluk transition-transform duration-150 ${
+                    acik ? 'rotate-180' : ''
+                  }`}
+                >
+                  <path
+                    d="M4.5 6.25L8 9.75l3.5-3.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+
+              {acik && (
+                <div
+                  role="dialog"
+                  aria-label={t('ustBar.olaySecici')}
+                  className="absolute top-full left-0 z-50 mt-1.5 min-w-[248px] rounded-2xl bg-panel/90 p-2 shadow-[0_12px_36px_rgba(0,0,0,0.65)] ring-1 ring-white/[0.10] backdrop-blur-xl"
+                >
+                  <div className="px-2 pt-0.5 pb-2 text-[11.5px] font-medium text-soluk">{t('ustBar.yanginlar')}</div>
+                  <ul role="radiogroup" aria-label={t('ustBar.olaySecici')} className="space-y-0.5">
+                    {liste === null && (
+                      <li className="px-2 py-1.5 text-[13px] text-soluk">{t('ustBar.olayYukleniyor')}</li>
+                    )}
+                    {liste
+                      ?.filter((y) => y.paket_hazir)
+                      .map((y) => {
+                        const etkin = y.ad === secili
+                        return (
+                          <li key={y.ad}>
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={etkin}
+                              className={`flex w-full items-center justify-between gap-3 rounded-xl px-2 py-1.5 text-left transition-colors ${
+                                etkin ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'
+                              }`}
+                              onClick={() => {
+                                setAcik(false)
+                                void useOlay.getState().yukle(y.ad)
+                              }}
+                            >
+                              <span
+                                className={`min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium ${
+                                  etkin ? 'text-metin' : 'text-ikincil'
+                                }`}
+                              >
+                                {y.baslik}
+                              </span>
+                              <span
+                                aria-hidden
+                                className={`grid size-[16px] shrink-0 place-items-center rounded-full border ${
+                                  etkin ? 'border-guclu' : 'border-eksen'
+                                }`}
+                              >
+                                {etkin && <span className="size-2 rounded-full bg-guclu" />}
+                              </span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="ml-auto flex shrink-0 items-center gap-4">
+        {veri && (tarihVar || bitisDice !== null) && (
+          <div className="hidden items-center gap-2.5 text-[11.5px] text-soluk tabular-nums lg:flex">
+            {tarihVar && (
+              <span>
+                {gunAy(baslangic)} – {gunAy(bitis)}
+              </span>
+            )}
+            {tarihVar && bitisDice !== null && (
+              <span aria-hidden className="text-silik">
+                ·
+              </span>
+            )}
+            {bitisDice !== null && (
+              <span>
+                Sørensen <span className="font-medium text-ikincil">{yuzdeBicim(bitisDice)}</span>
+              </span>
+            )}
+          </div>
+        )}
+
+        <div
+          role="group"
+          aria-label={t('ustBar.menu')}
+          className="flex items-center gap-0.5 rounded-xl bg-white/[0.04] p-0.5 ring-1 ring-white/[0.07]"
+        >
+          {HARITA_ANAHTARLARI.map((a) => {
+            const etkin = anahtarEtkin(mod, a)
+            const aktif = anahtarlar[a] && etkin
+            const ad = t(`katmanlar.anahtarlar.${a}`)
+            return (
+              <button
+                key={a}
+                type="button"
+                disabled={!etkin}
+                aria-label={ad}
+                title={ad}
+                aria-pressed={aktif}
+                onClick={etkin ? () => degistir(a) : undefined}
+                className={`grid size-7 place-items-center rounded-lg transition-colors ${
+                  aktif
+                    ? 'bg-white/[0.12] text-metin'
+                    : etkin
+                      ? 'text-soluk hover:bg-white/[0.06] hover:text-metin'
+                      : 'text-silik/50'
+                }`}
+              >
+                {ANAHTAR_IKONLARI[a]}
+              </button>
+            )
+          })}
+        </div>
+      </div>
     </header>
   )
 }

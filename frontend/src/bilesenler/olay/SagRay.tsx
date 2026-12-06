@@ -28,7 +28,7 @@ export function SagRay() {
   const cekmece = useOlayDuzeni((d) => d.cekmece)
   const cekmeceDegistir = useOlayDuzeni((d) => d.cekmeceDegistir)
   return (
-    <nav aria-label={t('olayDuzeni.ray')} className="flex w-[56px] shrink-0 flex-col items-center gap-1.5 border-l border-cizgi bg-panel pt-3">
+    <nav aria-label={t('olayDuzeni.ray')} className="flex w-[54px] shrink-0 flex-col items-center gap-1.5 rounded-2xl bg-panel py-2.5 ring-1 ring-white/[0.07]">
       {CEKMECELER.map((c) => (
         <RayDugmesi
           key={c}
@@ -56,11 +56,11 @@ export function SagCekmece({ veri }: { veri: OlayVerisi | null }) {
         {cekmece && (
           <motion.aside
             key="cekmece"
-            initial={{ x: GENISLIK }}
+            initial={{ x: GENISLIK + 8 }}
             animate={{ x: 0 }}
-            exit={{ x: GENISLIK }}
+            exit={{ x: GENISLIK + 8 }}
             transition={ACILIS}
-            className="absolute inset-y-0 right-0 z-40 overflow-hidden border-l border-cizgi bg-panel"
+            className="absolute inset-y-0 right-0 z-40 overflow-hidden rounded-2xl bg-panel/85 backdrop-blur-xl ring-1 ring-inset ring-white/[0.10] shadow-[-12px_0_32px_rgba(0,0,0,0.45)]"
             style={{ width: GENISLIK }}
           >
             <CekmeceIcerigi cekmece={cekmece} veri={veri} />
@@ -83,14 +83,14 @@ function CekmeceIcerigi({ cekmece, veri }: { cekmece: Cekmece; veri: OlayVerisi 
       className="flex h-full flex-col"
       style={{ width: GENISLIK }}
     >
-      <header className="flex h-[52px] shrink-0 items-center border-b border-cizgi pr-3 pl-5">
+      <header className="flex h-[52px] shrink-0 items-center border-b border-white/[0.06] pr-3 pl-5">
         <h2 className="text-[15px] leading-5 font-semibold">{t(`sagPanel.sekmeler.${cekmece}`)}</h2>
         <button
           type="button"
           onClick={kapat}
           title={t('olayDuzeni.kapat')}
           aria-label={t('olayDuzeni.kapat')}
-          className="ml-auto grid size-7 place-items-center rounded-[5px] text-soluk hover:bg-white/[0.07] hover:text-metin"
+          className="ml-auto grid size-7 place-items-center rounded-lg text-soluk hover:bg-white/[0.07] hover:text-metin"
         >
           <IkonKapat boyut={15} />
         </button>

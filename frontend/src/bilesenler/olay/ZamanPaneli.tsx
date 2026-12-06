@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { gunAySaat, kisaSayi, sayi } from '../../bicim'
+import { gunAy, gunAySaat, kisaSayi, sayi } from '../../bicim'
 import { useOlay } from '../../durum/olay'
 import { useZaman } from '../../durum/zaman'
 import { useBoyut } from '../../kancalar/useBoyut'
@@ -8,17 +8,19 @@ import { guzelUst, kirpilmisUst } from '../../olay/olcek'
 import { pusulaYonu, type OlayVerisi, type OnemliOlay } from '../../olay/veri'
 
 const SAAT = 3_600_000
+const GUN = 24 * SAAT
+const UTC3 = 3 * SAAT
 const DAKIKA = 60_000
 /** Şerit adlarının sütunu ve grafiklerin sağ boşluğu (px). */
-const ETIKET = 300
+const ETIKET = 280
 const SAG = 20
 /**
  * Şerit satırının yüksekliği (px): gösterge düzeninde seriler yan yana durduğu için her şerit tek satır
- * (küçük ad + büyük değer, üstte ve altta eşit boşluk).
+ * (küçük ad + büyük ince değer, üstte ve altta eşit boşluk).
  */
-const SERIT_YUKSEKLIGI = 56
+const SERIT_YUKSEKLIGI = 50
 /** Oynat düğmesinin satırı (px); yalnızca etiket sütununda durur, yanındaki boşluğu yanan alan grafiği kullanır. */
-const OYNAT_SATIRI = 44
+const OYNAT_SATIRI = 40
 /** İlk şerit (yanan alan) oynat düğmesinin satırını da kaplar. */
 const satirYuksekligi = (ilk: boolean) => SERIT_YUKSEKLIGI + (ilk ? OYNAT_SATIRI : 0)
 /** Grafik, satırın üstünden ve altından 5'er px içeride çizilir. */
@@ -62,7 +64,7 @@ interface Serit {
  */
 export function ZamanPaneli({ veri }: { veri: OlayVerisi | null }) {
   return (
-    <section className="shrink-0 border-t border-cizgi bg-olaylar">
+    <section className="shrink-0 overflow-hidden rounded-2xl bg-olaylar ring-1 ring-white/[0.07]">
       {veri && <Seritler veri={veri} />}
     </section>
   )
@@ -73,9 +75,9 @@ const ONAY_MS = 1000
 const SOLMA_MS = 200
 
 /**
- * Simülasyonu başlat/durdur: simgesiz, ince ve tümü büyük harf yazı (Türkçe büyütme için html lang="tr"),
- * sütunun ortasında. Oynatma başlayınca 1 sn yeşil "Hazır", durunca 1 sn kırmızı "Durduruldu" görünür;
- * onay solar ve yerini "Simülasyonu durdur" ya da "Simülasyonu başlat"a bırakır.
+ * Simülasyonu başlat/durdur: oynat/duraklat simgeli hap düğme. Oynatma başlayınca 1 sn yeşil "Hazır",
+ * durunca 1 sn kırmızı "Durduruldu" görünür; onay solar ve yerini "Simülasyonu durdur" ya da
+ * "Simülasyonu başlat"a bırakır.
  */
 function OynatDugmesi() {
   const { t } = useTranslation()
@@ -105,7 +107,7 @@ function OynatDugmesi() {
     <button
       type="button"
       onClick={oynatDuraklat}
-      className={`w-full text-center text-[18px] leading-6 font-light tracking-[0.06em] whitespace-nowrap uppercase transition-opacity duration-200 ${renk} ${
+      className={`w-full text-center text-[16px] leading-6 font-light tracking-[0.08em] whitespace-nowrap uppercase transition-opacity duration-200 ${renk} ${
         evre === 'soluyor' ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -122,8 +124,46 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
   const an = Math.floor(zaman / DAKIKA) * DAKIKA
   const zamanaGit = useZaman((d) => d.zamanaGit)
   const ref = useRef<HTMLDivElement>(null)
+  const [hoverOran, setHoverOran] = useState<number | null>(null)
+  const [hoverOlay, setHoverOlay] = useState<OnemliOlay | null>(null)
+
+  useEffect(() => {
+    const tus = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return
+      const hedef = e.target as HTMLElement | null
+      if (
+        hedef &&
+        (hedef.tagName === 'INPUT' ||
+          hedef.tagName === 'TEXTAREA' ||
+          hedef.tagName === 'SELECT' ||
+          hedef.tagName === 'BUTTON' ||
+          hedef.isContentEditable)
+      ) {
+        return
+      }
+      e.preventDefault()
+      useZaman.getState().oynatDuraklat()
+    }
+    window.addEventListener('keydown', tus)
+    return () => window.removeEventListener('keydown', tus)
+  }, [])
 
   const oran = (x: number) => Math.min(Math.max((x - baslangic) / Math.max(bitis - baslangic, 1), 0), 1)
+
+  const gunEtiketleri = useMemo(() => {
+    const aralik = bitis - baslangic
+    if (aralik <= 0) return []
+    const ilkGece = Math.ceil((baslangic + UTC3) / GUN) * GUN - UTC3
+    const noktalar: number[] = []
+    for (let x = ilkGece; x <= bitis; x += GUN) {
+      const o = (x - baslangic) / aralik
+      if (o >= 0.04 && o <= 0.94) noktalar.push(x)
+    }
+    if (noktalar.length < 2) {
+      return [0.25, 0.5, 0.75].map((o) => ({ o, etiket: gunAy(baslangic + o * aralik) }))
+    }
+    return noktalar.map((x) => ({ o: (x - baslangic) / aralik, etiket: gunAy(x) }))
+  }, [baslangic, bitis])
 
   // Yarım saatte bir örnek; şeritler aynı x dizisini paylaşır.
   const s = useMemo(() => {
@@ -224,11 +264,10 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
     },
   ]
 
-  const sec = (e: PointerEvent) => {
+  const imlecOrani = (e: PointerEvent) => {
     const r = ref.current?.getBoundingClientRect()
-    if (!r) return
-    const o = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1)
-    zamanaGit(baslangic + o * (bitis - baslangic))
+    if (!r || r.width <= 0) return null
+    return Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1)
   }
   // Tıklanan olay seçilir: haritada yeri işaretlenir.
   const seciliOlay = useOlay((d) => d.seciliOlay)
@@ -242,16 +281,16 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
   }
 
   return (
-    <div className="relative select-none">
+    <div className="relative py-1 select-none">
       {seritler.map((sr, i) => (
         <div
           key={sr.kimlik}
-          className="grid items-center border-b border-white/[0.12]"
+          className={`grid items-center ${i < seritler.length - 1 ? 'border-b border-white/[0.04]' : ''}`}
           style={{ gridTemplateColumns: `${ETIKET}px 1fr`, height: satirYuksekligi(i === 0) }}
         >
           {i === 0 ? (
             <div className="flex h-full flex-col">
-              <div className="flex shrink-0 items-center border-b border-white/[0.12] px-5" style={{ height: OYNAT_SATIRI }}>
+              <div className="flex shrink-0 items-center border-b border-white/[0.05] px-5" style={{ height: OYNAT_SATIRI }}>
                 <OynatDugmesi />
               </div>
               <div className="flex flex-1 flex-col justify-center">
@@ -272,7 +311,10 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
                     key={`${o.tur}-${o.zaman}`}
                     type="button"
                     onClick={() => olayaGit(o)}
-                    title={metin}
+                    onMouseEnter={() => setHoverOlay(o)}
+                    onMouseLeave={() => setHoverOlay((mevcut) => (mevcut === o ? null : mevcut))}
+                    onFocus={() => setHoverOlay(o)}
+                    onBlur={() => setHoverOlay((mevcut) => (mevcut === o ? null : mevcut))}
                     aria-label={metin}
                     aria-pressed={secili}
                     className="group absolute z-20 grid size-[14px] -translate-1/2 place-items-center"
@@ -285,6 +327,30 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
                   </button>
                 )
               })}
+            {sr.kimlik === 'alan' &&
+              hoverOlay &&
+              (() => {
+                const ust = olayY(hoverOlay)
+                const asagida = ust < 28
+                return (
+                  <div
+                    role="tooltip"
+                    className={`pointer-events-none absolute z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-lg bg-panel-baslik/95 px-2.5 py-1 text-[11px] leading-tight whitespace-nowrap text-metin shadow-lg backdrop-blur-md ring-1 ring-white/[0.12] ${asagida ? '' : '-translate-y-full'}`}
+                    style={{
+                      left: `${Math.min(Math.max(oran(hoverOlay.zaman) * 100, 10), 90)}%`,
+                      top: asagida ? ust + 12 : ust - 12,
+                    }}
+                  >
+                    <span
+                      className="size-1.5 shrink-0 rounded-full"
+                      style={{ background: OLAY_RENGI[hoverOlay.tur] }}
+                    />
+                    <span className="text-soluk tabular-nums">{gunAySaat(hoverOlay.zaman)}</span>
+                    <span className="text-soluk/60">·</span>
+                    <span>{t(`olaylar.cumleler.${hoverOlay.tur}`)}</span>
+                  </div>
+                )
+              })()}
           </div>
         </div>
       ))}
@@ -296,9 +362,20 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
         style={{ left: ETIKET, right: SAG }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
-          sec(e)
+          const o = imlecOrani(e)
+          if (o !== null) {
+            setHoverOran(o)
+            zamanaGit(baslangic + o * (bitis - baslangic))
+          }
         }}
-        onPointerMove={(e) => e.buttons === 1 && sec(e)}
+        onPointerMove={(e) => {
+          const o = imlecOrani(e)
+          if (o !== null) {
+            setHoverOran(o)
+            if (e.buttons === 1) zamanaGit(baslangic + o * (bitis - baslangic))
+          }
+        }}
+        onPointerLeave={() => setHoverOran(null)}
         role="slider"
         tabIndex={0}
         aria-label={t('zaman.imlec')}
@@ -311,10 +388,37 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
           if (e.key === 'ArrowLeft') zamanaGit(zaman - SAAT)
         }}
       >
+        {gunEtiketleri.map((g) => (
+          <span
+            key={g.o}
+            className="pointer-events-none absolute top-1.5 -translate-x-1/2 text-[10px] leading-none text-soluk/70 tabular-nums select-none"
+            style={{ left: `${g.o * 100}%` }}
+          >
+            {g.etiket}
+          </span>
+        ))}
+        {hoverOran !== null && (
+          <>
+            <div
+              className="pointer-events-none absolute top-0 bottom-0 w-px -translate-x-1/2 bg-white/25"
+              style={{ left: `${hoverOran * 100}%` }}
+            />
+            {!hoverOlay && (
+              <div
+                className="pointer-events-none absolute top-1 z-20 -translate-x-1/2 rounded-md bg-panel-baslik/95 px-1.5 py-0.5 text-[10.5px] leading-tight whitespace-nowrap text-metin tabular-nums shadow-md ring-1 ring-white/[0.10]"
+                style={{ left: `${Math.min(Math.max(hoverOran * 100, 6), 94)}%` }}
+              >
+                {gunAySaat(baslangic + hoverOran * (bitis - baslangic))}
+              </div>
+            )}
+          </>
+        )}
         <div
-          className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] -translate-x-1/2 bg-metin"
+          className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] -translate-x-1/2 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.45)]"
           style={{ left: `${imlec * 100}%` }}
-        />
+        >
+          <span className="absolute top-0 left-1/2 h-1.5 w-2.5 -translate-x-1/2 rounded-b-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]" />
+        </div>
       </div>
     </div>
   )
@@ -359,22 +463,19 @@ function SeritGrafigi({ seriler, ust }: { seriler: Seri[]; ust: number }) {
   )
 }
 
-/** Şeridin etiket hücresi: her seri bir satır; çizgi örneği ve adı solda, seçili andaki değeri sağda. */
 /**
  * Gösterge düzeni: seriler yan yana; her birinde aralıklı küçük büyük harfli ad, altında büyük ince
- * değer ve küçük birim (Türkçe büyütme için html lang="tr"). İkinci seri sağa yaslanır: sol ve sağ
- * kenar boşluğu eşit kalır. Yazı kutuları leading-none: harflerin üstündeki ve altındaki boşluk eşit
- * olur (ölçüldü: ~11 / ~12 px).
+ * değer ve küçük birim. İkinci seri sağa yaslanır.
  */
 function SeritAdi({ ad, seriler }: { ad: string; seriler: Seri[] }) {
   return (
     <div className="grid min-w-0 grid-flow-col auto-cols-fr gap-3 px-5 whitespace-nowrap">
       {seriler.map((sr, i) => (
         <div key={sr.renk} className={`min-w-0 ${i > 0 ? 'text-right' : ''}`}>
-          <div className="truncate text-[10px] leading-none tracking-[0.12em] text-[#8a8a8a] uppercase">{sr.etiket ?? ad}</div>
-          <div className="mt-1.5 text-[20px] leading-none font-light text-white tabular-nums">
+          <div className="truncate text-[10px] leading-none tracking-[0.12em] text-soluk uppercase">{sr.etiket ?? ad}</div>
+          <div className="mt-1.5 text-[18px] leading-none font-light text-metin tabular-nums">
             {sr.deger}
-            {sr.birim && <span className="ml-1 text-[10px] tracking-[0.08em] text-[#8a8a8a] uppercase">{sr.birim}</span>}
+            {sr.birim && <span className="ml-1 text-[10px] tracking-[0.08em] text-soluk uppercase">{sr.birim}</span>}
           </div>
         </div>
       ))}

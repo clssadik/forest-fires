@@ -4,6 +4,7 @@ import { gercekAlanaUlasti } from '../../olay/api'
 import { useKatmanlar, type GorunumModu } from '../../durum/katmanlar'
 import type { OlayVerisi } from '../../olay/veri'
 import { HATA_RENKLERI, ORTU_RENKLERI, RAMPALAR } from '../../sahne/tematikRenkler'
+import { IkonKapat } from '../ikonlar'
 
 function Siniflar({ siniflar }: { siniflar: { etiket: string; renk: string }[] }) {
   return (
@@ -65,8 +66,19 @@ export function ModLejanti({ veri }: { veri: OlayVerisi }) {
   }
 
   return (
-    <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-[8px] bg-black/70 px-3 py-2 text-[12.5px] leading-[18px] text-white ring-1 ring-white/10">
-      <div className="mb-1 font-semibold">{t(`katmanlar.lejant.${mod}.baslik`, { sayi: m.calisma_sayisi, an: hataAni(m) })}</div>
+    <div className="pointer-events-auto absolute bottom-4 left-4 z-10 rounded-2xl bg-panel/80 px-3.5 py-2.5 text-[12.5px] leading-[18px] text-white backdrop-blur-xl ring-1 ring-white/[0.10] shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
+      <div className="flex items-center justify-between gap-3 mb-1.5">
+        <div className="font-semibold">{t(`katmanlar.lejant.${mod}.baslik`, { sayi: m.calisma_sayisi, an: hataAni(m) })}</div>
+        <button
+          type="button"
+          onClick={() => useKatmanlar.getState().modSec('yayilim')}
+          title={t('olayDuzeni.kapat')}
+          aria-label={t('olayDuzeni.kapat')}
+          className="grid size-5 shrink-0 place-items-center rounded-md text-soluk transition-colors hover:bg-white/[0.08] hover:text-metin"
+        >
+          <IkonKapat boyut={13} />
+        </button>
+      </div>
       {icerik[mod]()}
     </div>
   )

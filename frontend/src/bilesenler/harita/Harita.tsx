@@ -25,6 +25,14 @@ export function Harita() {
         <>
           {/* Yangın değişince sahne (kamera dahil) yeni bölgeye göre baştan kurulur. */}
           <Sahne key={veri.bilgi.ad} veri={veri} />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 z-20 h-24 bg-gradient-to-b from-black/40 via-black/15 to-transparent"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-black/40 via-black/15 to-transparent"
+          />
           <Pusula />
           <Saat veri={veri} />
           <RadarBilgisi />

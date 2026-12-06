@@ -37,7 +37,7 @@ function Satir({ ad, deger, isaret, title }: { ad: string; deger: ReactNode; isa
   )
 }
 
-const Satirlar = ({ children }: { children: ReactNode }) => <ul className="divide-y divide-white/[0.06]">{children}</ul>
+const Satirlar = ({ children }: { children: ReactNode }) => <ul className="divide-y divide-white/[0.04]">{children}</ul>
 
 const Not = ({ children }: { children: ReactNode }) => (
   <span className="text-[12px] leading-[18px] text-soluk tabular-nums">{children}</span>

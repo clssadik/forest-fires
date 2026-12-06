@@ -52,7 +52,7 @@ export function OlaySecici({ ad }: { ad: string }) {
         <div
           role="dialog"
           aria-label={t('ustBar.olaySecici')}
-          className="fixed z-50 w-[238px] rounded-[8px] border border-cizgi bg-panel px-2.5 pt-2.5 pb-2 shadow-[0_8px_24px_rgba(0,0,0,0.72)]"
+          className="fixed z-50 w-[238px] rounded-2xl border-0 bg-panel/90 px-2.5 pt-2.5 pb-2 shadow-[0_12px_36px_rgba(0,0,0,0.65)] ring-1 ring-white/[0.10] backdrop-blur-xl"
           style={{ left: konum.sol, top: konum.ust }}
         >
           <div className="px-2 pb-2 text-[11.5px] font-medium text-soluk">{t('ustBar.yanginlar')}</div>
@@ -68,7 +68,7 @@ export function OlaySecici({ ad }: { ad: string }) {
                       type="button"
                       role="radio"
                       aria-checked={etkin}
-                      className={`flex w-full items-center justify-between gap-3 rounded-[8px] px-2 py-1.5 text-left ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl px-2 py-1.5 text-left ${
                         etkin ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'
                       }`}
                       onClick={() => {

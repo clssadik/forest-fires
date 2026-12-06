@@ -44,7 +44,7 @@ export function OnemliOlaylar({ veri }: { veri: OlayVerisi }) {
   }, [secili])
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col border-t border-cizgi">
+    <section className="flex min-h-0 flex-1 flex-col border-t border-white/[0.05]">
       <h2 className="shrink-0 px-5 pt-4 pb-2 text-[13.5px] leading-[18px] font-semibold">{t('olaylar.baslik')}</h2>
       <div ref={liste} className="flex-1 overflow-y-auto px-5 pb-4">
         {/* Ray: sol kenarda ince çizgi; gün ve olay çentikleri ona değer */}

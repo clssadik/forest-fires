@@ -48,7 +48,7 @@ function ModSatiri({ mod, secili }: { mod: GorunumModu; secili: boolean }) {
         role="radio"
         aria-checked={secili}
         onClick={() => modSec(mod)}
-        className={`flex w-full items-center gap-3 rounded-[8px] px-2 py-1.5 text-left ${secili ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'}`}
+        className={`flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left ${secili ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'}`}
       >
         <KatmanOnizleme kimlik={mod} soluk={!secili} />
         <span className={`min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium ${secili ? '' : 'text-ikincil'}`}>
@@ -75,7 +75,7 @@ function AnahtarSatiri({ anahtar, etkin }: { anahtar: HaritaAnahtari; etkin: boo
         aria-checked={gorunen}
         disabled={!etkin}
         onClick={() => degistir(anahtar)}
-        className="flex w-full items-center gap-3 rounded-[8px] px-2 py-1.5 text-left enabled:hover:bg-white/[0.04] disabled:opacity-40"
+        className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left enabled:hover:bg-white/[0.05] disabled:opacity-40"
       >
         <KatmanOnizleme kimlik={anahtar} soluk={!gorunen} />
         <span className={`min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium ${gorunen ? '' : 'text-ikincil'}`}>
