@@ -12,9 +12,11 @@ import math
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
+import rasterio
 from pyproj import Transformer
 
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
@@ -54,6 +56,85 @@ BOLGE_DISI_UYARI = (
 def kalibre_bolgede_mi(enlem: float, boylam: float) -> bool:
     """Ege–Akdeniz–Güney Marmara kızılçam/maki kuşağı (kalibrasyon bölgesi)."""
     return enlem <= 40.6 and boylam <= 37.0
+
+
+@lru_cache(maxsize=256)
+def _nokta_ornekle(enlem: float, boylam: float) -> tuple[int, float | None]:
+    """Tek piksel için WorldCover kodu ve Copernicus DEM yüksekliğini paralel okur."""
+
+    def _worldcover_oku() -> int:
+        karo = arazi_ortusu.karo_adlari((boylam, enlem, boylam, enlem))[0]
+        url = arazi_ortusu.WORLDCOVER_URL.format(karo=karo)
+        try:
+            with (
+                rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", AWS_NO_SIGN_REQUEST="YES"),
+                rasterio.open(url) as ds,
+            ):
+                return int(next(iter(ds.sample([(boylam, enlem)])))[0])
+        except rasterio.errors.RasterioIOError:
+            return arazi_ortusu.WORLDCOVER_NODATA
+
+    def _dem_oku() -> float | None:
+        kod = dem.karo_kodu(math.floor(enlem), math.floor(boylam))
+        url = dem.karo_url(kod)
+        try:
+            with (
+                rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", AWS_NO_SIGN_REQUEST="YES"),
+                rasterio.open(url) as ds,
+            ):
+                deger = float(next(iter(ds.sample([(boylam, enlem)])))[0])
+                if (
+                    not math.isfinite(deger)
+                    or deger == dem.NODATA
+                    or (ds.nodata is not None and deger == ds.nodata)
+                ):
+                    return None
+                return deger
+        except rasterio.errors.RasterioIOError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as havuz:
+        wc_f = havuz.submit(_worldcover_oku)
+        dem_f = havuz.submit(_dem_oku)
+        return wc_f.result(), dem_f.result()
+
+
+def nokta_kontrol(enlem: float, boylam: float) -> dict:
+    """Tek bir nokta için hızlı arazi örtüsü, yakıt sınıfı ve yükseklik ön kontrolü."""
+    bati, guney, dogu, kuzey = TURKIYE_BBOX
+    if not (guney <= enlem <= kuzey and bati <= boylam <= dogu):
+        raise ValueError("Seçilen konum Türkiye sınırları dışında.")
+
+    wc_kod, yukseklik = _nokta_ornekle(round(enlem, 4), round(boylam, 4))
+    ortu_adi, yakit_kodu = arazi_ortusu.WORLDCOVER_SINIFLARI.get(
+        wc_kod, ("Bilinmeyen / veri yok", 0)
+    )
+    yakit_adi = arazi_ortusu.YAKIT_SINIFLARI[yakit_kodu]
+    yanici = yakit_kodu > 0
+    kalibre_bolge = kalibre_bolgede_mi(enlem, boylam)
+
+    if not yanici:
+        uyari = (
+            f"Bu noktada yanıcı bitki örtüsü yok ({ortu_adi}). "
+            "Yakındaki orman, maki veya otluk bir nokta seçin."
+        )
+    elif not kalibre_bolge:
+        uyari = BOLGE_DISI_UYARI
+    else:
+        uyari = None
+
+    return {
+        "enlem": round(enlem, 5),
+        "boylam": round(boylam, 5),
+        "worldcover_kodu": int(wc_kod),
+        "ortu_adi": ortu_adi,
+        "yakit_kodu": int(yakit_kodu),
+        "yakit_adi": yakit_adi,
+        "yanici": yanici,
+        "yukseklik_m": round(float(yukseklik), 1) if yukseklik is not None else None,
+        "kalibre_bolge": kalibre_bolge,
+        "uyari": uyari,
+    }
 
 
 def _utm_crs(boylam: float) -> str:

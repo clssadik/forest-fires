@@ -74,6 +74,19 @@ export interface CanliSimulasyonIstegi {
   baslik?: string
 }
 
+export interface CanliNoktaBilgisi {
+  enlem: number
+  boylam: number
+  worldcover_kodu: number
+  ortu_adi: string
+  yakit_kodu: number
+  yakit_adi: string
+  yanici: boolean
+  yukseklik_m: number | null
+  kalibre_bolge: boolean
+  uyari: string | null
+}
+
 export interface OlayBilgisi {
   ad: string
   baslik: string
@@ -278,6 +291,19 @@ async function canliIste(yol: string, secenek?: RequestInit): Promise<Response> 
 /** Türkiye'deki son `gun` günlük aktif NASA FIRMS yangın kümeleri. */
 export const canliFirms = async (gun = 1): Promise<CanliFirmsYaniti> =>
   (await canliIste(`firms?gun=${encodeURIComponent(gun)}`)).json()
+
+/** Seçilen noktanın arazi örtüsü, yakıt ve yükseklik bilgisini doğrular. */
+export const canliNoktaKontrol = async (
+  enlem: number,
+  boylam: number,
+  signal?: AbortSignal,
+): Promise<CanliNoktaBilgisi> =>
+  (
+    await canliIste(
+      `nokta?enlem=${encodeURIComponent(enlem)}&boylam=${encodeURIComponent(boylam)}`,
+      signal ? { signal } : undefined,
+    )
+  ).json()
 
 /** Seçilen nokta için canlı yayılım simülasyonu çalıştırır (~10 sn). */
 export const canliSimulasyonBaslat = async (istek: CanliSimulasyonIstegi): Promise<CanliSimulasyonYaniti> =>

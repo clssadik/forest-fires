@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pandas as pd
 import pytest
+import rasterio
 from fastapi.testclient import TestClient
 
 from orman import api, canli, olay
@@ -223,3 +224,93 @@ def test_yanmaz_alanda_400_ve_yol_gecisi_korumasi(tmp_path, monkeypatch):
     assert client.get("/api/yanginlar/canli_1234_5678_12s/olay").status_code == 404
     with pytest.raises(ValueError, match="yanıcı bitki örtüsü yok"):
         canli._en_yakin_yanabilir(np.zeros((20, 20), dtype=bool), 10, 10, 30.0)
+
+
+def test_nokta_kontrol_uc_noktasi(monkeypatch):
+    class _SahteRaster:
+        def __init__(self, deger, nodata=None):
+            self._deger = deger
+            self.nodata = nodata
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def sample(self, coords):
+            return [np.array([self._deger])]
+
+    durum = {"wc": 10, "dem": 145.67}
+
+    def _sahte_open(url):
+        if "esa-worldcover" in url:
+            return _SahteRaster(durum["wc"], nodata=0)
+        if durum["dem"] == "404":
+            raise rasterio.errors.RasterioIOError("404 Not Found")
+        return _SahteRaster(durum["dem"], nodata=dem.NODATA)
+
+    monkeypatch.setattr(canli.rasterio, "open", _sahte_open)
+    canli._nokta_ornekle.cache_clear()
+
+    # 1) Kalibre bölge içinde orman pikseli (Marmaris)
+    yanit = client.get("/api/canli/nokta", params={"enlem": 36.85, "boylam": 28.25})
+    assert yanit.status_code == 200
+    veri = yanit.json()
+    assert veri == {
+        "enlem": 36.85,
+        "boylam": 28.25,
+        "worldcover_kodu": 10,
+        "ortu_adi": "Ağaç örtüsü",
+        "yakit_kodu": 1,
+        "yakit_adi": "orman",
+        "yanici": True,
+        "yukseklik_m": 145.7,
+        "kalibre_bolge": True,
+        "uyari": None,
+    }
+
+    # 2) Yapılaşmış alan (wc=50) -> yanıcı değil, uyarılı
+    durum["wc"] = 50
+    durum["dem"] = 35.0
+    canli._nokta_ornekle.cache_clear()
+    yanit = client.get("/api/canli/nokta", params={"enlem": 38.42, "boylam": 27.14})
+    assert yanit.status_code == 200
+    veri = yanit.json()
+    assert veri["worldcover_kodu"] == 50
+    assert veri["ortu_adi"] == "Yapılaşmış alan"
+    assert veri["yakit_kodu"] == 0
+    assert veri["yakit_adi"] == "yanmaz"
+    assert veri["yanici"] is False
+    assert veri["uyari"] is not None
+    assert "Yapılaşmış alan" in veri["uyari"]
+
+    # 3) Su pikseli (wc=80) ve eksik DEM karosu (404) -> yukseklik_m=None, yanıcı değil
+    durum["wc"] = 80
+    durum["dem"] = "404"
+    canli._nokta_ornekle.cache_clear()
+    yanit = client.get("/api/canli/nokta", params={"enlem": 36.50, "boylam": 28.00})
+    assert yanit.status_code == 200
+    veri = yanit.json()
+    assert veri["yanici"] is False
+    assert veri["yukseklik_m"] is None
+    assert veri["uyari"] is not None
+    assert "Sürekli su" in veri["uyari"]
+
+    # 4) Kalibrasyon bölgesi dışında orman pikseli (Trabzon) -> yanıcı=True, kalibrasyon uyarısı
+    durum["wc"] = 10
+    durum["dem"] = 512.24
+    canli._nokta_ornekle.cache_clear()
+    yanit = client.get("/api/canli/nokta", params={"enlem": 40.9, "boylam": 39.7})
+    assert yanit.status_code == 200
+    veri = yanit.json()
+    assert veri["yanici"] is True
+    assert veri["kalibre_bolge"] is False
+    assert veri["yukseklik_m"] == 512.2
+    assert veri["uyari"] == canli.BOLGE_DISI_UYARI
+
+    # 5) Türkiye sınırları dışı -> HTTP 400
+    yanit = client.get("/api/canli/nokta", params={"enlem": 37.98, "boylam": 23.72})
+    assert yanit.status_code == 400
+
+    canli._nokta_ornekle.cache_clear()

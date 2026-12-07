@@ -397,6 +397,16 @@ def canli_firms(gun: int = 1) -> dict:
     }
 
 
+@app.get("/api/canli/nokta")
+def canli_nokta(enlem: float, boylam: float) -> dict:
+    from orman.canli import nokta_kontrol
+
+    try:
+        return nokta_kontrol(enlem, boylam)
+    except ValueError as hata:
+        raise HTTPException(400, str(hata)) from hata
+
+
 @app.post("/api/canli/simulasyon")
 def canli_simulasyon(istek: CanliSimulasyonIstegi) -> dict:
     from orman.canli import canli_simulasyon_calistir

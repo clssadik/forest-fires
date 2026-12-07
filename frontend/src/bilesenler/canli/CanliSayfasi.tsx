@@ -1,19 +1,20 @@
-import { useEffect, useId, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { gunAySaat, sayi } from '../../bicim'
 import { useSayfa } from '../../durum/sayfa'
 import * as api from '../../olay/api'
 import { IkonRadar } from '../ikonlar'
+import {
+  BOYLAM_MAX,
+  BOYLAM_MIN,
+  CanliHarita,
+  ENLEM_MAX,
+  ENLEM_MIN,
+  KALIBRE_BOYLAM_UST,
+  KALIBRE_ENLEM_UST,
+  type HaritaOdakIstegi,
+} from './CanliHarita'
 
-const ENLEM_MIN = 35.5
-const ENLEM_MAX = 42.5
-const BOYLAM_MIN = 25.5
-const BOYLAM_MAX = 45.0
-const KALIBRE_ENLEM_UST = 40.6
-const KALIBRE_BOYLAM_UST = 37.0
-
-const HARITA_GEN = 650
-const HARITA_YUK = 300
 const SURELER = [12, 24, 48] as const
 
 interface HazirKonum {
@@ -30,95 +31,15 @@ const HAZIR_KONUMLAR: HazirKonum[] = [
   { anahtar: 'bolu', enlem: 40.73, boylam: 31.61 },
 ]
 
-/** Haritada yön duygusu veren referans şehir noktaları. */
-const REFERANS_SEHIRLER: { ad: string; enlem: number; boylam: number; dy?: number }[] = [
-  { ad: 'İstanbul', enlem: 41.01, boylam: 28.98, dy: -8 },
-  { ad: 'Ankara', enlem: 39.93, boylam: 32.86, dy: -8 },
-  { ad: 'İzmir', enlem: 38.42, boylam: 27.14, dy: -8 },
-  { ad: 'Antalya', enlem: 36.89, boylam: 30.71, dy: 14 },
-  { ad: 'Adana', enlem: 37.0, boylam: 35.32, dy: -8 },
-  { ad: 'Trabzon', enlem: 41.0, boylam: 39.72, dy: -8 },
-  { ad: 'Erzurum', enlem: 39.9, boylam: 41.27, dy: -8 },
-  { ad: 'Diyarbakır', enlem: 37.91, boylam: 40.23, dy: 14 },
-]
-
-/** Basitleştirilmiş Türkiye sınır çokgenleri ([boylam, enlem]). */
-const TRAKYA: [number, number][] = [
-  [26.35, 41.72],
-  [27.18, 41.98],
-  [28.0, 41.98],
-  [28.98, 41.22],
-  [28.95, 41.0],
-  [27.95, 41.02],
-  [26.9, 40.62],
-  [26.2, 40.05],
-  [26.05, 40.6],
-  [26.35, 41.15],
-]
-
-const ANADOLU: [number, number][] = [
-  [29.1, 41.22],
-  [30.35, 41.15],
-  [31.45, 41.3],
-  [32.35, 41.75],
-  [33.65, 42.0],
-  [35.15, 42.03],
-  [36.35, 41.32],
-  [37.88, 41.0],
-  [39.72, 41.0],
-  [41.55, 41.52],
-  [42.75, 41.52],
-  [43.65, 40.75],
-  [44.8, 39.65],
-  [44.35, 38.45],
-  [44.78, 37.15],
-  [43.25, 37.3],
-  [42.35, 37.15],
-  [40.7, 37.05],
-  [38.8, 36.7],
-  [36.6, 36.82],
-  [36.2, 35.82],
-  [35.95, 36.3],
-  [36.15, 36.65],
-  [35.35, 36.55],
-  [34.62, 36.78],
-  [33.9, 36.28],
-  [32.85, 36.02],
-  [32.0, 36.54],
-  [30.7, 36.88],
-  [30.4, 36.22],
-  [29.1, 36.62],
-  [28.25, 36.75],
-  [27.42, 36.68],
-  [27.4, 37.05],
-  [27.25, 37.85],
-  [26.35, 38.3],
-  [27.05, 38.45],
-  [26.7, 39.32],
-  [26.15, 39.5],
-  [26.35, 40.15],
-  [27.3, 40.42],
-  [28.85, 40.4],
-  [29.4, 40.72],
-  [29.02, 40.98],
-]
-
 const sinirla = (v: number, alt: number, ust: number) => Math.min(Math.max(v, alt), ust)
-const yuvarla = (v: number) => Math.round(v * 100) / 100
-const xOf = (boylam: number) => ((boylam - BOYLAM_MIN) / (BOYLAM_MAX - BOYLAM_MIN)) * HARITA_GEN
-const yOf = (enlem: number) => ((ENLEM_MAX - enlem) / (ENLEM_MAX - ENLEM_MIN)) * HARITA_YUK
-const cokgenNoktalari = (noktalar: [number, number][]) =>
-  noktalar.map(([b, e]) => `${xOf(b).toFixed(1)},${yOf(e).toFixed(1)}`).join(' ')
-
-const TRAKYA_N = cokgenNoktalari(TRAKYA)
-const ANADOLU_N = cokgenNoktalari(ANADOLU)
-
+const yuvarla4 = (v: number) => Math.round(v * 10_000) / 10_000
 const kalibreMi = (enlem: number, boylam: number) => enlem <= KALIBRE_ENLEM_UST && boylam <= KALIBRE_BOYLAM_UST
-const dereceBicim = (v: number) => v.toFixed(2).replace('.', ',')
+const dereceBicim = (v: number) => v.toFixed(4).replace('.', ',')
 
 /**
- * Türkiye Canlı Simülasyon tam sayfa konum seçici: solda büyük etkileşimli Türkiye
- * haritası (aktif NASA FIRMS tespitleri dahil), sağda kontroller ve canlı FIRMS listesi.
+ * Türkiye Canlı Simülasyon tam sayfa konum seçici: solda uydu/topoğrafik Leaflet
+ * haritası (yer arama ve aktif NASA FIRMS tespitleri dahil), sağda arazi örtüsü
+ * doğrulaması, kontroller ve canlı FIRMS listesi.
  */
 export function CanliSayfasi() {
   const { t } = useTranslation()
@@ -130,13 +51,18 @@ export function CanliSayfasi() {
   const [calisiyor, setCalisiyor] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
 
+  const [nokta, setNokta] = useState<api.CanliNoktaBilgisi | null>(null)
+  const [noktaYukleniyor, setNoktaYukleniyor] = useState(true)
+  const [noktaHata, setNoktaHata] = useState<string | null>(null)
+
+  const [odakIstegi, setOdakIstegi] = useState<HaritaOdakIstegi | null>(null)
+  const odakSayacRef = useRef(0)
+
   const [firms, setFirms] = useState<api.CanliFirmsYaniti | null>(null)
   const [firmsYukleniyor, setFirmsYukleniyor] = useState(true)
   const [firmsHata, setFirmsHata] = useState<string | null>(null)
 
-  const kirpmaId = useId()
-
-  const firmsGetir = () => {
+  const firmsGetir = useCallback(() => {
     setFirmsYukleniyor(true)
     setFirmsHata(null)
     api
@@ -149,30 +75,63 @@ export function CanliSayfasi() {
         setFirmsHata(e instanceof Error ? e.message : t('canli.firmsHata'))
         setFirmsYukleniyor(false)
       })
-  }
+  }, [t])
 
   useEffect(() => {
     firmsGetir()
+  }, [firmsGetir])
+
+  // Koordinat değiştikçe arazi örtüsü / yakıt / yükseklik doğrulaması (200ms gecikmeli)
+  useEffect(() => {
+    const gecerliEnlem = sinirla(enlem, ENLEM_MIN, ENLEM_MAX)
+    const gecerliBoylam = sinirla(boylam, BOYLAM_MIN, BOYLAM_MAX)
+    const controller = new AbortController()
+
+    setNoktaYukleniyor(true)
+    setNoktaHata(null)
+
+    const zamanlayici = window.setTimeout(() => {
+      api
+        .canliNoktaKontrol(gecerliEnlem, gecerliBoylam, controller.signal)
+        .then((bilgi) => {
+          setNokta(bilgi)
+          setNoktaYukleniyor(false)
+        })
+        .catch((e) => {
+          if (e instanceof DOMException && e.name === 'AbortError') return
+          setNokta(null)
+          setNoktaHata(e instanceof Error ? e.message : t('canli.araziKontrolHata'))
+          setNoktaYukleniyor(false)
+        })
+    }, 200)
+
+    return () => {
+      window.clearTimeout(zamanlayici)
+      controller.abort()
+    }
+  }, [enlem, boylam, t])
+
+  const noktaSec = useCallback((e: number, b: number) => {
+    setEnlem(yuvarla4(sinirla(e, ENLEM_MIN, ENLEM_MAX)))
+    setBoylam(yuvarla4(sinirla(b, BOYLAM_MIN, BOYLAM_MAX)))
+    setHata(null)
   }, [])
 
-  const haritaTikla = (e: MouseEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    if (r.width <= 0 || r.height <= 0) return
-    const rx = (e.clientX - r.left) / r.width
-    const ry = (e.clientY - r.top) / r.height
-    setBoylam(yuvarla(sinirla(BOYLAM_MIN + rx * (BOYLAM_MAX - BOYLAM_MIN), BOYLAM_MIN, BOYLAM_MAX)))
-    setEnlem(yuvarla(sinirla(ENLEM_MAX - ry * (ENLEM_MAX - ENLEM_MIN), ENLEM_MIN, ENLEM_MAX)))
-    setHata(null)
-  }
+  const noktaSecVeOdakla = useCallback(
+    (e: number, b: number, zoom = 12) => {
+      const lat = yuvarla4(sinirla(e, ENLEM_MIN, ENLEM_MAX))
+      const lng = yuvarla4(sinirla(b, BOYLAM_MIN, BOYLAM_MAX))
+      noktaSec(lat, lng)
+      odakSayacRef.current += 1
+      setOdakIstegi({ enlem: lat, boylam: lng, zoom, id: odakSayacRef.current })
+    },
+    [noktaSec],
+  )
 
-  const noktaSec = (e: number, b: number) => {
-    setEnlem(yuvarla(sinirla(e, ENLEM_MIN, ENLEM_MAX)))
-    setBoylam(yuvarla(sinirla(b, BOYLAM_MIN, BOYLAM_MAX)))
-    setHata(null)
-  }
+  const simuleEngelli = calisiyor || noktaYukleniyor || (nokta !== null && !nokta.yanici)
 
   const baslat = async () => {
-    if (calisiyor) return
+    if (simuleEngelli) return
     setCalisiyor(true)
     setHata(null)
     try {
@@ -189,14 +148,12 @@ export function CanliSayfasi() {
     }
   }
 
-  const kalibre = kalibreMi(enlem, boylam)
-  const isaretX = xOf(sinirla(boylam, BOYLAM_MIN, BOYLAM_MAX))
-  const isaretY = yOf(sinirla(enlem, ENLEM_MIN, ENLEM_MAX))
+  const kalibre = nokta ? nokta.kalibre_bolge : kalibreMi(enlem, boylam)
   const aktifFirms = firms?.yanginlar ?? []
 
   return (
     <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
-      {/* Sol sütun: Büyük etkileşimli Türkiye Haritası */}
+      {/* Sol sütun: Uydu / Topoğrafik Leaflet Haritası */}
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel ring-1 ring-white/[0.07]">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] px-5 py-3.5">
           <div className="min-w-0">
@@ -216,144 +173,15 @@ export function CanliSayfasi() {
           </div>
         </header>
 
-        {/* Harita tuvali */}
-        <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.025)_0%,transparent_70%)] p-5 sm:p-8">
-          <svg
-            viewBox={`0 0 ${HARITA_GEN} ${HARITA_YUK}`}
-            onClick={haritaTikla}
-            role="img"
-            aria-label={t('canli.haritaIpucu')}
-            className="max-h-full w-full max-w-[920px] cursor-crosshair select-none drop-shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
-          >
-            <defs>
-              <clipPath id={kirpmaId}>
-                <polygon points={TRAKYA_N} />
-                <polygon points={ANADOLU_N} />
-              </clipPath>
-            </defs>
-
-            {/* Enlem / boylam kılavuz çizgileri */}
-            {[36, 38, 40, 42].map((lat) => (
-              <g key={`lat-${lat}`}>
-                <line
-                  x1={0}
-                  y1={yOf(lat)}
-                  x2={HARITA_GEN}
-                  y2={yOf(lat)}
-                  stroke="rgba(255,255,255,0.045)"
-                  strokeWidth={1}
-                />
-                <text x={8} y={yOf(lat) - 4} className="fill-silik/70 text-[9px] tabular-nums">
-                  {lat}°K
-                </text>
-              </g>
-            ))}
-            {[28, 32, 36, 40, 44].map((lon) => (
-              <g key={`lon-${lon}`}>
-                <line
-                  x1={xOf(lon)}
-                  y1={0}
-                  x2={xOf(lon)}
-                  y2={HARITA_YUK}
-                  stroke="rgba(255,255,255,0.045)"
-                  strokeWidth={1}
-                />
-                <text x={xOf(lon) + 4} y={HARITA_YUK - 6} className="fill-silik/70 text-[9px] tabular-nums">
-                  {lon}°D
-                </text>
-              </g>
-            ))}
-
-            {/* Türkiye silueti */}
-            <polygon
-              points={TRAKYA_N}
-              fill="rgba(255,255,255,0.065)"
-              stroke="rgba(255,255,255,0.24)"
-              strokeWidth={1.25}
-              strokeLinejoin="round"
-            />
-            <polygon
-              points={ANADOLU_N}
-              fill="rgba(255,255,255,0.065)"
-              stroke="rgba(255,255,255,0.24)"
-              strokeWidth={1.25}
-              strokeLinejoin="round"
-            />
-
-            {/* Ege–Akdeniz–Güney Marmara kalibre kuşağı */}
-            <rect
-              x={0}
-              y={yOf(KALIBRE_ENLEM_UST)}
-              width={xOf(KALIBRE_BOYLAM_UST)}
-              height={HARITA_YUK - yOf(KALIBRE_ENLEM_UST)}
-              fill="rgba(124,196,110,0.13)"
-              clipPath={`url(#${kirpmaId})`}
-            />
-
-            {/* Referans şehir etiketleri */}
-            <g className="pointer-events-none">
-              {REFERANS_SEHIRLER.map((s) => (
-                <g key={s.ad}>
-                  <circle cx={xOf(s.boylam)} cy={yOf(s.enlem)} r={1.8} fill="rgba(240,238,236,0.32)" />
-                  <text
-                    x={xOf(s.boylam)}
-                    y={yOf(s.enlem) + (s.dy ?? -8)}
-                    textAnchor="middle"
-                    className="fill-soluk/65 text-[9.5px] font-medium"
-                  >
-                    {s.ad}
-                  </text>
-                </g>
-              ))}
-            </g>
-
-            {/* Aktif NASA FIRMS tespitleri (tıklanabilir) */}
-            {aktifFirms.map((y, i) => {
-              const fx = xOf(sinirla(y.boylam, BOYLAM_MIN, BOYLAM_MAX))
-              const fy = yOf(sinirla(y.enlem, ENLEM_MIN, ENLEM_MAX))
-              const r = Math.min(Math.max(3.5 + Math.log10(Math.max(y.en_yuksek_frp, 1)) * 1.8, 3.5), 7.5)
-              return (
-                <g
-                  key={`firms-${y.enlem}-${y.boylam}-${i}`}
-                  onClick={(ev) => {
-                    ev.stopPropagation()
-                    noktaSec(y.enlem, y.boylam)
-                  }}
-                  className="cursor-pointer"
-                >
-                  <title>
-                    {`${y.enlem.toFixed(2)}° K, ${y.boylam.toFixed(2)}° D · ${t('canli.frpBirim', { deger: sayi(y.en_yuksek_frp, 1) })} · ${t('canli.tespitSayisi', { sayi: y.tespit_sayisi })}`}
-                  </title>
-                  <circle cx={fx} cy={fy} r={r + 5} fill="rgba(242,184,74,0.18)" />
-                  <circle cx={fx} cy={fy} r={r} fill="#f2b84a" stroke="#09090a" strokeWidth={1} />
-                </g>
-              )
-            })}
-
-            {/* Seçili tutuşma noktası işaretçisi */}
-            <g className="pointer-events-none">
-              <circle cx={isaretX} cy={isaretY} r={16} fill="rgba(236,90,58,0.16)" />
-              <circle cx={isaretX} cy={isaretY} r={9} fill="rgba(236,90,58,0.35)" />
-              <line
-                x1={isaretX - 13}
-                y1={isaretY}
-                x2={isaretX + 13}
-                y2={isaretY}
-                stroke="rgba(240,238,236,0.55)"
-                strokeWidth={0.9}
-              />
-              <line
-                x1={isaretX}
-                y1={isaretY - 13}
-                x2={isaretX}
-                y2={isaretY + 13}
-                stroke="rgba(240,238,236,0.55)"
-                strokeWidth={0.9}
-              />
-              <circle cx={isaretX} cy={isaretY} r={4} fill="#ec5a3a" stroke="#f0eeec" strokeWidth={1.5} />
-            </g>
-          </svg>
-        </div>
+        <CanliHarita
+          enlem={enlem}
+          boylam={boylam}
+          nokta={nokta}
+          noktaYukleniyor={noktaYukleniyor}
+          firms={aktifFirms}
+          odakIstegi={odakIstegi}
+          onNoktaSec={noktaSec}
+        />
 
         {/* Alt koordinat okuması ve lejant */}
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] bg-panel-baslik/35 px-5 py-2.5 text-[12px]">
@@ -371,7 +199,10 @@ export function CanliSayfasi() {
           </div>
           <div className="flex items-center gap-4 text-[11.5px] text-soluk">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-[3px] bg-yesil/25 ring-1 ring-yesil/50" />
+              <span
+                aria-hidden
+                className="size-2.5 rounded-[3px] border border-dashed border-yesil/80 bg-yesil/15"
+              />
               {t('canli.lejant.kalibre')}
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -379,14 +210,23 @@ export function CanliSayfasi() {
               {t('canli.lejant.firms')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-2 rounded-full bg-ates ring-2 ring-ates/35" />
+              <span
+                aria-hidden
+                className={`size-2 rounded-full ${
+                  noktaYukleniyor
+                    ? 'bg-sari ring-2 ring-sari/35'
+                    : nokta && !nokta.yanici
+                      ? 'bg-ates ring-2 ring-ates/35'
+                      : 'bg-yesil ring-2 ring-yesil/35'
+                }`}
+              />
               {t('canli.lejant.secili')}
             </span>
           </div>
         </footer>
       </section>
 
-      {/* Sağ sütun: Kontroller, Canlı FIRMS listesi ve Başlat */}
+      {/* Sağ sütun: Kontroller, Arazi Örtüsü Doğrulaması, Canlı FIRMS listesi ve Başlat */}
       <aside className="flex w-[380px] shrink-0 flex-col overflow-hidden rounded-2xl bg-panel ring-1 ring-white/[0.07]">
         <header className="flex shrink-0 items-center gap-2 border-b border-white/[0.06] px-5 py-3.5">
           <IkonRadar boyut={16} className="text-ates" />
@@ -404,7 +244,7 @@ export function CanliSayfasi() {
                   <button
                     key={k.anahtar}
                     type="button"
-                    onClick={() => noktaSec(k.enlem, k.boylam)}
+                    onClick={() => noktaSecVeOdakla(k.enlem, k.boylam, 12)}
                     className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
                       secili
                         ? 'bg-ates/20 text-ates-acik ring-1 ring-ates/40'
@@ -426,7 +266,7 @@ export function CanliSayfasi() {
                 <span className="text-[11px] text-soluk">{t('canli.enlem')}</span>
                 <input
                   type="number"
-                  step="0.01"
+                  step="0.001"
                   min={ENLEM_MIN}
                   max={ENLEM_MAX}
                   value={enlem}
@@ -441,7 +281,7 @@ export function CanliSayfasi() {
                 <span className="text-[11px] text-soluk">{t('canli.boylam')}</span>
                 <input
                   type="number"
-                  step="0.01"
+                  step="0.001"
                   min={BOYLAM_MIN}
                   max={BOYLAM_MAX}
                   value={boylam}
@@ -453,6 +293,63 @@ export function CanliSayfasi() {
                 />
               </label>
             </div>
+          </div>
+
+          {/* Seçili Nokta / Arazi Örtüsü durum kartı */}
+          <div>
+            <div className="mb-2 text-[11.5px] font-medium text-soluk">{t('canli.araziOrtusuBaslik')}</div>
+            {noktaYukleniyor ? (
+              <div className="flex items-center gap-2.5 rounded-xl bg-sari/10 px-3.5 py-3 text-[12px] text-sari ring-1 ring-sari/25">
+                <span
+                  aria-hidden
+                  className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-sari/30 border-t-sari"
+                />
+                <span>{t('canli.araziKontrolEdiliyor')}</span>
+              </div>
+            ) : noktaHata ? (
+              <div className="rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-[12px] text-sari ring-1 ring-sari/25">
+                {noktaHata}
+              </div>
+            ) : nokta && nokta.yanici ? (
+              <div className="space-y-2 rounded-xl bg-yesil/10 px-3.5 py-3 ring-1 ring-yesil/25">
+                <div className="flex items-start gap-2 text-[12.5px] leading-4 font-medium text-yesil">
+                  <span aria-hidden className="mt-1 size-2 shrink-0 rounded-full bg-yesil" />
+                  <span className="tabular-nums">
+                    {[
+                      nokta.ortu_adi,
+                      nokta.yukseklik_m !== null
+                        ? t('canli.yukseklikBirim', { deger: Math.round(nokta.yukseklik_m) })
+                        : null,
+                      t('canli.araziUygun'),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
+                {!nokta.kalibre_bolge && (
+                  <p className="rounded-lg bg-sari/12 px-2.5 py-1.5 text-[11.5px] leading-4 text-sari ring-1 ring-sari/25">
+                    {nokta.uyari ?? t('canli.kalibrasyonDisi')}
+                  </p>
+                )}
+              </div>
+            ) : nokta && !nokta.yanici ? (
+              <div
+                role="alert"
+                className="space-y-1.5 rounded-xl bg-ates/12 px-3.5 py-3 ring-1 ring-ates/35"
+              >
+                <div className="flex items-center gap-2 text-[12.5px] font-semibold text-ates-acik">
+                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-ates" />
+                  <span className="tabular-nums">
+                    {nokta.ortu_adi}
+                    {nokta.yukseklik_m !== null &&
+                      ` · ${t('canli.yukseklikBirim', { deger: Math.round(nokta.yukseklik_m) })}`}
+                  </span>
+                </div>
+                <p className="text-[12px] leading-4 text-ates-acik/90">
+                  {nokta.uyari ?? t('canli.araziYaniciDegil')}
+                </p>
+              </div>
+            ) : null}
           </div>
 
           {/* Süre seçimi */}
@@ -474,18 +371,6 @@ export function CanliSayfasi() {
                 </button>
               ))}
             </div>
-          </div>
-
-          {/* Ekosistem kalibrasyon rozeti */}
-          <div
-            className={`flex items-center gap-2 rounded-xl px-3 py-2 text-[12px] leading-4 ${
-              kalibre
-                ? 'bg-yesil/10 text-yesil ring-1 ring-yesil/20'
-                : 'bg-sari/10 text-sari ring-1 ring-sari/20'
-            }`}
-          >
-            <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${kalibre ? 'bg-yesil' : 'bg-sari'}`} />
-            <span>{kalibre ? t('canli.kalibreBolge') : t('canli.kalibrasyonDisi')}</span>
           </div>
 
           {/* Canlı FIRMS (Son 24 sa) */}
@@ -532,7 +417,7 @@ export function CanliSayfasi() {
                       <li key={`${y.enlem}-${y.boylam}-${i}`}>
                         <button
                           type="button"
-                          onClick={() => noktaSec(y.enlem, y.boylam)}
+                          onClick={() => noktaSecVeOdakla(y.enlem, y.boylam, 12)}
                           className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
                             secili ? 'bg-ates/15 ring-1 ring-ates/40' : 'bg-white/[0.03] hover:bg-white/[0.07]'
                           }`}
@@ -585,9 +470,9 @@ export function CanliSayfasi() {
           )}
           <button
             type="button"
-            disabled={calisiyor}
+            disabled={simuleEngelli}
             onClick={() => void baslat()}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-ates px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_4px_18px_rgba(236,90,58,0.35)] transition-colors hover:bg-ates-acik disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-ates px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_4px_18px_rgba(236,90,58,0.35)] transition-colors hover:bg-ates-acik disabled:opacity-50"
           >
             {calisiyor ? (
               <>

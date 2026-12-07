@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiHatasi, canliFirms, canliSimulasyonBaslat, gercekAlanaUlasti } from './api'
+import { ApiHatasi, canliFirms, canliNoktaKontrol, canliSimulasyonBaslat, gercekAlanaUlasti } from './api'
 
 describe('gercekAlanaUlasti', () => {
   it('alan eşitken yanlış alarm ile kaçırılan aynı', () => {
@@ -37,5 +37,30 @@ describe('canli API', () => {
       message: 'Seçilen nokta yanıcı olmayan örtüde (su).',
     })
     await expect(canliSimulasyonBaslat({ enlem: 36.85, boylam: 28.27, saat: 24 })).rejects.toBeInstanceOf(ApiHatasi)
+  })
+
+  it('canliNoktaKontrol enlem ve boylam ile GET atar ve AbortSignal iletir', async () => {
+    const mockNokta = {
+      enlem: 36.85,
+      boylam: 28.27,
+      worldcover_kodu: 10,
+      ortu_adi: 'Ağaç örtüsü',
+      yakit_kodu: 185,
+      yakit_adi: 'Orman',
+      yanici: true,
+      yukseklik_m: 245,
+      kalibre_bolge: true,
+      uyari: null,
+    }
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(mockNokta), { status: 200 }))
+    const controller = new AbortController()
+
+    const sonuc = await canliNoktaKontrol(36.85, 28.27, controller.signal)
+    expect(fetchSpy).toHaveBeenCalledWith('/api/canli/nokta?enlem=36.85&boylam=28.27', {
+      signal: controller.signal,
+    })
+    expect(sonuc).toEqual(mockNokta)
   })
 })
