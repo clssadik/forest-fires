@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { gunAySaat, sayi } from '../../bicim'
 import { useSayfa } from '../../durum/sayfa'
@@ -14,12 +14,12 @@ import {
   KALIBRE_ENLEM_UST,
   type HaritaOdakIstegi,
 } from './CanliHarita'
-import { DURUM_RENGI, type NoktaDurumu } from './sabitler'
+import { DURUM_RENGI, HAZIR_KONUMLAR, type NoktaDurumu } from './sabitler'
+import { turkiyeIcindeMi } from './turkiyeSiniri'
 
 const SURELER = [12, 24, 48] as const
-/** Sağdaki yüzen panelin genişliği (px) ve haritanın kenarına boşluğu. */
-const PANEL_GENISLIGI = 340
-const PANEL_BOSLUGU = 12
+/** Sol rayın genişliği (px). */
+const RAY_GENISLIGI = 348
 
 const sinirla = (v: number, alt: number, ust: number) => Math.min(Math.max(v, alt), ust)
 const yuvarla4 = (v: number) => Math.round(v * 10_000) / 10_000
@@ -27,16 +27,16 @@ const ondalik2 = (v: number) => v.toFixed(2).replace('.', ',')
 const kalibreMi = (enlem: number, boylam: number) => enlem <= KALIBRE_ENLEM_UST && boylam <= KALIBRE_BOYLAM_UST
 
 /**
- * Türkiye Canlı Simülasyon konum seçici: tam ekran uydu / topoğrafik harita adası; üstüne
- * yüzen cam katmanlar biner. Sol üstte yer arama ve hızlı konumlar, sağda seçili nokta, süre,
- * aktif FIRMS listesi ve Simüle Et; sol altta altlık, yakınlaştırma ve lejant.
+ * Türkiye Canlı Simülasyon konum seçici: yan yana iki sıcak koyu ada. Solda ray (yer arama ve
+ * hızlı konumlar, seçili nokta, süre, aktif FIRMS listesi, Simüle Et); sağda çerçeveli harita
+ * adası (araç şeridi ve tuval). Haritanın üstüne hiçbir panel binmez.
  */
 export function CanliSayfasi() {
   const { t } = useTranslation()
   const canliSonucAc = useSayfa((d) => d.canliSonucAc)
 
-  const [enlem, setEnlem] = useState(36.85)
-  const [boylam, setBoylam] = useState(28.27)
+  const [enlem, setEnlem] = useState(HAZIR_KONUMLAR[0].enlem)
+  const [boylam, setBoylam] = useState(HAZIR_KONUMLAR[0].boylam)
   const [saat, setSaat] = useState<(typeof SURELER)[number]>(24)
   const [calisiyor, setCalisiyor] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
@@ -152,12 +152,238 @@ export function CanliSayfasi() {
 
   const durum: NoktaDurumu = noktaYukleniyor || nokta === null ? 'kontrol' : nokta.yanici ? 'yanici' : 'yaniciDegil'
   const kalibre = nokta ? nokta.kalibre_bolge : kalibreMi(enlem, boylam)
-  const aktifFirms = firms?.yanginlar ?? []
+  const aktifFirms = useMemo(
+    () => (firms?.yanginlar ?? []).filter((y) => turkiyeIcindeMi(y.enlem, y.boylam)),
+    [firms],
+  )
   const uyari = !noktaYukleniyor && nokta && !nokta.yanici ? (nokta.uyari ?? t('canli.araziYaniciDegil')) : null
 
   return (
-    <div className="flex min-h-0 flex-1 px-2 pb-2">
-      <main className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-[#0d0d0e]">
+    <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
+      <aside
+        className="flex shrink-0 flex-col overflow-hidden rounded-2xl bg-panel ring-1 ring-inset ring-white/[0.05]"
+        style={{ width: RAY_GENISLIGI }}
+      >
+        <CanliArama enlem={enlem} boylam={boylam} onSec={noktaSecVeOdakla} />
+
+        {/* Seçili nokta */}
+        <section className="shrink-0 border-t border-white/[0.05] px-5 pt-4 pb-4">
+          <h2 className="text-[11.5px] font-medium text-soluk">{t('canli.noktaBaslik')}</h2>
+          <div className="mt-1.5 flex items-baseline gap-3">
+            <KoordinatGirdisi
+              etiket={t('canli.enlem')}
+              deger={enlem}
+              yon={t('canli.yonKuzey')}
+              min={ENLEM_MIN}
+              max={ENLEM_MAX}
+              onKaydet={(v) => noktaSecVeOdakla(v, boylam, 12)}
+            />
+            <KoordinatGirdisi
+              etiket={t('canli.boylam')}
+              deger={boylam}
+              yon={t('canli.yonDogu')}
+              min={BOYLAM_MIN}
+              max={BOYLAM_MAX}
+              onKaydet={(v) => noktaSecVeOdakla(enlem, v, 12)}
+            />
+          </div>
+
+          <dl className="mt-3.5 space-y-2 text-[12.5px]">
+            <Satir ad={t('canli.ortu')}>
+              {noktaYukleniyor ? (
+                <span className="inline-flex items-center gap-2 text-soluk">
+                  <span
+                    aria-hidden
+                    className="size-3 animate-spin rounded-full border-[1.5px] border-white/15 border-t-sari"
+                  />
+                  {t('canli.araziKontrolEdiliyor')}
+                </span>
+              ) : noktaHata ? (
+                <span className="text-ates-acik">{noktaHata}</span>
+              ) : nokta ? (
+                <span className="inline-flex min-w-0 items-center gap-2">
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: DURUM_RENGI[durum] }} />
+                  <span className={`truncate ${nokta.yanici ? 'text-metin' : 'text-ates-acik'}`}>{nokta.ortu_adi}</span>
+                </span>
+              ) : (
+                <Tire />
+              )}
+            </Satir>
+            <Satir ad={t('canli.yukseklik')}>
+              {!noktaYukleniyor && nokta && nokta.yukseklik_m !== null ? (
+                <span className="text-metin tabular-nums">
+                  {t('canli.yukseklikBirim', { deger: sayi(Math.round(nokta.yukseklik_m)) })}
+                </span>
+              ) : (
+                <Tire />
+              )}
+            </Satir>
+            <Satir ad={t('canli.bolge')}>
+              <span
+                title={!kalibre ? (nokta?.uyari ?? undefined) : undefined}
+                className={kalibre ? 'text-metin' : 'text-sari'}
+              >
+                {kalibre ? t('canli.kalibreBolge') : t('canli.kalibrasyonDisi')}
+              </span>
+            </Satir>
+          </dl>
+
+          {uyari && (
+            <p role="alert" className="mt-3 text-[12px] leading-4 text-ates-acik">
+              {uyari}
+            </p>
+          )}
+        </section>
+
+        {/* Süre */}
+        <section className="flex shrink-0 items-center justify-between gap-4 border-t border-white/[0.05] px-5 py-3">
+          <h3 className="text-[12.5px] font-medium text-ikincil">{t('canli.sure')}</h3>
+          <SureSecici deger={saat} onDegis={setSaat} />
+        </section>
+
+        {/* Aktif FIRMS */}
+        <section className="flex min-h-0 flex-1 flex-col border-t border-white/[0.05]">
+          <header className="flex shrink-0 items-center gap-2 py-2.5 pr-3 pl-5">
+            <button
+              type="button"
+              aria-expanded={firmsAcik}
+              aria-controls="canli-firms-listesi"
+              title={t(firmsAcik ? 'canli.daralt' : 'canli.genislet')}
+              onClick={() => setFirmsAcik((a) => !a)}
+              className="-ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg py-0.5 pl-1 text-left"
+            >
+              <h3 className="text-[12.5px] font-medium text-ikincil">{t('canli.firmsBaslik')}</h3>
+              {!firmsYukleniyor && !firmsHata && (
+                <span
+                  className={`rounded-full px-1.5 text-[11px] leading-[17px] font-semibold tabular-nums ${
+                    aktifFirms.length > 0 ? 'bg-ates/15 text-ates-acik' : 'bg-white/[0.06] text-soluk'
+                  }`}
+                >
+                  {aktifFirms.length}
+                </span>
+              )}
+              <span className="ml-auto text-[11px] text-soluk">{t('canli.firmsSon24')}</span>
+              <svg
+                aria-hidden
+                viewBox="0 0 16 16"
+                fill="none"
+                className={`size-3.5 shrink-0 text-soluk transition-transform duration-150 ${firmsAcik ? 'rotate-180' : ''}`}
+              >
+                <path d="M4.5 6.25L8 9.75l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              disabled={firmsYukleniyor}
+              title={t('canli.yenile')}
+              aria-label={t('canli.yenile')}
+              onClick={firmsGetir}
+              className="grid size-7 shrink-0 place-items-center rounded-full text-soluk transition-colors hover:bg-white/[0.07] hover:text-metin disabled:hover:bg-transparent"
+            >
+              <svg
+                aria-hidden
+                width={14}
+                height={14}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={firmsYukleniyor ? 'animate-spin' : ''}
+              >
+                <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+                <path d="M20 4v4.5h-4.5" />
+              </svg>
+            </button>
+          </header>
+
+          {firmsAcik && (
+            <div id="canli-firms-listesi" className="min-h-0 overflow-y-auto px-2.5 pb-2.5">
+              {firmsYukleniyor && aktifFirms.length === 0 ? (
+                <div aria-label={t('canli.firmsYukleniyor')} className="space-y-1 px-2.5 py-1">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="h-[26px] animate-pulse rounded-lg bg-white/[0.04]" />
+                  ))}
+                </div>
+              ) : firmsHata ? (
+                <p className="px-2.5 pt-0.5 pb-1.5 text-[12px] text-ates-acik">{firmsHata}</p>
+              ) : aktifFirms.length === 0 ? (
+                <p className="px-2.5 pt-0.5 pb-1.5 text-[12px] text-soluk">{firms?.uyari ?? t('canli.firmsBosBaslik')}</p>
+              ) : (
+                <>
+                  {firms?.uyari && <p className="px-2.5 pb-1.5 text-[11.5px] leading-4 text-sari">{firms.uyari}</p>}
+                  <ul>
+                    {aktifFirms.map((y, i) => {
+                      const secili = Math.abs(enlem - y.enlem) < 0.01 && Math.abs(boylam - y.boylam) < 0.01
+                      const zamanMs = Date.parse(y.son_tespit_utc)
+                      return (
+                        <li key={`${y.enlem}-${y.boylam}-${i}`}>
+                          <button
+                            type="button"
+                            aria-pressed={secili}
+                            title={`${t('canli.tespitSayisi', { sayi: y.tespit_sayisi })}${
+                              Number.isFinite(zamanMs) ? `, ${gunAySaat(zamanMs)}` : ''
+                            }`}
+                            onClick={() => noktaSecVeOdakla(y.enlem, y.boylam, 12)}
+                            className={`relative grid w-full grid-cols-[1fr_auto_76px] items-center gap-3 rounded-lg px-2.5 py-[5px] text-left text-[12px] tabular-nums transition-colors ${
+                              secili ? 'bg-white/[0.08]' : 'hover:bg-white/[0.04]'
+                            }`}
+                          >
+                            {secili && <span aria-hidden className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-ates" />}
+                            <span className="truncate text-metin">
+                              {t('harita.enlem', { deger: ondalik2(y.enlem) })} {t('harita.boylam', { deger: ondalik2(y.boylam) })}
+                            </span>
+                            <span className="text-right font-medium text-ates-acik">
+                              {t('canli.frpBirim', { deger: sayi(y.en_yuksek_frp, 1) })}
+                            </span>
+                            <span className="truncate text-right text-soluk">{firmsZamani(y.son_tespit_utc)}</span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Eylem */}
+        <footer className="shrink-0 border-t border-white/[0.05] px-5 pt-4 pb-4">
+          {hata && (
+            <p role="alert" className="mb-2.5 text-[12px] leading-4 text-ates-acik">
+              {hata}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={simuleEngelli}
+            aria-busy={calisiyor}
+            onClick={() => void baslat()}
+            className={`flex h-10 w-full items-center justify-center gap-2.5 rounded-xl px-4 text-[13.5px] font-semibold transition-colors ${
+              calisiyor
+                ? 'bg-ates/80 text-white'
+                : simuleEngelli
+                  ? 'bg-white/[0.06] text-silik'
+                  : 'bg-ates text-white shadow-[0_6px_20px_rgba(236,90,58,0.28)] hover:bg-ates-acik'
+            }`}
+          >
+            {calisiyor ? (
+              <>
+                <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span>{t('canli.calisiyor')}</span>
+                <span className="text-[12px] font-normal text-white/70">{t('canli.tahminiSure')}</span>
+              </>
+            ) : (
+              <span>{t('canli.simuleEt')}</span>
+            )}
+          </button>
+          <p className="mt-2.5 text-[11px] leading-[15px] text-soluk/80">{t('canli.guvenNotu')}</p>
+        </footer>
+      </aside>
+
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel ring-1 ring-inset ring-white/[0.05]">
         <CanliHarita
           enlem={enlem}
           boylam={boylam}
@@ -165,236 +391,8 @@ export function CanliSayfasi() {
           firms={aktifFirms}
           firmsZamani={firmsZamani}
           odakIstegi={odakIstegi}
-          sagBosluk={PANEL_GENISLIGI + PANEL_BOSLUGU}
           onNoktaSec={noktaSec}
         />
-
-        <CanliArama enlem={enlem} boylam={boylam} onSec={noktaSecVeOdakla} />
-
-        {/* Sağ cam panel */}
-        <aside
-          className="absolute top-3 right-3 z-20 flex max-h-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl bg-panel/85 shadow-[-12px_0_32px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-white/[0.08] backdrop-blur-xl"
-          style={{ width: PANEL_GENISLIGI }}
-        >
-          {/* Seçili nokta */}
-          <section className="shrink-0 px-5 pt-4 pb-4">
-            <h2 className="text-[11.5px] font-medium text-soluk">{t('canli.noktaBaslik')}</h2>
-            <div className="mt-1.5 flex items-baseline gap-3">
-              <KoordinatGirdisi
-                etiket={t('canli.enlem')}
-                deger={enlem}
-                yon={t('canli.yonKuzey')}
-                min={ENLEM_MIN}
-                max={ENLEM_MAX}
-                onKaydet={(v) => noktaSecVeOdakla(v, boylam, 12)}
-              />
-              <KoordinatGirdisi
-                etiket={t('canli.boylam')}
-                deger={boylam}
-                yon={t('canli.yonDogu')}
-                min={BOYLAM_MIN}
-                max={BOYLAM_MAX}
-                onKaydet={(v) => noktaSecVeOdakla(enlem, v, 12)}
-              />
-            </div>
-
-            <dl className="mt-3.5 space-y-2 text-[12.5px]">
-              <Satir ad={t('canli.ortu')}>
-                {noktaYukleniyor ? (
-                  <span className="inline-flex items-center gap-2 text-soluk">
-                    <span
-                      aria-hidden
-                      className="size-3 animate-spin rounded-full border-[1.5px] border-white/15 border-t-sari"
-                    />
-                    {t('canli.araziKontrolEdiliyor')}
-                  </span>
-                ) : noktaHata ? (
-                  <span className="text-ates-acik">{noktaHata}</span>
-                ) : nokta ? (
-                  <span className="inline-flex min-w-0 items-center gap-2">
-                    <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: DURUM_RENGI[durum] }} />
-                    <span className={`truncate ${nokta.yanici ? 'text-metin' : 'text-ates-acik'}`}>{nokta.ortu_adi}</span>
-                  </span>
-                ) : (
-                  <Tire />
-                )}
-              </Satir>
-              <Satir ad={t('canli.yukseklik')}>
-                {!noktaYukleniyor && nokta && nokta.yukseklik_m !== null ? (
-                  <span className="text-metin tabular-nums">
-                    {t('canli.yukseklikBirim', { deger: sayi(Math.round(nokta.yukseklik_m)) })}
-                  </span>
-                ) : (
-                  <Tire />
-                )}
-              </Satir>
-              <Satir ad={t('canli.bolge')}>
-                <span
-                  title={!kalibre ? (nokta?.uyari ?? undefined) : undefined}
-                  className={kalibre ? 'text-metin' : 'text-sari'}
-                >
-                  {kalibre ? t('canli.kalibreBolge') : t('canli.kalibrasyonDisi')}
-                </span>
-              </Satir>
-            </dl>
-
-            {uyari && (
-              <p role="alert" className="mt-3 text-[12px] leading-4 text-ates-acik">
-                {uyari}
-              </p>
-            )}
-          </section>
-
-          {/* Süre */}
-          <section className="flex shrink-0 items-center justify-between gap-4 border-t border-white/[0.05] px-5 py-3">
-            <h3 className="text-[12.5px] font-medium text-ikincil">{t('canli.sure')}</h3>
-            <SureSecici deger={saat} onDegis={setSaat} />
-          </section>
-
-          {/* Aktif FIRMS */}
-          <section className="flex min-h-0 flex-col border-t border-white/[0.05]">
-            <header className="flex shrink-0 items-center gap-2 py-2.5 pr-3 pl-5">
-              <button
-                type="button"
-                aria-expanded={firmsAcik}
-                aria-controls="canli-firms-listesi"
-                title={t(firmsAcik ? 'canli.daralt' : 'canli.genislet')}
-                onClick={() => setFirmsAcik((a) => !a)}
-                className="-ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg py-0.5 pl-1 text-left"
-              >
-                <h3 className="text-[12.5px] font-medium text-ikincil">{t('canli.firmsBaslik')}</h3>
-                {!firmsYukleniyor && !firmsHata && (
-                  <span
-                    className={`rounded-full px-1.5 text-[11px] leading-[17px] font-semibold tabular-nums ${
-                      aktifFirms.length > 0 ? 'bg-ates/15 text-ates-acik' : 'bg-white/[0.06] text-soluk'
-                    }`}
-                  >
-                    {aktifFirms.length}
-                  </span>
-                )}
-                <span className="ml-auto text-[11px] text-soluk">{t('canli.firmsSon24')}</span>
-                <svg
-                  aria-hidden
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  className={`size-3.5 shrink-0 text-soluk transition-transform duration-150 ${firmsAcik ? 'rotate-180' : ''}`}
-                >
-                  <path d="M4.5 6.25L8 9.75l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                disabled={firmsYukleniyor}
-                title={t('canli.yenile')}
-                aria-label={t('canli.yenile')}
-                onClick={firmsGetir}
-                className="grid size-7 shrink-0 place-items-center rounded-full text-soluk transition-colors hover:bg-white/[0.07] hover:text-metin disabled:hover:bg-transparent"
-              >
-                <svg
-                  aria-hidden
-                  width={14}
-                  height={14}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.8}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className={firmsYukleniyor ? 'animate-spin' : ''}
-                >
-                  <path d="M20 12a8 8 0 1 1-2.34-5.66" />
-                  <path d="M20 4v4.5h-4.5" />
-                </svg>
-              </button>
-            </header>
-
-            {firmsAcik && (
-              <div id="canli-firms-listesi" className="min-h-0 overflow-y-auto px-2.5 pb-2.5">
-                {firmsYukleniyor && aktifFirms.length === 0 ? (
-                  <div aria-label={t('canli.firmsYukleniyor')} className="space-y-1 px-2.5 py-1">
-                    {[0, 1, 2].map((i) => (
-                      <div key={i} className="h-[26px] animate-pulse rounded-lg bg-white/[0.04]" />
-                    ))}
-                  </div>
-                ) : firmsHata ? (
-                  <p className="px-2.5 pt-0.5 pb-1.5 text-[12px] text-ates-acik">{firmsHata}</p>
-                ) : aktifFirms.length === 0 ? (
-                  <p className="px-2.5 pt-0.5 pb-1.5 text-[12px] text-soluk">{firms?.uyari ?? t('canli.firmsBosBaslik')}</p>
-                ) : (
-                  <>
-                    {firms?.uyari && <p className="px-2.5 pb-1.5 text-[11.5px] leading-4 text-sari">{firms.uyari}</p>}
-                    <ul>
-                      {aktifFirms.map((y, i) => {
-                        const secili = Math.abs(enlem - y.enlem) < 0.01 && Math.abs(boylam - y.boylam) < 0.01
-                        const zamanMs = Date.parse(y.son_tespit_utc)
-                        return (
-                          <li key={`${y.enlem}-${y.boylam}-${i}`}>
-                            <button
-                              type="button"
-                              aria-pressed={secili}
-                              title={`${t('canli.tespitSayisi', { sayi: y.tespit_sayisi })}${
-                                Number.isFinite(zamanMs) ? `, ${gunAySaat(zamanMs)}` : ''
-                              }`}
-                              onClick={() => noktaSecVeOdakla(y.enlem, y.boylam, 12)}
-                              className={`relative grid w-full grid-cols-[1fr_auto_76px] items-center gap-3 rounded-lg px-2.5 py-[5px] text-left text-[12px] tabular-nums transition-colors ${
-                                secili ? 'bg-white/[0.08]' : 'hover:bg-white/[0.04]'
-                              }`}
-                            >
-                              {secili && <span aria-hidden className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-ates" />}
-                              <span className="truncate text-metin">
-                                {t('harita.enlem', { deger: ondalik2(y.enlem) })} {t('harita.boylam', { deger: ondalik2(y.boylam) })}
-                              </span>
-                              <span className="text-right font-medium text-ates-acik">
-                                {t('canli.frpBirim', { deger: sayi(y.en_yuksek_frp, 1) })}
-                              </span>
-                              <span className="truncate text-right text-soluk">{firmsZamani(y.son_tespit_utc)}</span>
-                            </button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* Eylem */}
-          <footer className="shrink-0 border-t border-white/[0.05] px-5 pt-4 pb-4">
-            {hata && (
-              <p role="alert" className="mb-2.5 text-[12px] leading-4 text-ates-acik">
-                {hata}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={simuleEngelli}
-              aria-busy={calisiyor}
-              onClick={() => void baslat()}
-              className={`flex h-10 w-full items-center justify-center gap-2.5 rounded-xl px-4 text-[13.5px] font-semibold transition-colors ${
-                calisiyor
-                  ? 'bg-ates/80 text-white'
-                  : simuleEngelli
-                    ? 'bg-white/[0.06] text-silik'
-                    : 'bg-ates text-white shadow-[0_6px_20px_rgba(236,90,58,0.28)] hover:bg-ates-acik'
-              }`}
-            >
-              {calisiyor ? (
-                <>
-                  <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  <span>{t('canli.calisiyor')}</span>
-                  <span className="text-[12px] font-normal text-white/70">{t('canli.tahminiSure')}</span>
-                </>
-              ) : (
-                <span>{t('canli.simuleEt')}</span>
-              )}
-            </button>
-            <p className="mt-2.5 text-[11px] leading-[15px] text-soluk/80">{t('canli.guvenNotu')}</p>
-          </footer>
-        </aside>
-
-        {/* Adanın ince kenarı: harita döşemelerinin üstünde kalsın diye ayrı katman */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-30 rounded-2xl ring-1 ring-white/[0.07] ring-inset" />
       </main>
     </div>
   )

@@ -11,8 +11,8 @@ interface NominatimSonuc {
 }
 
 /**
- * Sol üstte yüzen arama adası: Nominatim ile Türkiye içi yer arama (gecikmeli, iptal destekli,
- * ok tuşlarıyla gezilebilir açılır liste) ve altında hızlı konum hapları.
+ * Rayın başındaki arama bölümü: Nominatim ile Türkiye içi yer arama (gecikmeli, iptal destekli,
+ * ok tuşlarıyla gezilebilir açılır liste; rayın içeriğinin üstüne açılır) ve altında hızlı konum hapları.
  */
 export function CanliArama({
   enlem,
@@ -101,11 +101,12 @@ export function CanliArama({
   const listeGorunur = acik && aramaVar
 
   return (
-    <div
-      ref={kutuRef}
-      className="absolute top-3 left-3 z-20 w-[min(372px,calc(100%-340px-3rem))] min-w-[260px] overflow-hidden rounded-2xl bg-panel/85 shadow-[0_12px_32px_rgba(0,0,0,0.5)] ring-1 ring-white/[0.08] backdrop-blur-xl"
-    >
-      <form onSubmit={gonder} role="search" className="relative flex h-10 items-center">
+    <div ref={kutuRef} className="relative z-20 shrink-0 px-3 pt-3 pb-3">
+      <form
+        onSubmit={gonder}
+        role="search"
+        className="relative flex h-10 items-center rounded-xl bg-white/[0.05] ring-1 ring-white/[0.06] transition-[background-color,box-shadow] ring-inset focus-within:bg-white/[0.07] focus-within:ring-white/[0.14]"
+      >
         <svg
           aria-hidden
           viewBox="0 0 20 20"
@@ -166,8 +167,12 @@ export function CanliArama({
         )}
       </form>
 
-      {listeGorunur ? (
-        <div id="canli-arama-sonuclari" role="listbox" className="border-t border-white/[0.06] p-1.5">
+      {listeGorunur && (
+        <div
+          id="canli-arama-sonuclari"
+          role="listbox"
+          className="absolute inset-x-3 top-[56px] rounded-xl bg-yuzey p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.55)] ring-1 ring-white/[0.08]"
+        >
           {yukleniyor && sonuclar.length === 0 ? (
             <div className="px-2.5 py-2 text-[12px] text-soluk">{t('canli.aramaYukleniyor')}</div>
           ) : hata ? (
@@ -201,30 +206,25 @@ export function CanliArama({
             </ul>
           )}
         </div>
-      ) : (
-        <div
-          role="group"
-          aria-label={t('canli.hazirKonumBaslik')}
-          className="flex items-center gap-1 overflow-x-auto border-t border-white/[0.06] px-2 py-1.5 [scrollbar-width:none]"
-        >
-          {HAZIR_KONUMLAR.map((k) => {
-            const secili = Math.abs(enlem - k.enlem) < 0.02 && Math.abs(boylam - k.boylam) < 0.02
-            return (
-              <button
-                key={k.anahtar}
-                type="button"
-                aria-pressed={secili}
-                onClick={() => onSec(k.enlem, k.boylam, 12)}
-                className={`shrink-0 rounded-full px-2.5 py-[3px] text-[12px] font-medium transition-colors ${
-                  secili ? 'bg-white/[0.12] text-metin' : 'text-soluk hover:bg-white/[0.06] hover:text-metin'
-                }`}
-              >
-                {t(`canli.hazirKonumlar.${k.anahtar}`)}
-              </button>
-            )
-          })}
-        </div>
       )}
+      <div role="group" aria-label={t('canli.hazirKonumBaslik')} className="mt-2 flex flex-wrap gap-0.5">
+        {HAZIR_KONUMLAR.map((k) => {
+          const secili = Math.abs(enlem - k.enlem) < 0.02 && Math.abs(boylam - k.boylam) < 0.02
+          return (
+            <button
+              key={k.anahtar}
+              type="button"
+              aria-pressed={secili}
+              onClick={() => onSec(k.enlem, k.boylam, 12)}
+              className={`rounded-full px-2 py-[3px] text-[12px] font-medium transition-colors ${
+                secili ? 'bg-white/[0.12] text-metin' : 'text-soluk hover:bg-white/[0.06] hover:text-metin'
+              }`}
+            >
+              {t(`canli.hazirKonumlar.${k.anahtar}`)}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

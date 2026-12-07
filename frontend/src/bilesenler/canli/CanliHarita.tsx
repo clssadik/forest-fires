@@ -6,29 +6,44 @@ import { sayi } from '../../bicim'
 import type * as api from '../../olay/api'
 import { IkonHedef } from '../ikonlar'
 import { DURUM_RENGI, type NoktaDurumu } from './sabitler'
+import { TURKIYE_HALKALARI, turkiyeIcindeMi } from './turkiyeSiniri'
 
 export const ENLEM_MIN = 35.5
-export const ENLEM_MAX = 42.5
+export const ENLEM_MAX = 42.4
 export const BOYLAM_MIN = 25.5
 export const BOYLAM_MAX = 45.0
 export const KALIBRE_ENLEM_UST = 40.6
 export const KALIBRE_BOYLAM_UST = 37.0
 
-const TURKIYE_MERKEZ: [number, number] = [39.0, 35.1]
-const TURKIYE_SINIR: L.LatLngBoundsExpression = [
-  [34.5, 24.5],
-  [43.2, 46.0],
-]
-const KALIBRE_SINIR: L.LatLngBoundsExpression = [
-  [ENLEM_MIN, BOYLAM_MIN],
-  [KALIBRE_ENLEM_UST, KALIBRE_BOYLAM_UST],
-]
-const TOPO_MAKS_ZOOM = 17
+/** Haritanın dışına kaydırılamadığı kutu. */
+const TURKIYE_SINIR = L.latLngBounds([ENLEM_MIN, BOYLAM_MIN], [ENLEM_MAX, BOYLAM_MAX])
+/** Açılışta ve "Türkiye geneli" düğmesinde sığdırılan kara kutusu. */
+const TURKIYE_KARA = L.latLngBounds([35.8, 25.9], [42.1, 44.8])
+const KALIBRE_SINIR = L.latLngBounds([ENLEM_MIN, BOYLAM_MIN], [KALIBRE_ENLEM_UST, KALIBRE_BOYLAM_UST])
+const MIN_ZOOM = 6
+const MAKS_ZOOM = 18
 
-/** Tema metin rengi (index.css ile aynı); Leaflet işaretleri düz HTML olduğu için burada da durur. */
+/** Tema renkleri (index.css ile aynı); Leaflet katmanları düz HTML / SVG olduğu için burada da durur. */
 const RENK = {
   metin: '#f0eeec',
+  maske: '#11100e',
 } as const
+
+/**
+ * Retina ekranda Leaflet, `detectRetina` ile yarım boy döşemeleri bir üst yakınlaştırmadan ister.
+ * Bu sırada katmanın `maxZoom` değerini bir azalttığı için katmana haritadan bir fazla `maxZoom`
+ * verilir; `maxNativeZoom` da istenen en büyük döşeme seviyesi `dogalMaks` olacak şekilde ayarlanır.
+ */
+function hdDosemeKatmani(url: string, dogalMaks: number, secenekler: L.TileLayerOptions = {}): L.TileLayer {
+  const retina = L.Browser.retina
+  return L.tileLayer(url, {
+    detectRetina: true,
+    maxZoom: MAKS_ZOOM + 1,
+    maxNativeZoom: retina ? dogalMaks - 1 : dogalMaks,
+    keepBuffer: 4,
+    ...secenekler,
+  })
+}
 
 type KatmanTuru = 'uydu' | 'topo'
 
@@ -47,8 +62,6 @@ export interface CanliHaritaProps {
   /** FIRMS ipucundaki "x saat önce" yazısı için (ms). */
   firmsZamani: (iso: string) => string
   odakIstegi: HaritaOdakIstegi | null
-  /** Sağdaki yüzen panelin kapladığı genişlik (px); odaklanınca nokta görünen alanın ortasına gelir. */
-  sagBosluk: number
   onNoktaSec: (enlem: number, boylam: number) => void
 }
 
@@ -99,26 +112,17 @@ function firmsIkonu(frp: number): L.DivIcon {
   })
 }
 
-/** Haritayı, nokta sağdaki panelin dışında kalan alanın ortasına gelecek şekilde uçurur. */
-function odakla(map: L.Map, lat: number, lng: number, zoom: number, sagBosluk: number) {
-  const hedef = map.unproject(map.project([lat, lng], zoom).add([sagBosluk / 2, 0]), zoom)
-  map.flyTo(hedef, zoom, { duration: 0.9 })
-}
+const turkiyeyeSigdir = (map: L.Map, animasyon: boolean) =>
+  animasyon
+    ? map.flyToBounds(TURKIYE_KARA, { padding: [12, 12], duration: 0.9 })
+    : map.fitBounds(TURKIYE_KARA, { padding: [12, 12], animate: false })
 
 /**
- * Etkileşimli uydu / topoğrafik Türkiye haritası (Leaflet): kalibre bölge sınırı, canlı NASA FIRMS
- * tespitleri ve seçili nokta. Sol altta altlık seçici, yakınlaştırma ve lejant; sağ altta künye.
+ * Etkileşimli Türkiye haritası (Leaflet) için çerçeveli ada: üstte ince araç şeridi (altlık,
+ * lejant, yakınlaştırma), altında kesintisiz harita tuvali. Türkiye dışı koyu maskeyle örtülür ve
+ * harita Türkiye kutusunun dışına kaydırılamaz. Döşemeler retina ekranda çift çözünürlüklüdür.
  */
-export function CanliHarita({
-  enlem,
-  boylam,
-  durum,
-  firms,
-  firmsZamani,
-  odakIstegi,
-  sagBosluk,
-  onNoktaSec,
-}: CanliHaritaProps) {
+export function CanliHarita({ enlem, boylam, durum, firms, firmsZamani, odakIstegi, onNoktaSec }: CanliHaritaProps) {
   const { t } = useTranslation()
   const kapsayiciRef = useRef<HTMLDivElement | null>(null)
   const haritaRef = useRef<L.Map | null>(null)
@@ -127,51 +131,80 @@ export function CanliHarita({
   const seciliIsaretRef = useRef<L.Marker | null>(null)
   const firmsGrubuRef = useRef<L.LayerGroup | null>(null)
   const onNoktaSecRef = useRef(onNoktaSec)
-  const sagBoslukRef = useRef(sagBosluk)
   useEffect(() => {
     onNoktaSecRef.current = onNoktaSec
-    sagBoslukRef.current = sagBosluk
   })
 
   const [katman, setKatman] = useState<KatmanTuru>('uydu')
-  const [zoom, setZoom] = useState(6)
+  const [zoom, setZoom] = useState(MIN_ZOOM)
 
   // Leaflet harita kurulumu (bir kez). Varsayılan yakınlaştırma ve künye kutuları kapalı;
-  // yerlerine temaya uyan yüzen kontroller gelir.
+  // yerlerine araç şeridindeki kontroller gelir.
   useEffect(() => {
     const el = kapsayiciRef.current
     if (!el) return
 
     const map = L.map(el, {
-      center: TURKIYE_MERKEZ,
-      zoom: 6,
-      minZoom: 5,
-      maxZoom: 18,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAKS_ZOOM,
       maxBounds: TURKIYE_SINIR,
-      maxBoundsViscosity: 0.7,
+      maxBoundsViscosity: 1.0,
       zoomControl: false,
       attributionControl: false,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      wheelPxPerZoomLevel: 90,
     })
+    turkiyeyeSigdir(map, false)
 
-    const uyduKatmani = L.tileLayer(
+    // Katman sırası: döşemeler (200) < kalibre çerçevesi (400) < yer adları (420) < maske (450)
+    // < işaretler (600). Maske komşu ülkelerin adlarını da örter.
+    map.createPane('canliEtiket').style.zIndex = '420'
+    map.createPane('canliMaske').style.zIndex = '450'
+    map.getPane('canliEtiket')!.style.pointerEvents = 'none'
+    map.getPane('canliMaske')!.style.pointerEvents = 'none'
+
+    const uyduKatmani = hdDosemeKatmani(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      { maxZoom: 18 },
+      18,
     )
+    // Yer adları bilerek detectRetina'sız: retina döşemesi yazıyı yarı boya küçültüp okunmaz yapıyor.
+    // (Anahtarsız @2x etiket döşemesi yok; CARTO artık anahtarsız isteklere filigran döndürüyor.)
     const etiketKatmani = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-      { maxZoom: 18, opacity: 0.85, pane: 'overlayPane' },
+      { maxZoom: MAKS_ZOOM, pane: 'canliEtiket', opacity: 0.9 },
     )
     const uyduGrubu = L.layerGroup([uyduKatmani, etiketKatmani]).addTo(map)
-    const topoKatmani = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-      maxZoom: TOPO_MAKS_ZOOM,
-    })
+    const topoKatmani = hdDosemeKatmani('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', 17, { subdomains: 'abc' })
 
     // Kalibre Ege, Akdeniz ve Güney Marmara kuşağı: ince kesikli çerçeve, dolgusuz
     L.rectangle(KALIBRE_SINIR, {
       color: RENK.metin,
       weight: 1,
-      opacity: 0.45,
+      opacity: 0.5,
       dashArray: '3 6',
+      fill: false,
+      interactive: false,
+    }).addTo(map)
+
+    // Türkiye dışı maske: büyük dış halka, içinde Türkiye halkaları (evenodd dolgu, delik).
+    const disHalka: L.LatLngExpression[] = [
+      [0, -30],
+      [75, -30],
+      [75, 100],
+      [0, 100],
+    ]
+    L.polygon([disHalka, ...TURKIYE_HALKALARI], {
+      pane: 'canliMaske',
+      stroke: false,
+      fillColor: RENK.maske,
+      fillOpacity: 0.97,
+      interactive: false,
+    }).addTo(map)
+    L.polygon(TURKIYE_HALKALARI, {
+      pane: 'canliMaske',
+      color: 'rgba(255,255,255,0.22)',
+      weight: 1.2,
       fill: false,
       interactive: false,
     }).addTo(map)
@@ -185,12 +218,12 @@ export function CanliHarita({
     }).addTo(map)
 
     map.on('click', (ev: L.LeafletMouseEvent) => {
-      onNoktaSecRef.current(
-        yuvarla4(sinirla(ev.latlng.lat, ENLEM_MIN, ENLEM_MAX)),
-        yuvarla4(sinirla(ev.latlng.lng, BOYLAM_MIN, BOYLAM_MAX)),
-      )
+      const { lat, lng } = ev.latlng
+      if (!turkiyeIcindeMi(lat, lng)) return
+      onNoktaSecRef.current(yuvarla4(sinirla(lat, ENLEM_MIN, ENLEM_MAX)), yuvarla4(sinirla(lng, BOYLAM_MIN, BOYLAM_MAX)))
     })
     map.on('zoomend', () => setZoom(map.getZoom()))
+    setZoom(map.getZoom())
 
     haritaRef.current = map
     uyduGrubuRef.current = uyduGrubu
@@ -219,17 +252,9 @@ export function CanliHarita({
     const uydu = uyduGrubuRef.current
     const topo = topoKatmaniRef.current
     if (!map || !uydu || !topo) return
-
-    if (katman === 'uydu') {
-      if (map.hasLayer(topo)) map.removeLayer(topo)
-      if (!map.hasLayer(uydu)) uydu.addTo(map)
-      map.setMaxZoom(18)
-    } else {
-      if (map.hasLayer(uydu)) map.removeLayer(uydu)
-      if (!map.hasLayer(topo)) topo.addTo(map)
-      map.setMaxZoom(TOPO_MAKS_ZOOM)
-      if (map.getZoom() > TOPO_MAKS_ZOOM) map.setZoom(TOPO_MAKS_ZOOM)
-    }
+    const [eski, yeni] = katman === 'uydu' ? [topo, uydu] : [uydu, topo]
+    if (map.hasLayer(eski)) map.removeLayer(eski)
+    if (!map.hasLayer(yeni)) yeni.addTo(map)
   }, [katman])
 
   // Seçili nokta işaretçisi: konum ve arazi örtüsü durumu
@@ -240,16 +265,14 @@ export function CanliHarita({
     isaret.setIcon(seciliNoktaIkonu(durum))
   }, [enlem, boylam, durum])
 
-  // Dışarıdan gelen odaklanma isteği (arama, hızlı konum, FIRMS listesi)
+  // Dışarıdan gelen odaklanma isteği (arama, hızlı konum, FIRMS listesi, koordinat girdisi)
   useEffect(() => {
     const map = haritaRef.current
     if (!odakIstegi || !map) return
-    odakla(
-      map,
-      sinirla(odakIstegi.enlem, ENLEM_MIN, ENLEM_MAX),
-      sinirla(odakIstegi.boylam, BOYLAM_MIN, BOYLAM_MAX),
-      Math.min(odakIstegi.zoom, map.getMaxZoom()),
-      sagBoslukRef.current,
+    map.flyTo(
+      [sinirla(odakIstegi.enlem, ENLEM_MIN, ENLEM_MAX), sinirla(odakIstegi.boylam, BOYLAM_MIN, BOYLAM_MAX)],
+      Math.min(odakIstegi.zoom, MAKS_ZOOM),
+      { duration: 0.9 },
     )
   }, [odakIstegi])
 
@@ -272,22 +295,39 @@ export function CanliHarita({
       )
       marker.on('click', (ev) => {
         L.DomEvent.stopPropagation(ev)
-        odakla(map, lat, lng, Math.min(12, map.getMaxZoom()), sagBoslukRef.current)
+        map.flyTo([lat, lng], 12, { duration: 0.9 })
         onNoktaSecRef.current(yuvarla4(lat), yuvarla4(lng))
       })
       marker.addTo(grup)
     }
   }, [firms, firmsZamani, t])
 
-  const maksZoom = katman === 'topo' ? TOPO_MAKS_ZOOM : 18
-
   return (
-    <div className="absolute inset-0 isolate">
-      <div ref={kapsayiciRef} aria-label={t('canli.haritaIpucu')} className="h-full w-full cursor-crosshair" />
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Araç şeridi: haritanın üstünde, tuvalin dışında */}
+      <div className="flex h-12 shrink-0 items-center gap-3 px-3 select-none">
+        <div role="group" aria-label={t('canli.katmanSecici')} className="flex rounded-full bg-white/[0.07] p-0.5">
+          {(
+            [
+              ['uydu', t('canli.katmanUydu')],
+              ['topo', t('canli.katmanTopo')],
+            ] as const
+          ).map(([kod, etiket]) => (
+            <button
+              key={kod}
+              type="button"
+              onClick={() => setKatman(kod)}
+              aria-pressed={katman === kod}
+              className={`h-[26px] rounded-full px-3 text-[12px] font-semibold transition-colors ${
+                katman === kod ? 'bg-guclu text-zemin' : 'text-white/55 hover:text-white'
+              }`}
+            >
+              {etiket}
+            </button>
+          ))}
+        </div>
 
-      {/* Sol alt: lejant ve harita kontrolleri */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-[1000] flex flex-col items-start gap-2">
-        <div className="pointer-events-auto flex items-center gap-3.5 rounded-full bg-panel/80 px-3.5 py-1.5 text-[11.5px] text-ikincil shadow-[0_8px_24px_rgba(0,0,0,0.45)] ring-1 ring-white/[0.10] backdrop-blur-xl select-none">
+        <div className="hidden min-w-0 items-center gap-4 pl-1 text-[11.5px] text-soluk lg:flex">
           <LejantOgesi isaret={<span className="size-2.5 rounded-[3px] border border-dashed border-white/60" />}>
             {t('canli.lejant.kalibre')}
           </LejantOgesi>
@@ -299,77 +339,47 @@ export function CanliHarita({
             {t('canli.lejant.firms')}
           </LejantOgesi>
           <LejantOgesi
-            isaret={
-              <span
-                className="size-2.5 rounded-full border-[1.5px] bg-metin"
-                style={{ borderColor: DURUM_RENGI[durum] }}
-              />
-            }
+            isaret={<span className="size-2.5 rounded-full border-[1.5px] bg-metin" style={{ borderColor: DURUM_RENGI[durum] }} />}
           >
             {t('canli.lejant.secili')}
           </LejantOgesi>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-panel/80 p-1 text-[13px] whitespace-nowrap text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] ring-1 ring-white/[0.10] backdrop-blur-xl select-none">
-          <div role="group" aria-label={t('canli.katmanSecici')} className="flex rounded-full bg-white/[0.08] p-0.5 font-semibold">
-            {(
-              [
-                ['uydu', t('canli.katmanUydu')],
-                ['topo', t('canli.katmanTopo')],
-              ] as const
-            ).map(([kod, etiket]) => (
-              <button
-                key={kod}
-                type="button"
-                onClick={() => setKatman(kod)}
-                aria-pressed={katman === kod}
-                className={`h-[24px] rounded-full px-2.5 text-[12px] transition-colors ${
-                  katman === kod ? 'bg-guclu text-zemin' : 'text-white/55 hover:text-white'
-                }`}
-              >
-                {etiket}
-              </button>
-            ))}
-          </div>
-          <Ayrac />
-          <Dugme etiket={t('canli.uzaklas')} disabled={zoom <= 5} onClick={() => haritaRef.current?.zoomOut()}>
+        <div className="ml-auto flex items-center gap-0.5 text-ikincil">
+          <Dugme etiket={t('canli.uzaklas')} disabled={zoom <= MIN_ZOOM} onClick={() => haritaRef.current?.zoomOut(1)}>
             <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
               <path d="M6 12h12" />
             </svg>
           </Dugme>
-          <Dugme etiket={t('canli.yakinlas')} disabled={zoom >= maksZoom} onClick={() => haritaRef.current?.zoomIn()}>
+          <Dugme etiket={t('canli.yakinlas')} disabled={zoom >= MAKS_ZOOM} onClick={() => haritaRef.current?.zoomIn(1)}>
             <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
               <path d="M6 12h12M12 6v12" />
             </svg>
           </Dugme>
-          <Ayrac />
+          <span aria-hidden className="mx-1.5 h-4 w-px bg-white/10" />
           <Dugme
             etiket={t('canli.noktayaGit')}
-            onClick={() => {
-              const map = haritaRef.current
-              if (map) odakla(map, enlem, boylam, Math.min(Math.max(zoom, 12), maksZoom), sagBosluk)
-            }}
+            onClick={() => haritaRef.current?.flyTo([enlem, boylam], Math.max(zoom, 12), { duration: 0.9 })}
           >
             <IkonHedef boyut={15} />
           </Dugme>
-          <Dugme
-            etiket={t('canli.turkiyeGeneli')}
-            onClick={() => haritaRef.current?.flyTo(TURKIYE_MERKEZ, 6, { duration: 0.9 })}
-          >
+          <Dugme etiket={t('canli.turkiyeGeneli')} onClick={() => haritaRef.current && turkiyeyeSigdir(haritaRef.current, true)}>
             <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+              <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
             </svg>
           </Dugme>
         </div>
       </div>
 
-      {/* Sağ alt (panelin solunda): sade künye */}
-      <div
-        className="pointer-events-auto absolute bottom-3 z-[1000] rounded-full bg-panel/60 px-2.5 py-0.5 text-[10px] text-white/45 backdrop-blur-md"
-        style={{ right: sagBosluk + 12 }}
-      >
-        {katman === 'uydu' ? 'Esri, Maxar, Earthstar Geographics' : 'OpenStreetMap, SRTM, OpenTopoMap'}
+      {/* Harita tuvali: hiçbir panel üstüne binmez */}
+      <div className="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-xl bg-[#11100e]">
+        <div ref={kapsayiciRef} aria-label={t('canli.haritaIpucu')} className="absolute inset-0 cursor-crosshair" />
+        {/* Künye: tuvalin en altında, döşemelerin içine gömülü kadar küçük */}
+        <div className="pointer-events-none absolute right-2 bottom-1.5 z-[500] text-[10px] text-white/35">
+          {katman === 'uydu' ? 'Esri, Maxar, Earthstar Geographics' : 'OpenStreetMap, SRTM, OpenTopoMap'}
+        </div>
+        {/* Tuvalin ince kenarı: döşemelerin üstünde kalsın diye ayrı katman */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-[600] rounded-xl ring-1 ring-white/[0.06] ring-inset" />
       </div>
     </div>
   )
@@ -377,17 +387,13 @@ export function CanliHarita({
 
 function LejantOgesi({ isaret, children }: { isaret: ReactNode; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span aria-hidden className="grid size-3 place-items-center">
         {isaret}
       </span>
       {children}
     </span>
   )
-}
-
-function Ayrac() {
-  return <span aria-hidden className="mx-1 h-4 w-px bg-white/15" />
 }
 
 function Dugme({
@@ -408,7 +414,7 @@ function Dugme({
       aria-label={etiket}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-[28px] place-items-center rounded-full transition-colors hover:bg-white/10 disabled:text-white/30 disabled:hover:bg-transparent"
+      className="grid size-8 place-items-center rounded-full transition-colors hover:bg-white/[0.07] hover:text-metin disabled:text-white/25 disabled:hover:bg-transparent"
     >
       {children}
     </button>
