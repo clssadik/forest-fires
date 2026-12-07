@@ -2,8 +2,6 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { anahtarEtkin, HARITA_ANAHTARLARI, type HaritaAnahtari, useKatmanlar } from '../../durum/katmanlar'
 import { RayDugmesi } from '../RayDugmesi'
-import { CanliSimulasyon } from './CanliSimulasyon'
-import { OlaySecici } from './OlaySecici'
 
 function KatmanIkonu({ children }: { children: ReactNode }) {
   return (
@@ -65,9 +63,6 @@ export function SolMenu() {
       aria-label={t('ustBar.menu')}
       className="flex w-[54px] shrink-0 flex-col items-center gap-1.5 rounded-2xl bg-panel py-2.5 ring-1 ring-white/[0.07]"
     >
-      <OlaySecici ad={t('ustBar.olaySecici')} />
-      <CanliSimulasyon gorunum="ray" />
-      <span aria-hidden className="my-0.5 h-px w-6 bg-white/[0.08]" />
       {HARITA_ANAHTARLARI.map((a) => {
         const etkin = anahtarEtkin(mod, a)
         return (

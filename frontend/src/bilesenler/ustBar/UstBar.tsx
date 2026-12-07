@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { gunAy, yuzdeBicim } from '../../bicim'
 import { anahtarEtkin, HARITA_ANAHTARLARI, type HaritaAnahtari, useKatmanlar } from '../../durum/katmanlar'
 import { useOlay } from '../../durum/olay'
+import { useSayfa } from '../../durum/sayfa'
 import { useZaman } from '../../durum/zaman'
 import * as api from '../../olay/api'
-import { CanliSimulasyon } from '../solMenu/CanliSimulasyon'
+import { IkonRadar } from '../ikonlar'
 
 function KatmanIkonu({ children }: { children: ReactNode }) {
   return (
@@ -53,9 +54,15 @@ const ANAHTAR_IKONLARI: Record<HaritaAnahtari, ReactNode> = {
   ),
 }
 
-/** Üst bar: logo, etkin yangın seçicisi, tarih/doğruluk özeti ve hızlı katman anahtarları. */
+/** Üst bar: logo, sayfa anahtarı (Geçmiş Olaylar / Canlı Simülasyon) ve etkin görünüme göre kontroller. */
 export function UstBar() {
   const { t } = useTranslation()
+  const sayfa = useSayfa((d) => d.sayfa)
+  const canliGorunum = useSayfa((d) => d.canliGorunum)
+  const sayfaSec = useSayfa((d) => d.sayfaSec)
+  const gecmisSec = useSayfa((d) => d.gecmisSec)
+  const canliSecimeDon = useSayfa((d) => d.canliSecimeDon)
+
   const veri = useOlay((d) => d.veri)
   const secili = useOlay((d) => d.ad)
   const baslangic = useZaman((d) => d.baslangic)
@@ -87,14 +94,45 @@ export function UstBar() {
   const tarihVar = bitis > baslangic
   const canli = veri?.bilgi.canli ?? null
   const bitisDice = canli ? null : (veri?.bilgi.model.bitis_dice ?? null)
+  const canliSonuc = sayfa === 'canli' && canliGorunum === 'sonuc'
+  const haritaKontrolleriGoster = sayfa === 'olay' || canliSonuc
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-3 bg-zemin px-4">
       <div className="flex min-w-0 items-center gap-3">
         <h1 className="shrink-0 text-[16px] font-bold tracking-[0.16em] text-metin">{t('uygulama.logo')}</h1>
         <span aria-hidden className="h-3.5 w-px shrink-0 bg-white/[0.12]" />
-        <CanliSimulasyon gorunum="ustBar" />
-        {veri && (
+
+        {/* Sayfa seçici: Geçmiş Olaylar | Canlı Simülasyon */}
+        <nav
+          aria-label={t('ustBar.menu')}
+          className="flex shrink-0 items-center gap-0.5 rounded-xl bg-white/[0.04] p-0.5 ring-1 ring-white/[0.07]"
+        >
+          <button
+            type="button"
+            aria-current={sayfa === 'olay' ? 'page' : undefined}
+            onClick={() => sayfaSec('olay')}
+            className={`rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+              sayfa === 'olay' ? 'bg-white/[0.12] text-metin' : 'text-soluk hover:text-metin'
+            }`}
+          >
+            {t('sayfa.gecmisOlaylar')}
+          </button>
+          <button
+            type="button"
+            aria-current={sayfa === 'canli' ? 'page' : undefined}
+            onClick={() => sayfaSec('canli')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+              sayfa === 'canli' ? 'bg-ates/20 text-ates-acik' : 'text-soluk hover:text-metin'
+            }`}
+          >
+            <IkonRadar boyut={13} className={sayfa === 'canli' ? 'text-ates-acik' : 'text-ates'} />
+            {t('sayfa.canliSimulasyon')}
+          </button>
+        </nav>
+
+        {/* Geçmiş Olaylar seçicisi */}
+        {sayfa === 'olay' && veri && (
           <>
             <span aria-hidden className="h-3.5 w-px shrink-0 bg-white/[0.12]" />
             <div ref={kap} className="relative min-w-0">
@@ -155,7 +193,7 @@ export function UstBar() {
                               }`}
                               onClick={() => {
                                 setAcik(false)
-                                void useOlay.getState().yukle(y.ad)
+                                gecmisSec(y.ad)
                               }}
                             >
                               <span
@@ -183,74 +221,100 @@ export function UstBar() {
             </div>
           </>
         )}
-      </div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-4">
-        {veri && (tarihVar || bitisDice !== null || canli) && (
-          <div className="hidden items-center gap-2.5 text-[11.5px] text-soluk tabular-nums lg:flex">
-            {canli && (
-              <span
-                title={canli.uyari ?? canli.guven_notu}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium ring-1 ${
-                  canli.uyari
-                    ? 'bg-sari/12 text-sari ring-sari/25'
-                    : 'bg-ates/12 text-ates-acik ring-ates/25'
-                }`}
-              >
-                <span aria-hidden className={`size-1.5 rounded-full ${canli.uyari ? 'bg-sari' : 'bg-ates'}`} />
-                {t('canli.rozet', { saat: canli.saat })}
-              </span>
+        {/* Canlı Simülasyon 3B sonuç görünümü kontrolleri */}
+        {canliSonuc && (
+          <>
+            <span aria-hidden className="h-3.5 w-px shrink-0 bg-white/[0.12]" />
+            <button
+              type="button"
+              onClick={canliSecimeDon}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-ikincil ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.09] hover:text-metin"
+            >
+              <span aria-hidden>←</span>
+              <span>{t('canli.yeniKonum')}</span>
+            </button>
+            {veri && (
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-[13px] font-medium text-metin">{veri.bilgi.baslik}</span>
+                {veri.bilgi.konum && (
+                  <span className="hidden truncate text-[12px] text-soluk sm:inline">{veri.bilgi.konum}</span>
+                )}
+              </div>
             )}
-            {tarihVar && (
-              <span>
-                {gunAy(baslangic)} – {gunAy(bitis)}
-              </span>
-            )}
-            {tarihVar && bitisDice !== null && (
-              <span aria-hidden className="text-silik">
-                ·
-              </span>
-            )}
-            {bitisDice !== null && (
-              <span>
-                Sørensen <span className="font-medium text-ikincil">{yuzdeBicim(bitisDice)}</span>
-              </span>
-            )}
-          </div>
+          </>
         )}
-
-        <div
-          role="group"
-          aria-label={t('ustBar.menu')}
-          className="flex items-center gap-0.5 rounded-xl bg-white/[0.04] p-0.5 ring-1 ring-white/[0.07]"
-        >
-          {HARITA_ANAHTARLARI.map((a) => {
-            const etkin = anahtarEtkin(mod, a)
-            const aktif = anahtarlar[a] && etkin
-            const ad = t(`katmanlar.anahtarlar.${a}`)
-            return (
-              <button
-                key={a}
-                type="button"
-                disabled={!etkin}
-                aria-label={ad}
-                title={ad}
-                aria-pressed={aktif}
-                onClick={etkin ? () => degistir(a) : undefined}
-                className={`grid size-7 place-items-center rounded-lg transition-colors ${
-                  aktif
-                    ? 'bg-white/[0.12] text-metin'
-                    : etkin
-                      ? 'text-soluk hover:bg-white/[0.06] hover:text-metin'
-                      : 'text-silik/50'
-                }`}
-              >
-                {ANAHTAR_IKONLARI[a]}
-              </button>
-            )
-          })}
-        </div>
       </div>
+
+      {haritaKontrolleriGoster && (
+        <div className="ml-auto flex shrink-0 items-center gap-4">
+          {sayfa === 'olay' && veri && (tarihVar || bitisDice !== null) && (
+            <div className="hidden items-center gap-2.5 text-[11.5px] text-soluk tabular-nums lg:flex">
+              {tarihVar && (
+                <span>
+                  {gunAy(baslangic)} – {gunAy(bitis)}
+                </span>
+              )}
+              {tarihVar && bitisDice !== null && (
+                <span aria-hidden className="text-silik">
+                  ·
+                </span>
+              )}
+              {bitisDice !== null && (
+                <span>
+                  Sørensen <span className="font-medium text-ikincil">{yuzdeBicim(bitisDice)}</span>
+                </span>
+              )}
+            </div>
+          )}
+
+          {canliSonuc && canli && (
+            <span
+              title={canli.uyari ?? canli.guven_notu}
+              className={`hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium tabular-nums ring-1 md:inline-flex ${
+                canli.uyari
+                  ? 'bg-sari/12 text-sari ring-sari/25'
+                  : 'bg-ates/12 text-ates-acik ring-ates/25'
+              }`}
+            >
+              <span aria-hidden className={`size-1.5 rounded-full ${canli.uyari ? 'bg-sari' : 'bg-ates'}`} />
+              {t('canli.rozet', { saat: canli.saat })}
+            </span>
+          )}
+
+          <div
+            role="group"
+            aria-label={t('ustBar.menu')}
+            className="flex items-center gap-0.5 rounded-xl bg-white/[0.04] p-0.5 ring-1 ring-white/[0.07]"
+          >
+            {HARITA_ANAHTARLARI.map((a) => {
+              const etkin = anahtarEtkin(mod, a)
+              const aktif = anahtarlar[a] && etkin
+              const ad = t(`katmanlar.anahtarlar.${a}`)
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  disabled={!etkin}
+                  aria-label={ad}
+                  title={ad}
+                  aria-pressed={aktif}
+                  onClick={etkin ? () => degistir(a) : undefined}
+                  className={`grid size-7 place-items-center rounded-lg transition-colors ${
+                    aktif
+                      ? 'bg-white/[0.12] text-metin'
+                      : etkin
+                        ? 'text-soluk hover:bg-white/[0.06] hover:text-metin'
+                        : 'text-silik/50'
+                  }`}
+                >
+                  {ANAHTAR_IKONLARI[a]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </header>
   )
 }

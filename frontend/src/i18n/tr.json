@@ -192,35 +192,46 @@
       }
     }
   },
+  "sayfa": {
+    "gecmisOlaylar": "Geçmiş Olaylar",
+    "canliSimulasyon": "Canlı Simülasyon"
+  },
   "canli": {
     "dugme": "Canlı Simülasyon",
     "baslik": "Türkiye Canlı Simülasyon",
-    "sekmeler": {
-      "konum": "Konum Seç",
-      "firms": "Canlı FIRMS"
-    },
+    "yeniKonum": "Yeni Konum",
+    "haritaBaslik": "Türkiye Haritası",
+    "haritaAltBaslik": "Tutuşma noktası seçmek için haritaya tıklayın veya aktif uydu tespitlerinden seçin",
     "haritaIpucu": "Türkiye haritasında bir noktaya tıklayın",
+    "hazirKonumBaslik": "Hızlı konumlar",
+    "koordinatlar": "Koordinatlar",
     "enlem": "Enlem",
     "boylam": "Boylam",
-    "sure": "Süre",
+    "sure": "Simülasyon süresi",
     "saatKisaltma": "{{saat}} sa",
     "kalibreBolge": "Kalibre bölge (Ege–Akdeniz)",
     "kalibrasyonDisi": "Kalibrasyon kuşağı dışı (temsili sonuç)",
+    "firmsBaslik": "Canlı FIRMS (Son 24 sa)",
+    "firmsAktifSayi": "{{sayi}} aktif küme",
     "firmsYukleniyor": "Uydu tespitleri yükleniyor…",
     "firmsHata": "FIRMS verisi alınamadı",
     "firmsBosBaslik": "Aktif uydu tespiti bulunamadı",
     "firmsBosAciklama": "Türkiye'de son 24 saatte NASA FIRMS aktif yangın kümesi bildirilmedi.",
-    "konumaDon": "Konum Seç'e dön",
     "yenile": "Yenile",
     "tespitSayisi": "{{sayi}} tespit",
     "frpBirim": "{{deger}} MW",
     "seciliKonum": "Seçili",
     "simuleEt": "Simüle Et",
     "calisiyor": "Simülasyon çalışıyor…",
-    "tahminiSure": "~10 sn",
-    "guvenNotu": "10 geçmiş yangında ilk 12 saatte yanan alanın %69'u olası bandın içinde kaldı; müdahale hariçtir.",
+    "tahminiSure": "~6–10 sn",
+    "guvenNotu": "Geçmiş 10 yangında ilk 12 saatte yanan alanın %69'u 'olası' bandın içinde kaldı. Ekiplerin müdahalesi hariçtir.",
     "rozet": "Canlı Tahmin · {{saat}} sa",
     "ozetBaslik": "Canlı tahmin",
+    "lejant": {
+      "kalibre": "Kalibre kuşak",
+      "firms": "Aktif FIRMS",
+      "secili": "Seçili nokta"
+    },
     "hazirKonumlar": {
       "marmaris": "Marmaris",
       "manavgat": "Manavgat",
