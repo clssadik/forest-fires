@@ -32,6 +32,11 @@ def test_yangin_listesi():
         "canakkale_2023": "Çanakkale 2023",
         "izmir_2024": "İzmir 2024",
         "mersin_2021": "Mersin 2021",
+        "hatay_2020": "Hatay 2020",
+        "adana_2021": "Adana 2021",
+        "bolu_2024": "Bolu 2024",
+        "manisa_2024": "Manisa 2024",
+        "koycegiz_2021": "Köyceğiz 2021",
     }
 
 

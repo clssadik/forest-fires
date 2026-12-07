@@ -137,3 +137,33 @@ IZMIR_2024 = Izgara.bboxtan(
 MERSIN_2021 = Izgara.bboxtan(
     "mersin_2021", (33.15, 36.08, 33.39, 36.30), crs="EPSG:32636", cozunurluk=30.0
 )
+
+# Hatay 2020 (Belen / İskenderun / Arsuz): ana iz (36,09–36,17 D, 36,50–36,55 K) + ~4–5 km tampon;
+# kuzeydeki Payas sanayi noktaları ve 36,61 K'deki ikili dışarıda. UTM 37N, 30 m hücre.
+HATAY_2020 = Izgara.bboxtan(
+    "hatay_2020", (36.03, 36.46, 36.23, 36.59), crs="EPSG:32637", cozunurluk=30.0
+)
+
+# Adana 2021 (Aladağ / Boztahta): FIRMS tespitleri (35,42–35,56 D, 37,31–37,37 K) + ~5 km tampon;
+# ~22 km kuzeydoğudaki ayrı Kozan yangını dışarıda. UTM 36N, 30 m hücre.
+ADANA_2021 = Izgara.bboxtan(
+    "adana_2021", (35.36, 37.26, 35.62, 37.42), crs="EPSG:32636", cozunurluk=30.0
+)
+
+# Bolu 2024 (Göynük / Bekirfakılar): FIRMS tespitleri (30,88–30,98 D, 40,32–40,39 K) + ~5 km tampon;
+# çevrede ilgisiz yangın yok. UTM 36N, 30 m hücre.
+BOLU_2024 = Izgara.bboxtan(
+    "bolu_2024", (30.82, 40.28, 31.04, 40.44), crs="EPSG:32636", cozunurluk=30.0
+)
+
+# Manisa 2024 (Gördes / Salihli): ana iz (28,08–28,18 D, 38,69–38,84 K) + ~5 km tampon;
+# ~10 km kuzeydoğudaki ilgisiz MODIS noktası dışarıda. UTM 35N, 30 m hücre.
+MANISA_2024 = Izgara.bboxtan(
+    "manisa_2024", (28.02, 38.65, 28.23, 38.88), crs="EPSG:32635", cozunurluk=30.0
+)
+
+# Köyceğiz 2021 (Yangı / Çayhisar): FIRMS tespitleri (28,72–28,92 D, 36,94–37,07 K) + ~5 km tampon;
+# Muğla'daki diğer 2021 yangınları (>10 km uzakta) dışarıda. UTM 35N, 30 m hücre.
+KOYCEGIZ_2021 = Izgara.bboxtan(
+    "koycegiz_2021", (28.66, 36.89, 28.98, 37.12), crs="EPSG:32635", cozunurluk=30.0
+)
