@@ -49,13 +49,33 @@ def yakit_carpani(parametreler: Parametreler) -> np.ndarray:
     return (1.0 + np.array(parametreler.p_veg)) * (1.0 + np.array(parametreler.p_den))
 
 
-# Yakıt tablosu, Alexandridis vd. (2008) Tablo 1'den, kalibrasyonsuz:
-# p_veg tarım −0,3 · çalılık 0 · kızılçam +0,4; p_den seyrek −0,4 · normal 0 · yoğun +0,3.
-# Orman = kızılçam (bölgenin baskın türü), normal yoğunluk; maki = çalılık; ot ve tarım = tarım,
-# seyrek (yaz sonu hasat edilmiş tarla, sulu bahçe, kayalık otluk).
+def nbr_scar_yogunluk(
+    yakit: np.ndarray,
+    nbr_once: np.ndarray | None,
+    esik: float = 0.15,
+    taban: float = 0.25,
+) -> np.ndarray:
+    """Yangın öncesi NBR'den orman/maki yakıt yoğunluğu (eski yanık izi sönümü).
+
+    `nbr_once` yoksa tüm hücreler 1,0 döner. Orman (1) ve maki (2) sınıflarında sonlu
+    `nbr_once < esik` olan hücreler `clip(nbr_once / esik, taban, 1,0)` ile sönümlenir;
+    diğer yakıt sınıfları ve NaN hücreler 1,0 kalır.
+    """
+    yogunluk = np.ones(yakit.shape, dtype=np.float32)
+    if nbr_once is None:
+        return yogunluk
+    maske = ((yakit == 1) | (yakit == 2)) & np.isfinite(nbr_once)
+    yogunluk[maske] = np.clip(nbr_once[maske] / esik, taban, 1.0).astype(np.float32)
+    return yogunluk
+
+
+# Yakıt tablosu, Alexandridis vd. (2008) Tablo 1'den:
+# p_veg tarım −0,3 · çalılık/ot 0 · kızılçam +0,4; p_den seyrek −0,4 · hafif −0,1 · normal 0.
+# Orman = kızılçam (1,40); maki = çalılık (1,00); ot = kuru yaz otu (0,90), tarımdan ayrılmış;
+# tarım = seyrek tarla/sulu bahçe (0,42).
 YAKIT_TABLOSU = Parametreler(
-    p_veg=(0.0, 0.4, 0.0, -0.3, -0.3),
-    p_den=(0.0, 0.0, 0.0, -0.4, -0.4),
+    p_veg=(0.0, 0.4, 0.0, 0.0, -0.3),
+    p_den=(0.0, 0.0, 0.0, -0.1, -0.4),
 )
 
 # Model v1: yakıt tablosu, yakıt nemi, fiziksel rüzgâr (c2 > c1), aktif eğim (a > 0) ve
@@ -73,8 +93,8 @@ V1 = replace(
     sondurme_baslangic_dk=360.0,
     sondurme_olasiligi=0.92,
     sondurme_gecis_genisligi=0.10,
-    sicrama_olasiligi=0.001,
-    sicrama_min_ruzgar_ms=6.0,
+    sicrama_olasiligi=0.003,
+    sicrama_min_ruzgar_ms=4.0,
     sicrama_uzaklik_olcegi_m=90.0,
     sicrama_azami_m=1000.0,
 )

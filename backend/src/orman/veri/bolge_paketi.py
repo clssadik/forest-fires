@@ -70,6 +70,7 @@ class BolgePaketi:
     tespitler: pd.DataFrame | None = None  # FIRMS, UTC; satir/sutun = ızgara hücresi
     dnbr: np.ndarray | None = None  # Sentinel-2 dNBR (ofseti düzeltilmiş), float32, NaN = veri yok
     yanmis_alan: np.ndarray | None = None  # gerçek yanmış alan, uint8 (1 = yanmış)
+    nbr_once: np.ndarray | None = None  # yangın öncesi Sentinel-2 NBR, float32, NaN = veri yok
     _hava_alani: HavaAlani | None = field(default=None, init=False, repr=False)
 
     @property
@@ -153,6 +154,7 @@ def _oku(yol: Path) -> np.ndarray:
 
 def yukle(senaryo: Senaryo) -> BolgePaketi:
     d = ISLENMIS_VERI_DIZINI / senaryo.ad
+    nbr_once_yol = d / "nbr_once.tif"
     return BolgePaketi(
         senaryo=senaryo,
         yukseklik=_oku(d / "yukseklik.tif"),
@@ -164,6 +166,7 @@ def yukle(senaryo: Senaryo) -> BolgePaketi:
         tespitler=pd.read_csv(d / "firms.csv", parse_dates=["zaman_utc"]),
         dnbr=_oku(d / "dnbr.tif"),
         yanmis_alan=_oku(d / "yanmis_alan.tif"),
+        nbr_once=_oku(nbr_once_yol) if nbr_once_yol.exists() else None,
     )
 
 

@@ -36,7 +36,7 @@ from orman.senaryo import SENARYOLAR, Senaryo
 from orman.statik import statik_bagla
 
 _YOK = np.iinfo(np.uint16).max
-_ONBELLEK_SURUM = 1
+_ONBELLEK_SURUM = 2
 
 
 @dataclass

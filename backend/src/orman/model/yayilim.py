@@ -43,6 +43,7 @@ from orman.model.parametreler import (
     YAKIT_SINIF_SAYISI,
     YAKIT_TABLOSU,
     Parametreler,
+    nbr_scar_yogunluk,
     yakit_carpani,
 )
 from orman.veri.hava import ruzgar_uv
@@ -60,15 +61,18 @@ class Arazi:
     yanabilir: np.ndarray  # bool
     yakit: np.ndarray  # yakıt sınıfı kodu, uint8
     cozunurluk: float  # hücre kenarı (m)
+    yogunluk: np.ndarray | None = None  # hücre bazlı yakıt yoğunluğu çarpanı, float32 (varsayılan 1)
 
     @classmethod
     def paketten(cls, paket) -> "Arazi":
         """`BolgePaketi`'nden; yanmaz ve veri dışı hücreler `yanabilir = False`."""
+        yakit = paket.yakit.astype(np.uint8)
         return cls(
             yukseklik=np.nan_to_num(paket.yukseklik, nan=0.0).astype(np.float32),
             yanabilir=paket.yanabilir,
-            yakit=paket.yakit.astype(np.uint8),
+            yakit=yakit,
             cozunurluk=paket.senaryo.izgara.cozunurluk,
+            yogunluk=nbr_scar_yogunluk(yakit, getattr(paket, "nbr_once", None)),
         )
 
 
@@ -216,7 +220,7 @@ def _kuyruktan_al(zaman, hucre, n):
 
 @njit(cache=True, nogil=True)
 def _yayilim_cekirdegi(
-    yukseklik, yanabilir, yakit, cozunurluk, tutusma_satir, tutusma_sutun, tutusma_dk,
+    yukseklik, yanabilir, yakit, yogunluk, cozunurluk, tutusma_satir, tutusma_sutun, tutusma_dk,
     p_h, c1, c2, a, hiz_olcegi, yanma_suresi, p_veg, p_den, sonme_nemi,
     sondurme_esigi, sondurme_baslangic_dk, sondurme_olasiligi, doygunluk_ha_sa, pencere_dk,
     sondurme_gecis_genisligi,
@@ -290,7 +294,7 @@ def _yayilim_cekirdegi(
             teta_s = math.degrees(math.atan((yukseklik[rr, cc] - z) / (uzaklik * cozunurluk)))
             p_s = math.exp(a * teta_s)
             sinif = yakit[rr, cc]
-            p = p_h * (1.0 + p_veg[sinif]) * (1.0 + p_den[sinif]) * p_w * p_s * eta_m
+            p = p_h * (1.0 + p_veg[sinif]) * (1.0 + p_den[sinif]) * yogunluk[rr, cc] * p_w * p_s * eta_m
             if p <= 0.0:
                 continue
             # Söndürme; olasılık 1 iken çekiliş yapılmaz (rastgele sayı dizisi değişmesin).
@@ -369,10 +373,16 @@ def yayilim(
     if not arazi.yanabilir[satirlar, sutunlar].all():
         raise ValueError("Tutuşma hücreleri yanabilir olmalı.")
     p = parametreler
+    yogunluk = (
+        np.ones(arazi.yakit.shape, dtype=np.float32)
+        if arazi.yogunluk is None
+        else np.ascontiguousarray(arazi.yogunluk, dtype=np.float32)
+    )
     return _yayilim_cekirdegi(
         np.ascontiguousarray(arazi.yukseklik, dtype=np.float32),
         np.ascontiguousarray(arazi.yanabilir, dtype=np.bool_),
         np.ascontiguousarray(arazi.yakit, dtype=np.uint8),
+        yogunluk,
         float(arazi.cozunurluk),
         satirlar,
         sutunlar,

@@ -16,6 +16,7 @@ from orman.model.yayilim import (
     Ruzgar,
     _rastgele,
     coklu_yayilim,
+    nbr_scar_yogunluk,
     yakit_carpani,
     yayilim,
 )
@@ -133,12 +134,12 @@ def test_yanmaz_bariyeri_gecmez():
 
 
 def test_yakit_carpani_alexandridis_tablosu():
-    # (1 + p_veg) · (1 + p_den): orman = kızılçam, normal yoğunluk; maki = çalılık;
-    # ot ve tarım = tarım, seyrek (Alexandridis vd. 2008, Tablo 1).
+    # (1 + p_veg) · (1 + p_den): orman = kızılçam (1,40); maki = çalılık (1,00);
+    # ot = kuru yaz otu (0,90); tarım = seyrek tarla (0,42).
     carpan = yakit_carpani(YAKIT_TABLOSU)
     assert carpan[1] == pytest.approx(1.4)
     assert carpan[2] == pytest.approx(1.0)
-    assert carpan[3] == pytest.approx(0.7 * 0.6)
+    assert carpan[3] == pytest.approx(0.9)
     assert carpan[4] == pytest.approx(0.7 * 0.6)
     assert yakit_carpani(Parametreler()) == pytest.approx([1.0] * 5)  # varsayılan: yakıt farkı yok
 
@@ -422,3 +423,37 @@ def test_kivilcim_sicramasi_dusuk_ruzgarda_ve_ormansiz_yakitla_calismaz():
     toa_ot = yayilim(ot_arazi, Ruzgar.sabit(8.0, 270.0), [MERKEZ], p, tohum=0, bitis_dk=120.0)
     assert not np.isnan(toa_ot[:, 109]).all()
     assert np.isnan(toa_ot[:, 120:]).all()
+
+
+def test_nbr_scar_yogunluk_eski_yanik_izini_sonumler():
+    """Orman (1) ve maki (2) düşük NBR'de sönümlenir; diğer sınıflar, NaN ve None 1,0 kalır."""
+    yakit = np.array([[0, 1, 1, 1], [2, 2, 3, 4]], dtype=np.uint8)
+    # nbr_once = None -> tamamı 1,0 (float32)
+    bos = nbr_scar_yogunluk(yakit, None)
+    assert bos.dtype == np.float32
+    np.testing.assert_array_equal(bos, np.ones_like(yakit, dtype=np.float32))
+
+    nbr_once = np.array(
+        [[0.0, 0.075, -0.1, 0.30], [0.03, np.nan, 0.01, 0.01]], dtype=np.float32
+    )
+    yog = nbr_scar_yogunluk(yakit, nbr_once)
+    assert yog.dtype == np.float32
+    assert yog[0, 0] == pytest.approx(1.0)  # yanmaz (0): dokunulmaz
+    assert yog[0, 1] == pytest.approx(0.5)  # orman, 0.075 / 0.15 = 0.5
+    assert yog[0, 2] == pytest.approx(0.25)  # orman, negatif NBR -> taban 0.25
+    assert yog[0, 3] == pytest.approx(1.0)  # orman, >= 0.15 -> 1.0
+    assert yog[1, 0] == pytest.approx(0.25)  # maki, 0.03 / 0.15 = 0.2 -> taban 0.25
+    assert yog[1, 1] == pytest.approx(1.0)  # maki ama NaN -> 1.0
+    assert yog[1, 2] == pytest.approx(1.0)  # ot (3): dokunulmaz
+    assert yog[1, 3] == pytest.approx(1.0)  # tarım (4): dokunulmaz
+
+
+def test_dusuk_yogunluk_yayilimi_yavaslatir():
+    """Eski yanık izi (yogunluk = 0,25) normal yoğunluğa (1,0) göre yayılımı belirgin azaltır."""
+    normal = _duz_arazi()
+    yanik_izi = _duz_arazi()
+    yanik_izi.yogunluk = np.full(yanik_izi.yakit.shape, 0.25, dtype=np.float32)
+    ruzgar = Ruzgar.sabit(0.0, 0.0)
+    toa_normal = yayilim(normal, ruzgar, [MERKEZ], HIZLI, tohum=0, bitis_dk=40.0)
+    toa_iz = yayilim(yanik_izi, ruzgar, [MERKEZ], HIZLI, tohum=0, bitis_dk=40.0)
+    assert np.count_nonzero(~np.isnan(toa_iz)) < 0.25 * np.count_nonzero(~np.isnan(toa_normal))
