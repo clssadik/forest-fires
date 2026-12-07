@@ -231,7 +231,15 @@ export function UstBar() {
               onClick={canliSecimeDon}
               className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] font-medium text-ikincil ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.09] hover:text-metin"
             >
-              <span aria-hidden>←</span>
+              <svg aria-hidden viewBox="0 0 16 16" fill="none" className="-ml-0.5 size-3.5">
+                <path
+                  d="M9.75 4.5L6.25 8l3.5 3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
               <span>{t('canli.yeniKonum')}</span>
             </button>
             {veri && (
