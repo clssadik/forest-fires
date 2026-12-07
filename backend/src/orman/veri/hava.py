@@ -10,7 +10,7 @@ Rüzgar yönü meteorolojik kuraldır: rüzgarın GELDİĞİ yön (kuzeyden esen
 """
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +22,7 @@ from orman.ayarlar import HAM_VERI_DIZINI, ISLENMIS_VERI_DIZINI
 from orman.izgara import BBox, Izgara
 
 ARSIV_API = "https://archive-api.open-meteo.com/v1/archive"
+TAHMIN_API = "https://api.open-meteo.com/v1/forecast"
 DEGISKENLER = {
     "temperature_2m": "sicaklik_c",
     "relative_humidity_2m": "bagil_nem",
@@ -126,6 +127,34 @@ def _kapsiyor(metin: str, baslangic: date, bitis: date) -> bool:
     konum = json.loads(metin)
     saatler = (konum if isinstance(konum, dict) else konum[0])["hourly"]["time"]
     return saatler[0][:10] == baslangic.isoformat() and saatler[-1][:10] == bitis.isoformat()
+
+
+def tahmin_indir(enlem: float, boylam: float, saat: int = 48) -> pd.DataFrame:
+    """Open-Meteo Forecast API'den tek konum için saatlik hava tahmini indirir.
+
+    Şu anki UTC saatinden başlayarak `saat + 6` saatlik pencereyi döndürür.
+    """
+    yanit = requests.get(
+        TAHMIN_API,
+        params={
+            "latitude": f"{enlem:.4f}",
+            "longitude": f"{boylam:.4f}",
+            "hourly": ",".join(DEGISKENLER),
+            "forecast_days": 3,
+            "wind_speed_unit": "ms",
+            "timezone": "UTC",
+        },
+        timeout=30,
+    )
+    if yanit.status_code != 200:
+        raise RuntimeError(f"Open-Meteo tahmin: {yanit.status_code} {yanit.text[:200]}")
+    tablo = tabloya_cevir(yanit.json())
+    simdi = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    zamanlar = pd.to_datetime(tablo["zaman_utc"], utc=True)
+    dilim = tablo.loc[zamanlar >= simdi].iloc[: saat + 6].reset_index(drop=True)
+    if dilim.empty:
+        return tablo.iloc[: saat + 6].reset_index(drop=True)
+    return dilim
 
 
 def hazirla(

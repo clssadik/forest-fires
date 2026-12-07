@@ -77,7 +77,12 @@ export const useOlay = create<OlayDurumu>((set, get) => ({
   zamaniKur: () => {
     const v = get().veri
     if (!v) return
-    useZaman.getState().aralikAyarla(v.tutusmaMs - 2 * SAAT, v.bitisMs, v.tutusmaMs + ACILIS_SAAT * SAAT)
+    const canli = Boolean(v.bilgi.canli)
+    const baslangic = canli ? v.tutusmaMs : v.tutusmaMs - 2 * SAAT
+    const acilis = canli
+      ? Math.min(v.tutusmaMs + 12 * SAAT, v.bitisMs)
+      : Math.min(v.tutusmaMs + ACILIS_SAAT * SAAT, v.bitisMs)
+    useZaman.getState().aralikAyarla(baslangic, v.bitisMs, acilis)
   },
 
   imlecAyarla: (imlec) => set({ imlec }),

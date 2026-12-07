@@ -5,16 +5,20 @@ görüntülerinden üretildiği için yanmış alanı zaten içerir; kullanılma
 """
 
 import json
+import logging
 import math
 from pathlib import Path
 
 import numpy as np
 import rasterio
+from rasterio.io import MemoryFile
 from rasterio.merge import merge
 from rasterio.warp import Resampling
 
 from orman.ayarlar import HAM_VERI_DIZINI, ISLENMIS_VERI_DIZINI
 from orman.izgara import BBox, Izgara, izgaraya_yansit
+
+log = logging.getLogger(__name__)
 
 WORLDCOVER_URL = (
     "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v100/2020/map/"
@@ -127,6 +131,47 @@ def _arazi_ortusunu_hizala(kirpma: Path, izgara: Izgara, hedef: Path) -> None:
         hedef, "w", **izgara.rasterio_profili("uint8", nodata=WORLDCOVER_NODATA)
     ) as ds:
         ds.write(arazi, 1)
+
+
+def uzaktan_oku(izgara: Izgara) -> tuple[np.ndarray, np.ndarray]:
+    """ESA WorldCover 2020 COG karolarından yalnızca gerekli pencereyi uzaktan okur.
+
+    Döner: `(arazi_ortusu, yakit_sinifi)` — ikisi de `izgara.sekil` boyutunda uint8.
+    """
+    bati, guney, dogu, kuzey = izgara.wgs84_sinirlari()
+    kutu = (bati - TAMPON, guney - TAMPON, dogu + TAMPON, kuzey + TAMPON)
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", AWS_NO_SIGN_REQUEST="YES"):
+        kaynaklar = []
+        for karo in karo_adlari(kutu):
+            try:
+                kaynaklar.append(rasterio.open(WORLDCOVER_URL.format(karo=karo)))
+            except rasterio.errors.RasterioIOError:
+                log.info("Uzak WorldCover karosu okunamadı (atlanıyor): %s", karo)
+        if not kaynaklar:
+            raise RuntimeError(f"{izgara.ad} için uzaktan hiç WorldCover karosu okunamadı.")
+        try:
+            veri, transform = merge(kaynaklar, bounds=kutu, nodata=WORLDCOVER_NODATA)
+        finally:
+            for kaynak in kaynaklar:
+                kaynak.close()
+
+    with MemoryFile() as bellek:
+        with bellek.open(
+            driver="GTiff",
+            height=veri.shape[1],
+            width=veri.shape[2],
+            count=1,
+            dtype="uint8",
+            crs="EPSG:4326",
+            transform=transform,
+            nodata=WORLDCOVER_NODATA,
+        ) as ds:
+            ds.write(veri)
+        with bellek.open() as ds:
+            arazi = izgaraya_yansit(
+                ds, izgara, Resampling.mode, dtype="uint8", nodata=WORLDCOVER_NODATA
+            )
+    return arazi, yakit_sinifina_cevir(arazi)
 
 
 def _lejant() -> dict:

@@ -197,6 +197,7 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
   const basladi = an >= veri.tutusmaMs
   const h = veri.hava(an)
   const tire = t('hava.baslamadi')
+  const firmsGoster = !veri.bilgi.canli || s.firms.some((v) => v > 0)
   const alan: Serit = {
     kimlik: 'alan',
     ad: t('olayDuzeni.seritler.yananAlan'),
@@ -209,14 +210,18 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
         deger: basladi ? kisaSayi(veri.yananAlanHa(an)) : tire,
         birim: basladi ? t('olayDuzeni.birim.ha') : undefined,
       },
-      {
-        ys: s.firms,
-        renk: '#f2b84a',
-        kesik: true,
-        deger: basladi ? kisaSayi(veri.firmsAlanHa(an)) : tire,
-        birim: basladi ? t('olayDuzeni.birim.ha') : undefined,
-        etiket: t('olayDuzeni.uyduAlani'),
-      },
+      ...(firmsGoster
+        ? [
+            {
+              ys: s.firms,
+              renk: '#f2b84a',
+              kesik: true,
+              deger: basladi ? kisaSayi(veri.firmsAlanHa(an)) : tire,
+              birim: basladi ? t('olayDuzeni.birim.ha') : undefined,
+              etiket: t('olayDuzeni.uyduAlani'),
+            },
+          ]
+        : []),
     ],
   }
   const seritler: Serit[] = [

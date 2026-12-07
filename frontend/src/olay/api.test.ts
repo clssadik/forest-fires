@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { gercekAlanaUlasti } from './api'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiHatasi, canliFirms, canliSimulasyonBaslat, gercekAlanaUlasti } from './api'
 
 describe('gercekAlanaUlasti', () => {
   it('alan eşitken yanlış alarm ile kaçırılan aynı', () => {
@@ -7,5 +7,35 @@ describe('gercekAlanaUlasti', () => {
   })
   it('model erken durduysa yanlış alarm küçük kalır', () => {
     expect(gercekAlanaUlasti({ yanlis_alarm_ha: 8058, kacirilan_ha: 25748 })).toBe(false)
+  })
+})
+
+describe('canli API', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('canliFirms gun parametresiyle istek atar', async () => {
+    const mockYanit = { guncelleme_utc: '2026-07-01T12:00:00Z', gun: 2, uyari: null, yanginlar: [] }
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(mockYanit), { status: 200 }))
+
+    const sonuc = await canliFirms(2)
+    expect(fetchSpy).toHaveBeenCalledWith('/api/canli/firms?gun=2', undefined)
+    expect(sonuc).toEqual(mockYanit)
+  })
+
+  it('canliSimulasyonBaslat POST eder ve hata detayini ApiHatasi olarak firlatir', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ detail: 'Seçilen nokta yanıcı olmayan örtüde (su).' }), { status: 400 }),
+    )
+
+    await expect(canliSimulasyonBaslat({ enlem: 36.85, boylam: 28.27, saat: 24 })).rejects.toMatchObject({
+      name: 'Error',
+      durum: 400,
+      message: 'Seçilen nokta yanıcı olmayan örtüde (su).',
+    })
+    await expect(canliSimulasyonBaslat({ enlem: 36.85, boylam: 28.27, saat: 24 })).rejects.toBeInstanceOf(ApiHatasi)
   })
 })

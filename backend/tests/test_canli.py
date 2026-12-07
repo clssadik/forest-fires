@@ -1,0 +1,225 @@
+from datetime import UTC, datetime, timedelta
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from orman import api, canli, olay
+from orman.veri import arazi_ortusu, dem, firms, hava
+
+client = TestClient(api.app)
+
+
+def _sahte_tahmin(saat: int = 24) -> pd.DataFrame:
+    bas = datetime(2026, 7, 15, 12, 0, tzinfo=UTC)
+    n = saat + 6
+    zamanlar = [(bas + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M:%SZ") for i in range(n)]
+    hiz = np.full(n, 8.0)
+    yon = np.full(n, 315.0)
+    u, v = hava.ruzgar_uv(hiz, yon)
+    return pd.DataFrame(
+        {
+            "zaman_utc": zamanlar,
+            "nokta": 0,
+            "enlem": 36.85,
+            "boylam": 28.25,
+            "rakim": 120.0,
+            "sicaklik_c": np.full(n, 35.0),
+            "bagil_nem": np.full(n, 22.0),
+            "ruzgar_hizi_ms": hiz,
+            "ruzgar_yonu": yon,
+            "ruzgar_esinti_ms": hiz * 1.4,
+            "yagis_mm": np.zeros(n),
+            "ruzgar_u": u,
+            "ruzgar_v": v,
+        }
+    )
+
+
+def test_turkiye_disi_ve_gecersiz_saat_400():
+    # Türkiye dışı koordinat (Atina)
+    yanit = client.post("/api/canli/simulasyon", json={"enlem": 37.98, "boylam": 23.72, "saat": 12})
+    assert yanit.status_code == 400
+
+    # Çok kısa saat
+    yanit = client.post("/api/canli/simulasyon", json={"enlem": 36.85, "boylam": 28.25, "saat": 2})
+    assert yanit.status_code == 400
+
+    # Çok uzun saat
+    yanit = client.post("/api/canli/simulasyon", json={"enlem": 36.85, "boylam": 28.25, "saat": 72})
+    assert yanit.status_code == 400
+
+
+def test_kalibre_bolge_kontrolu():
+    # Marmaris (Ege–Akdeniz kızılçam kuşağı içi)
+    assert canli.kalibre_bolgede_mi(36.85, 28.25) is True
+    # Trabzon ve Artvin (kalibrasyon bölgesi dışı)
+    assert canli.kalibre_bolgede_mi(41.00, 39.72) is False
+    assert canli.kalibre_bolgede_mi(41.18, 41.82) is False
+
+
+def test_firms_kumeleme_ve_uc_nokta(monkeypatch):
+    tablo = pd.DataFrame(
+        [
+            {
+                "latitude": 36.850,
+                "longitude": 28.250,
+                "frp": 18.4,
+                "zaman_utc": pd.Timestamp("2026-07-15T10:00:00Z"),
+            },
+            {
+                "latitude": 36.862,
+                "longitude": 28.260,
+                "frp": 42.7,
+                "zaman_utc": pd.Timestamp("2026-07-15T11:30:00Z"),
+            },
+            {
+                "latitude": 38.500,
+                "longitude": 27.150,
+                "frp": 95.2,
+                "zaman_utc": pd.Timestamp("2026-07-15T09:15:00Z"),
+            },
+        ]
+    )
+    kumeler = firms.tespitleri_kumele(tablo)
+    assert len(kumeler) == 2
+    # En yüksek FRP önce gelir
+    assert kumeler[0]["en_yuksek_frp"] == 95.2
+    assert kumeler[0]["tespit_sayisi"] == 1
+    assert kumeler[1]["en_yuksek_frp"] == 42.7
+    assert kumeler[1]["tespit_sayisi"] == 2
+    assert kumeler[1]["son_tespit_utc"] == "2026-07-15T11:30:00Z"
+
+    monkeypatch.setattr(firms, "canli_tespitler", lambda gun=1: kumeler)
+    yanit = client.get("/api/canli/firms?gun=1")
+    assert yanit.status_code == 200
+    veri = yanit.json()
+    assert veri["gun"] == 1
+    assert veri["uyari"] is None
+    assert len(veri["yanginlar"]) == 2
+
+    # Hata durumunda 500 yerine boş liste + uyarı döner
+    def _hata(gun=1):
+        raise RuntimeError("FIRMS bağlantı hatası")
+
+    monkeypatch.setattr(firms, "canli_tespitler", _hata)
+    hata_yanit = client.get("/api/canli/firms?gun=5")
+    assert hata_yanit.status_code == 200
+    assert hata_yanit.json()["gun"] == 2
+    assert hata_yanit.json()["yanginlar"] == []
+    assert hata_yanit.json()["uyari"] == "FIRMS bağlantı hatası"
+
+
+def test_canli_simulasyon_tam_dongu(tmp_path, monkeypatch):
+    monkeypatch.setattr(canli, "ISLENMIS_VERI_DIZINI", tmp_path)
+    monkeypatch.setattr(api, "ISLENMIS_VERI_DIZINI", tmp_path)
+    monkeypatch.setattr(canli, "YARI_GENISLIK_DERECE", 0.015)
+
+    def _sahte_dem(izgara):
+        s, c = izgara.sekil
+        y = np.linspace(100.0, 220.0, s, dtype=np.float32)[:, None]
+        return np.broadcast_to(y, (s, c)).copy()
+
+    def _sahte_ortu(izgara):
+        ortu = np.full(izgara.sekil, 10, dtype=np.uint8)  # ağaç örtüsü
+        yakit = arazi_ortusu.yakit_sinifina_cevir(ortu)
+        return ortu, yakit
+
+    monkeypatch.setattr(dem, "uzaktan_oku", _sahte_dem)
+    monkeypatch.setattr(arazi_ortusu, "uzaktan_oku", _sahte_ortu)
+    monkeypatch.setattr(hava, "tahmin_indir", lambda enlem, boylam, saat=48: _sahte_tahmin(saat))
+
+    asil = canli.canli_simulasyon_calistir
+    monkeypatch.setattr(
+        canli,
+        "canli_simulasyon_calistir",
+        lambda enlem, boylam, saat=24, baslik=None: asil(
+            enlem, boylam, saat=saat, baslik=baslik, calisma=2
+        ),
+    )
+
+    # 1) Kalibre bölge (Marmaris)
+    yanit = client.post(
+        "/api/canli/simulasyon",
+        json={"enlem": 36.85, "boylam": 28.25, "saat": 12, "baslik": "Marmaris Test"},
+    )
+    assert yanit.status_code == 200
+    ozet = yanit.json()
+    assert ozet["ad"] == "canli_3685_2825_12s"
+    assert ozet["baslik"] == "Marmaris Test"
+    assert ozet["kalibre_bolge"] is True
+    assert ozet["uyari"] is None
+    assert ozet["guven_notu"] == canli.GUVEN_NOTU
+
+    # 2) Olay JSON
+    olay_yanit = client.get(f"/api/yanginlar/{ozet['ad']}/olay")
+    assert olay_yanit.status_code == 200
+    bilgi = olay_yanit.json()
+    assert bilgi["gercek_ha"] == 0
+    assert bilgi["canli"]["kalibre_bolge"] is True
+    assert bilgi["canli"]["saat"] == 12
+    assert bilgi["model"]["esit_alan_iou"] == 0
+    assert bilgi["model"]["bitis"]["model_ha"] > 0
+    assert bilgi["sahne"] is not None
+    assert len(bilgi["seriler"]["saatler"]) == 13
+
+    # 3) Bantlar
+    satir, sutun = bilgi["izgara"]["satir"], bilgi["izgara"]["sutun"]
+    for bant in api.OLAY_BANTLARI:
+        b_yanit = client.get(f"/api/yanginlar/{ozet['ad']}/olay/{bant}")
+        assert b_yanit.status_code == 200
+        assert int(b_yanit.headers["x-yukseklik"]) == satir
+        assert int(b_yanit.headers["x-genislik"]) == sutun
+
+    firms_toa = np.frombuffer(
+        client.get(f"/api/yanginlar/{ozet['ad']}/olay/firms_toa").content, np.uint16
+    )
+    assert np.all(firms_toa == olay.YOK)
+    gercek = np.frombuffer(
+        client.get(f"/api/yanginlar/{ozet['ad']}/olay/gercek").content, np.uint8
+    )
+    assert np.all(gercek == 0)
+    model_toa = np.frombuffer(
+        client.get(f"/api/yanginlar/{ozet['ad']}/olay/model_toa").content, np.uint16
+    )
+    assert np.any(model_toa != olay.YOK)
+
+    # 4) 3B zemin yükseklik dokusu (float16)
+    zemin_yanit = client.get(f"/api/yanginlar/{ozet['ad']}/sahne/zemin_yukseklik.bin")
+    assert zemin_yanit.status_code == 200
+    z_satir = bilgi["sahne"]["zemin"]["satir"]
+    z_sutun = bilgi["sahne"]["zemin"]["sutun"]
+    assert len(zemin_yanit.content) == z_satir * z_sutun * 2
+
+    # 5) Kalibrasyon dışı bölge (Trabzon) uyarılı çalışır
+    trabzon = client.post(
+        "/api/canli/simulasyon",
+        json={"enlem": 41.00, "boylam": 39.72, "saat": 6},
+    )
+    assert trabzon.status_code == 200
+    assert trabzon.json()["kalibre_bolge"] is False
+    assert trabzon.json()["uyari"] is not None
+
+
+def test_yanmaz_alanda_400_ve_yol_gecisi_korumasi(tmp_path, monkeypatch):
+    monkeypatch.setattr(canli, "ISLENMIS_VERI_DIZINI", tmp_path)
+    monkeypatch.setattr(api, "ISLENMIS_VERI_DIZINI", tmp_path)
+    monkeypatch.setattr(canli, "YARI_GENISLIK_DERECE", 0.015)
+    monkeypatch.setattr(dem, "uzaktan_oku", lambda izg: np.zeros(izg.sekil, dtype=np.float32))
+    monkeypatch.setattr(
+        arazi_ortusu,
+        "uzaktan_oku",
+        lambda izg: (np.full(izg.sekil, 80, dtype=np.uint8), np.zeros(izg.sekil, dtype=np.uint8)),
+    )
+    monkeypatch.setattr(hava, "tahmin_indir", lambda enlem, boylam, saat=48: _sahte_tahmin(saat))
+
+    yanit = client.post("/api/canli/simulasyon", json={"enlem": 36.85, "boylam": 28.25, "saat": 12})
+    assert yanit.status_code == 400
+    assert "yanıcı bitki örtüsü yok" in yanit.json()["detail"]
+
+    # Geçersiz canlı adlar (path traversal / desen dışı) 404 döner
+    assert client.get("/api/yanginlar/canli_olmayan_12s/olay").status_code == 404
+    assert client.get("/api/yanginlar/canli_1234_5678_12s/olay").status_code == 404
+    with pytest.raises(ValueError, match="yanıcı bitki örtüsü yok"):
+        canli._en_yakin_yanabilir(np.zeros((20, 20), dtype=bool), 10, 10, 30.0)

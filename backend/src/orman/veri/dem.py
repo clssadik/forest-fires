@@ -30,6 +30,7 @@ log = logging.getLogger(__name__)
 KAYNAK_URL = "https://copernicus-dem-30m.s3.amazonaws.com"
 NODATA = -9999.0
 DUZ_ESIK_DERECE = 0.5  # bu eğimin altındaki hücreler düz kabul edilir
+TAMPON = 0.01  # uzaktan okuma kenar payı, derece (~1 km)
 
 
 def karo_kodu(enlem: int, boylam: int) -> str:
@@ -97,6 +98,44 @@ def mozaikle_ve_yansit(karolar: list[Path], izgara: Izgara) -> np.ndarray:
     finally:
         for kaynak in kaynaklar:
             kaynak.close()
+
+
+def uzaktan_oku(izgara: Izgara) -> np.ndarray:
+    """Copernicus GLO-30 COG karolarından yalnızca gerekli pencereyi uzaktan okur ve ızgaraya yansıtır.
+
+    Okyanus/deniz karoları (404) atlanır; hiçbir karo okunamazsa `RuntimeError` fırlatır.
+    """
+    bati, guney, dogu, kuzey = izgara.wgs84_sinirlari()
+    kutu = (bati - TAMPON, guney - TAMPON, dogu + TAMPON, kuzey + TAMPON)
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", AWS_NO_SIGN_REQUEST="YES"):
+        kaynaklar = []
+        for kod in karo_kodlari(kutu):
+            try:
+                kaynaklar.append(rasterio.open(karo_url(kod)))
+            except rasterio.errors.RasterioIOError:
+                log.info("Uzak DEM karosu okunamadı (atlanıyor): %s", kod)
+        if not kaynaklar:
+            raise RuntimeError(f"{izgara.ad} için uzaktan hiç DEM karosu okunamadı.")
+        try:
+            nodata = kaynaklar[0].nodata
+            mozaik, donusum = merge(kaynaklar, bounds=kutu, nodata=nodata)
+            with MemoryFile() as bellek:
+                with bellek.open(
+                    driver="GTiff",
+                    height=mozaik.shape[1],
+                    width=mozaik.shape[2],
+                    count=1,
+                    dtype=mozaik.dtype,
+                    crs=kaynaklar[0].crs,
+                    transform=donusum,
+                    nodata=nodata,
+                ) as ds:
+                    ds.write(mozaik)
+                with bellek.open() as ds:
+                    return izgaraya_yansit(ds, izgara, Resampling.bilinear, "float32", NODATA)
+        finally:
+            for kaynak in kaynaklar:
+                kaynak.close()
 
 
 def egim_ve_baki(yukseklik: np.ndarray, cozunurluk: float) -> tuple[np.ndarray, np.ndarray]:

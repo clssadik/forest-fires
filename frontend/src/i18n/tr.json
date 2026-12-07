@@ -191,5 +191,42 @@
         "zayif": "Zayıf"
       }
     }
+  },
+  "canli": {
+    "dugme": "Canlı Simülasyon",
+    "baslik": "Türkiye Canlı Simülasyon",
+    "sekmeler": {
+      "konum": "Konum Seç",
+      "firms": "Canlı FIRMS"
+    },
+    "haritaIpucu": "Türkiye haritasında bir noktaya tıklayın",
+    "enlem": "Enlem",
+    "boylam": "Boylam",
+    "sure": "Süre",
+    "saatKisaltma": "{{saat}} sa",
+    "kalibreBolge": "Kalibre bölge (Ege–Akdeniz)",
+    "kalibrasyonDisi": "Kalibrasyon kuşağı dışı (temsili sonuç)",
+    "firmsYukleniyor": "Uydu tespitleri yükleniyor…",
+    "firmsHata": "FIRMS verisi alınamadı",
+    "firmsBosBaslik": "Aktif uydu tespiti bulunamadı",
+    "firmsBosAciklama": "Türkiye'de son 24 saatte NASA FIRMS aktif yangın kümesi bildirilmedi.",
+    "konumaDon": "Konum Seç'e dön",
+    "yenile": "Yenile",
+    "tespitSayisi": "{{sayi}} tespit",
+    "frpBirim": "{{deger}} MW",
+    "seciliKonum": "Seçili",
+    "simuleEt": "Simüle Et",
+    "calisiyor": "Simülasyon çalışıyor…",
+    "tahminiSure": "~10 sn",
+    "guvenNotu": "10 geçmiş yangında ilk 12 saatte yanan alanın %69'u olası bandın içinde kaldı; müdahale hariçtir.",
+    "rozet": "Canlı Tahmin · {{saat}} sa",
+    "ozetBaslik": "Canlı tahmin",
+    "hazirKonumlar": {
+      "marmaris": "Marmaris",
+      "manavgat": "Manavgat",
+      "izmir": "İzmir",
+      "canakkale": "Çanakkale",
+      "bolu": "Bolu"
+    }
   }
 }

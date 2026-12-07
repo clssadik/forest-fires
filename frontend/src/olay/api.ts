@@ -42,6 +42,38 @@ export interface HamOlay {
   yukseklik_m?: number
 }
 
+export interface CanliFirmsYangin {
+  enlem: number
+  boylam: number
+  tespit_sayisi: number
+  en_yuksek_frp: number
+  son_tespit_utc: string
+}
+
+export interface CanliFirmsYaniti {
+  guncelleme_utc: string
+  gun: number
+  uyari: string | null
+  yanginlar: CanliFirmsYangin[]
+}
+
+export interface CanliSimulasyonYaniti {
+  ad: string
+  baslik: string
+  konum: string
+  kalibre_bolge: boolean
+  uyari: string | null
+  guven_notu: string
+  sure_sn: number
+}
+
+export interface CanliSimulasyonIstegi {
+  enlem: number
+  boylam: number
+  saat: number
+  baslik?: string
+}
+
 export interface OlayBilgisi {
   ad: string
   baslik: string
@@ -49,6 +81,14 @@ export interface OlayBilgisi {
   tutusma_utc: string
   bitis_utc: string
   gercek_ha: number
+  canli?: {
+    kalibre_bolge: boolean
+    uyari: string | null
+    guven_notu: string
+    enlem: number
+    boylam: number
+    saat: number
+  } | null
   model: {
     ad: string
     aciklama: string
@@ -224,3 +264,27 @@ export async function olayRasterlari(ad: string): Promise<OlayRasterlari> {
     siddet: new Uint8Array(siddet),
   }
 }
+
+async function canliIste(yol: string, secenek?: RequestInit): Promise<Response> {
+  const yanit = await fetch(`/api/canli/${yol}`, secenek)
+  if (!yanit.ok) {
+    const govde = await yanit.json().catch(() => null)
+    const detay = typeof govde?.detail === 'string' ? govde.detail : null
+    throw new ApiHatasi(yanit.status, detay ?? yanit.statusText)
+  }
+  return yanit
+}
+
+/** Türkiye'deki son `gun` günlük aktif NASA FIRMS yangın kümeleri. */
+export const canliFirms = async (gun = 1): Promise<CanliFirmsYaniti> =>
+  (await canliIste(`firms?gun=${encodeURIComponent(gun)}`)).json()
+
+/** Seçilen nokta için canlı yayılım simülasyonu çalıştırır (~10 sn). */
+export const canliSimulasyonBaslat = async (istek: CanliSimulasyonIstegi): Promise<CanliSimulasyonYaniti> =>
+  (
+    await canliIste('simulasyon', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(istek),
+    })
+  ).json()

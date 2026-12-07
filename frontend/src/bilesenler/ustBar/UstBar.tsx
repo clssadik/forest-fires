@@ -5,6 +5,7 @@ import { anahtarEtkin, HARITA_ANAHTARLARI, type HaritaAnahtari, useKatmanlar } f
 import { useOlay } from '../../durum/olay'
 import { useZaman } from '../../durum/zaman'
 import * as api from '../../olay/api'
+import { CanliSimulasyon } from '../solMenu/CanliSimulasyon'
 
 function KatmanIkonu({ children }: { children: ReactNode }) {
   return (
@@ -84,12 +85,15 @@ export function UstBar() {
   }, [acik, liste])
 
   const tarihVar = bitis > baslangic
-  const bitisDice = veri?.bilgi.model.bitis_dice ?? null
+  const canli = veri?.bilgi.canli ?? null
+  const bitisDice = canli ? null : (veri?.bilgi.model.bitis_dice ?? null)
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-3 bg-zemin px-4">
       <div className="flex min-w-0 items-center gap-3">
         <h1 className="shrink-0 text-[16px] font-bold tracking-[0.16em] text-metin">{t('uygulama.logo')}</h1>
+        <span aria-hidden className="h-3.5 w-px shrink-0 bg-white/[0.12]" />
+        <CanliSimulasyon gorunum="ustBar" />
         {veri && (
           <>
             <span aria-hidden className="h-3.5 w-px shrink-0 bg-white/[0.12]" />
@@ -182,8 +186,21 @@ export function UstBar() {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-4">
-        {veri && (tarihVar || bitisDice !== null) && (
+        {veri && (tarihVar || bitisDice !== null || canli) && (
           <div className="hidden items-center gap-2.5 text-[11.5px] text-soluk tabular-nums lg:flex">
+            {canli && (
+              <span
+                title={canli.uyari ?? canli.guven_notu}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium ring-1 ${
+                  canli.uyari
+                    ? 'bg-sari/12 text-sari ring-sari/25'
+                    : 'bg-ates/12 text-ates-acik ring-ates/25'
+                }`}
+              >
+                <span aria-hidden className={`size-1.5 rounded-full ${canli.uyari ? 'bg-sari' : 'bg-ates'}`} />
+                {t('canli.rozet', { saat: canli.saat })}
+              </span>
+            )}
             {tarihVar && (
               <span>
                 {gunAy(baslangic)} – {gunAy(bitis)}

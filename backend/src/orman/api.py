@@ -16,6 +16,7 @@ Uç noktalar (`{ad}` = senaryo adı, ör. `manavgat_2021`):
 
 import json
 import math
+import re
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -28,6 +29,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel
 
 from orman import __version__
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
@@ -37,6 +39,18 @@ from orman.statik import statik_bagla
 
 _YOK = np.iinfo(np.uint16).max
 _ONBELLEK_SURUM = 2
+_CANLI_AD_RE = re.compile(r"^canli_[0-9_]+s$")
+
+
+class CanliSimulasyonIstegi(BaseModel):
+    enlem: float
+    boylam: float
+    saat: int = 24
+    baslik: str | None = None
+
+
+def _canli_mi(ad: str) -> bool:
+    return bool(_CANLI_AD_RE.match(ad))
 
 
 @dataclass
@@ -143,7 +157,11 @@ SAHNE_DOSYALARI = (
 
 @app.get("/api/yanginlar/{ad}/sahne/{dosya}")
 def sahne_dosyasi(ad: str, dosya: str) -> FileResponse:
-    _senaryo(ad)
+    if _canli_mi(ad):
+        if not (_web_dizini(ad) / "bilgi.json").is_file():
+            raise HTTPException(404, f"Canlı simülasyon bulunamadı: {ad}")
+    else:
+        _senaryo(ad)
     yol = ISLENMIS_VERI_DIZINI / ad / dosya
     if dosya not in SAHNE_DOSYALARI or not yol.exists():
         raise HTTPException(404, f"Sahne dosyası yok: {dosya}")
@@ -347,11 +365,63 @@ def _guncel_olay_paketi(ad: str):
     return _olay_paketi(ad, surum)
 
 
+def _canli_olay_paketi(ad: str) -> _OlayPaketi:
+    d = _web_dizini(ad)
+    bilgi_yol = d / "bilgi.json"
+    bantlar_yol = d / "bantlar.npz"
+    if not (bilgi_yol.is_file() and bantlar_yol.is_file()):
+        raise HTTPException(404, f"Canlı simülasyon bulunamadı: {ad}")
+    bilgi = json.loads(bilgi_yol.read_text(encoding="utf-8"))
+    with np.load(bantlar_yol) as arsiv:
+        bantlar = {b: np.array(arsiv[b]) for b in OLAY_BANTLARI}
+    return _OlayPaketi(bilgi=bilgi, bantlar=bantlar)
+
+
+@app.get("/api/canli/firms")
+def canli_firms(gun: int = 1) -> dict:
+    from orman.veri import firms
+
+    gun_sinirli = max(1, min(2, gun))
+    guncelleme_utc = datetime.now(UTC).isoformat(timespec="seconds")
+    try:
+        aktif_yanginlar = firms.canli_tespitler(gun=gun_sinirli)
+        uyari = None
+    except (RuntimeError, ValueError, OSError) as hata:
+        aktif_yanginlar = []
+        uyari = str(hata)
+    return {
+        "guncelleme_utc": guncelleme_utc,
+        "gun": gun_sinirli,
+        "uyari": uyari,
+        "yanginlar": aktif_yanginlar,
+    }
+
+
+@app.post("/api/canli/simulasyon")
+def canli_simulasyon(istek: CanliSimulasyonIstegi) -> dict:
+    from orman.canli import canli_simulasyon_calistir
+
+    if not _simulasyon_kilidi.acquire(blocking=False):
+        raise HTTPException(409, "Bir simülasyon zaten çalışıyor.")
+    try:
+        return canli_simulasyon_calistir(
+            enlem=istek.enlem,
+            boylam=istek.boylam,
+            saat=istek.saat,
+            baslik=istek.baslik,
+        )
+    except ValueError as hata:
+        raise HTTPException(400, str(hata)) from hata
+    finally:
+        _simulasyon_kilidi.release()
+
+
 @app.get("/api/yanginlar/{ad}/olay")
 def olay_bilgisi(ad: str) -> dict:
+    paket = _canli_olay_paketi(ad) if _canli_mi(ad) else _guncel_olay_paketi(ad)
     yol = ISLENMIS_VERI_DIZINI / ad / "sahne.json"
     sahne = json.loads(yol.read_text()) if yol.exists() else None
-    return _guncel_olay_paketi(ad).bilgi | {"sahne": sahne}
+    return paket.bilgi | {"sahne": sahne}
 
 
 @app.get("/api/yanginlar/{ad}/olay/{bant}")
@@ -359,7 +429,8 @@ def olay_bandi(ad: str, bant: str) -> Response:
     """Kaba ızgarada ham dizi (satır sırasıyla, küçük-sonlu). Boyut: `/olay` → `izgara`."""
     if bant not in OLAY_BANTLARI:
         raise HTTPException(404, f"Bilinmeyen bant: {bant}")
-    veri = _guncel_olay_paketi(ad).bantlar[bant]
+    paket = _canli_olay_paketi(ad) if _canli_mi(ad) else _guncel_olay_paketi(ad)
+    veri = paket.bantlar[bant]
     if bant in ("model_toa", "firms_toa"):
         veri = _dakika_kodla(veri)
     elif bant in ("gercek", "olasilik", "siddet"):

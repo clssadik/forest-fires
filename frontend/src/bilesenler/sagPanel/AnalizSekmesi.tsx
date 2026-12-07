@@ -16,10 +16,11 @@ const GRILER = ['#e8e8e8', '#8f8f8f', '#525252'] as const
  */
 export function AnalizSekmesi({ veri }: { veri: OlayVerisi }) {
   const m = veri.bilgi.model
+  const gercekVar = veri.bilgi.gercek_ha > 0 && !veri.bilgi.canli
   return (
     <>
       <Bitis veri={veri} />
-      <HataDagilimi m={m} />
+      {gercekVar && <HataDagilimi m={m} />}
       {m.zaman && <ZamanFarki zaman={m.zaman} />}
       <Veriler veri={veri} />
     </>
@@ -46,16 +47,18 @@ const Not = ({ children }: { children: ReactNode }) => (
 function Bitis({ veri }: { veri: OlayVerisi }) {
   const { t } = useTranslation()
   const b = veri.bilgi.model.bitis
+  const modelHa = b?.model_ha ?? veri.bilgi.seriler.model_ha.at(-1) ?? null
+  const gercekVar = veri.bilgi.gercek_ha > 0 && !veri.bilgi.canli
   const hektar = (deger: number) => t('sagPanel.analiz.hektar', { deger: sayi(deger) })
   return (
     <Bolum baslik={t('sagPanel.analiz.bitisBaslik')}>
       <Satirlar>
-        {b && <Satir ad={t('sagPanel.analiz.model')} deger={hektar(b.model_ha)} />}
-        <Satir ad={t('sagPanel.analiz.gercek')} deger={hektar(veri.bilgi.gercek_ha)} />
-        {b && (
+        {modelHa !== null && <Satir ad={t('sagPanel.analiz.model')} deger={hektar(modelHa)} />}
+        {gercekVar && <Satir ad={t('sagPanel.analiz.gercek')} deger={hektar(veri.bilgi.gercek_ha)} />}
+        {gercekVar && modelHa !== null && (
           <Satir
             ad={t('sagPanel.analiz.oran')}
-            deger={t('sagPanel.analiz.oranDeger', { deger: sayi(b.model_ha / veri.bilgi.gercek_ha, 1) })}
+            deger={t('sagPanel.analiz.oranDeger', { deger: sayi(modelHa / veri.bilgi.gercek_ha, 1) })}
           />
         )}
       </Satirlar>

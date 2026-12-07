@@ -34,6 +34,26 @@ export function Harita() {
             className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-black/40 via-black/15 to-transparent"
           />
           <Pusula />
+          {veri.bilgi.canli && (
+            <div
+              title={veri.bilgi.canli.uyari ?? veri.bilgi.canli.guven_notu}
+              className="pointer-events-auto absolute top-4 left-16 z-30 flex items-center gap-2 rounded-full bg-panel/80 px-3 py-1.5 text-[12px] font-medium text-metin shadow-[0_8px_24px_rgba(0,0,0,0.4)] ring-1 ring-white/[0.10] backdrop-blur-xl select-none"
+            >
+              <span aria-hidden className="relative flex size-2 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ates opacity-70" />
+                <span className="relative inline-flex size-2 rounded-full bg-ates" />
+              </span>
+              <span className="tabular-nums">{t('canli.rozet', { saat: veri.bilgi.canli.saat })}</span>
+              {veri.bilgi.canli.uyari && (
+                <span
+                  title={veri.bilgi.canli.uyari}
+                  className="max-w-[220px] truncate rounded-full bg-sari/15 px-2 py-0.5 text-[11px] text-sari ring-1 ring-sari/25"
+                >
+                  {veri.bilgi.canli.uyari}
+                </span>
+              )}
+            </div>
+          )}
           <Saat veri={veri} />
           <RadarBilgisi />
           <ModLejanti veri={veri} />

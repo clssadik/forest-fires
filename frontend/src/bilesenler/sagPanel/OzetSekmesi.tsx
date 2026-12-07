@@ -47,7 +47,35 @@ function Dogruluk({ veri }: { veri: OlayVerisi }) {
   // Sekme kapanınca haritadaki açıklama asılı kalmasın.
   useEffect(() => () => radarEkseniAyarla(null), [radarEkseniAyarla])
   const m = veri.bilgi.model
-  if (m.bitis_dice === null || !m.bitis) return null
+  const canli = veri.bilgi.canli
+  if (canli) {
+    return (
+      <section className="shrink-0 border-t border-white/[0.05] px-5 py-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[13.5px] leading-[18px] font-semibold">{t('canli.ozetBaslik')}</h2>
+          <span className="rounded-full bg-ates/15 px-2 py-0.5 text-[11px] font-medium text-ates-acik tabular-nums">
+            {t('canli.saatKisaltma', { saat: canli.saat })}
+          </span>
+        </div>
+        <div className="mt-2.5 flex items-center gap-1.5 text-[12px] leading-4">
+          <span
+            aria-hidden
+            className={`size-1.5 shrink-0 rounded-full ${canli.kalibre_bolge ? 'bg-yesil' : 'bg-sari'}`}
+          />
+          <span className={canli.kalibre_bolge ? 'text-yesil' : 'text-sari'}>
+            {canli.kalibre_bolge ? t('canli.kalibreBolge') : t('canli.kalibrasyonDisi')}
+          </span>
+        </div>
+        {canli.uyari && (
+          <p className="mt-2 rounded-xl bg-sari/10 px-3 py-2 text-[11.5px] leading-4 text-sari ring-1 ring-sari/20">
+            {canli.uyari}
+          </p>
+        )}
+        {canli.guven_notu && <p className="mt-2.5 text-[11.5px] leading-[17px] text-soluk">{canli.guven_notu}</p>}
+      </section>
+    )
+  }
+  if (m.bitis_dice === null || !m.bitis || veri.bilgi.gercek_ha <= 0) return null
   const eksenler = [
     { ad: 'sorensen', oran: m.bitis_dice },
     { ad: 'yakalama', oran: m.bitis.duyarlilik },

@@ -173,3 +173,14 @@ export function IkonKapat(p: IkonOzellik) {
     </Ikon>
   )
 }
+
+export function IkonRadar(p: IkonOzellik) {
+  return (
+    <Ikon {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <path d="M12 12 18.4 5.6" />
+    </Ikon>
+  )
+}
