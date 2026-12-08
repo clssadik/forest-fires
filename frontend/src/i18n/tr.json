@@ -201,50 +201,75 @@
   "giris": {
     "hero": {
       "rozet": "Orman Yangını Yayılım Modelleme",
-      "baslik": "Yangının yönünü ve hızını arazi üzerinde önceden görün",
-      "aciklama": "Uydu tespitlerini, gerçek arazi eğimini, bitki örtüsünü ve saatlik rüzgâr verisini birleştirerek orman yangınlarının yayılımını 3B haritada canlandıran karar destek sistemi.",
+      "baslikUst": "Yangının yönünü",
+      "baslikAlt": "arazi üzerinde önceden görün",
+      "aciklama": "Uydu tespitlerini, gerçek arazi eğimini, bitki örtüsünü ve saatlik rüzgârı tek 3B haritada birleştiren yayılım karar destek sistemi.",
       "haritayiAc": "Haritayı aç",
       "modeliIncele": "Modeli incele",
-      "gorselEtiket": "Manavgat 2021 · 3B yayılım sahnesi"
+      "gorselEtiket": "Gece yangın hattı · Yayılım öngörüsü",
+      "istatistikler": {
+        "yangin": {
+          "deger": "10",
+          "etiket": "Gerçek yangın",
+          "alt": "Türkiye arşivi"
+        },
+        "veri": {
+          "deger": "4",
+          "etiket": "Açık veri kaynağı",
+          "alt": "Ortak coğrafi ızgara"
+        },
+        "etken": {
+          "deger": "6",
+          "etiket": "Fiziksel etken",
+          "alt": "Hücresel otomat"
+        }
+      }
+    },
+    "veriSeridi": {
+      "etiket": "Açık veri kaynakları"
     },
     "sorunYanit": {
       "etiket": "Sorun ve yanıt",
-      "baslik": "Yangın başladıktan sonra ilk kritik kararlar zamanla yarışır",
+      "manifestoAcik": "İlk kritik saatlerde",
+      "manifestoVurgu": "rüzgâr ve dik yamaçlar",
+      "manifestoDevam": "alevin yönünü dakikalar içinde değiştirir —",
+      "manifestoSoluk": "sistem uydu tespitini arazi, örtü ve saatlik havayla birleştirerek olası yayılımı 3B haritada görünür kılar.",
       "sorunBaslik": "Sahadaki belirsizlik",
-      "sorunMetin": "Rüzgârın yön değiştirdiği, dik yamaçların ve farklı bitki örtülerinin iç içe geçtiği arazilerde yangının hangi yöne hızlanacağını yalnızca harita üzerinde gözle kestirmek zordur.",
-      "yanitBaslik": "Veriye dayalı yayılım öngörüsü",
-      "yanitMetin": "Sistem, uydudan gelen başlangıç noktasını bölgenin yükselti, örtü ve saatlik hava koşullarıyla birleştirir; yangının olası yayılma zamanını ve risk bandını 3B arazi üzerinde görünür kılar.",
+      "sorunMetin": "Değişken rüzgâr, engebeli topografya ve farklı yakıt türleri bir araya geldiğinde yangının hangi sırta tırmanacağını gözle kestirmek zordur.",
+      "yanitBaslik": "Veriye dayalı 3B öngörü",
+      "yanitMetin": "Uydu başlangıç noktası; yükselti, bitki örtüsü ve saatlik hava alanıyla birleşir, varış zamanı ve olası yayılım bandı arazi üzerinde canlanır.",
+      "gorselEtiket": "Gece yayılım cephesi",
       "akis": {
-        "uydu": "Uydu",
-        "uyduAlt": "Aktif yangın tespiti",
-        "araziHava": "Arazi ve Hava",
-        "araziHavaAlt": "Eğim, örtü, rüzgâr ve nem",
-        "tahmin": "3B Tahmin",
-        "tahminAlt": "Varış zamanı ve güven bandı"
+        "uydu": "Uydu tespiti",
+        "uyduAlt": "İlk konum ve zaman",
+        "araziHava": "Arazi ve hava",
+        "araziHavaAlt": "Eğim, örtü, rüzgâr, nem",
+        "tahmin": "3B tahmin",
+        "tahminAlt": "Varış zamanı ve olasılık"
       }
     },
     "parcalar": {
       "etiket": "Sistem mimarisi",
-      "baslik": "Dört parçadan oluşan uçtan uca akış",
-      "aciklama": "Uydu algılamasından etkileşimli 3B haritaya kadar her katman aynı coğrafi ızgara üzerinde çalışır.",
+      "baslik": "Dört parça, tek coğrafi ızgara",
+      "aciklama": "Uydu algılamasından etkileşimli 3B sahneye kadar her katman aynı arazi modeli üzerinde çalışır.",
       "gelistiriliyor": "Geliştiriliyor",
       "incele": "İncele",
       "uydu": {
         "baslik": "Uydu tespiti",
         "alt": "NASA FIRMS",
-        "aciklama": "Yörüngedeki uydulardan gelen termal anomalilerle yangının başlangıç konumu ve ilk tespit zamanı belirlenir.",
+        "aciklama": "Yörüngedeki termal anomalilerle tutuşma konumu ve ilk tespit zamanı yakalanır.",
         "baglanti": "Canlı tespitleri gör"
       },
       "model": {
         "baslik": "Yayılım modeli",
         "alt": "Hücresel otomat",
-        "aciklama": "Rüzgâr, eğim, yakıt türü, eski yanık izi, yakıt nemi ve kıvılcım sıçramasını birleştirerek varış zamanı ve yanma olasılığı üretir.",
+        "aciklama": "Rüzgâr, eğim, yakıt, eski yanık izi, nem ve kıvılcım sıçramasıyla varış zamanı hesaplanır.",
         "baglanti": "Modeli incele"
       },
       "harita": {
         "baslik": "3B web haritası",
-        "alt": "Geçmiş olaylar ve canlı simülasyon",
-        "aciklama": "Geçmiş yangınları zaman kaydırıcısı ve uydu doğrulama katmanlarıyla inceleyin ya da Türkiye haritasında seçtiğiniz herhangi bir noktada anlık hava verisiyle canlı simülasyon çalıştırın.",
+        "alt": "Geçmiş ve canlı simülasyon",
+        "aciklama": "Geçmiş yangınları zaman kaydırıcısıyla izleyin ya da Türkiye'de seçtiğiniz noktada anlık havayla canlı simülasyon çalıştırın.",
         "gecmisBaglanti": "Geçmiş olaylar",
         "canliBaglanti": "Canlı simülasyon",
         "gorselEtiket": "Canlı simülasyon · Konum seçimi"
@@ -252,13 +277,13 @@
       "iha": {
         "baslik": "İHA keşif rotası",
         "alt": "Otonom izleme",
-        "aciklama": "Tahmin edilen aktif yangın cephesi ve belirsizliği yüksek sınır bölgeleri üzerinden öncelikli İHA tarama rotaları planlanır."
+        "aciklama": "Aktif yangın cephesi ve belirsizliği yüksek sınırlar için öncelikli keşif rotaları planlanır."
       }
     },
     "yanginlar": {
       "etiket": "Gerçek olay arşivi",
       "baslik": "10 gerçek yangın üzerinde incelendi",
-      "aciklama": "Türkiye'nin farklı bölgelerinde yaşanmış 10 gerçek yangının tamamı aynı modelle simüle edildi ve yangın sonrası Sentinel-2 yanık alanıyla karşılaştırıldı. Haritada bir nokta seçerek olay bilgilerini görebilir, 3B sahneyi doğrudan açabilirsiniz.",
+      "aciklama": "Türkiye'nin farklı bölgelerindeki 10 gerçek yangın aynı modelle simüle edildi ve Sentinel-2 yanık alanıyla karşılaştırıldı. Bir nokta seçip 3B sahneyi doğrudan açın.",
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "konum": "Konum",
       "tarih": "Tutuşma tarihi",
@@ -266,8 +291,9 @@
       "haritadaAc": "3B haritada aç"
     },
     "kapanis": {
+      "etiket": "Etkileşimli 3B sahne",
       "baslik": "Modeli gerçek arazide deneyimleyin",
-      "aciklama": "Geçmiş yangınların saat saat gelişimini 3B sahnede oynatın ya da güncel hava verisiyle yeni bir nokta için canlı öngörü oluşturun.",
+      "aciklama": "Geçmiş yangınların saat saat gelişimini 3B haritada oynatın ya da güncel hava verisiyle yeni bir nokta için canlı öngörü oluşturun.",
       "gecmisOlaylar": "Geçmiş olayları incele",
       "canliSimulasyon": "Canlı simülasyonu dene"
     },
@@ -276,6 +302,7 @@
       "kisiler": "Sadık Çil · Danışman: Prof. Dr. Hamza Erol",
       "veriBaslik": "Açık veri kaynakları",
       "veriKaynaklari": "NASA FIRMS · Copernicus DEM · ESA WorldCover · ERA5 / Open-Meteo · Sentinel-2",
+      "fotograflar": "Fotoğraflar: Pexels",
       "github": "GitHub deposu"
     }
   },
