@@ -193,8 +193,228 @@
     }
   },
   "sayfa": {
+    "giris": "Giriş",
+    "model": "Model",
     "gecmisOlaylar": "Geçmiş Olaylar",
     "canliSimulasyon": "Canlı Simülasyon"
+  },
+  "giris": {
+    "hero": {
+      "rozet": "Orman Yangını Yayılım Modelleme",
+      "baslik": "Yangının yönünü ve hızını arazi üzerinde önceden görün",
+      "aciklama": "Uydu tespitlerini, gerçek arazi eğimini, bitki örtüsünü ve saatlik rüzgâr verisini birleştirerek orman yangınlarının yayılımını 3B haritada canlandıran karar destek sistemi.",
+      "haritayiAc": "Haritayı aç",
+      "modeliIncele": "Modeli incele",
+      "gorselEtiket": "Manavgat 2021 · 3B yayılım sahnesi"
+    },
+    "sorunYanit": {
+      "etiket": "Sorun ve yanıt",
+      "baslik": "Yangın başladıktan sonra ilk kritik kararlar zamanla yarışır",
+      "sorunBaslik": "Sahadaki belirsizlik",
+      "sorunMetin": "Rüzgârın yön değiştirdiği, dik yamaçların ve farklı bitki örtülerinin iç içe geçtiği arazilerde yangının hangi yöne hızlanacağını yalnızca harita üzerinde gözle kestirmek zordur.",
+      "yanitBaslik": "Veriye dayalı yayılım öngörüsü",
+      "yanitMetin": "Sistem, uydudan gelen başlangıç noktasını bölgenin yükselti, örtü ve saatlik hava koşullarıyla birleştirir; yangının olası yayılma zamanını ve risk bandını 3B arazi üzerinde görünür kılar.",
+      "akis": {
+        "uydu": "Uydu",
+        "uyduAlt": "Aktif yangın tespiti",
+        "araziHava": "Arazi ve Hava",
+        "araziHavaAlt": "Eğim, örtü, rüzgâr ve nem",
+        "tahmin": "3B Tahmin",
+        "tahminAlt": "Varış zamanı ve güven bandı"
+      }
+    },
+    "parcalar": {
+      "etiket": "Sistem mimarisi",
+      "baslik": "Dört parçadan oluşan uçtan uca akış",
+      "aciklama": "Uydu algılamasından etkileşimli 3B haritaya kadar her katman aynı coğrafi ızgara üzerinde çalışır.",
+      "gelistiriliyor": "Geliştiriliyor",
+      "incele": "İncele",
+      "uydu": {
+        "baslik": "Uydu tespiti",
+        "alt": "NASA FIRMS",
+        "aciklama": "Yörüngedeki uydulardan gelen termal anomalilerle yangının başlangıç konumu ve ilk tespit zamanı belirlenir.",
+        "baglanti": "Canlı tespitleri gör"
+      },
+      "model": {
+        "baslik": "Yayılım modeli",
+        "alt": "Hücresel otomat",
+        "aciklama": "Rüzgâr, eğim, yakıt türü, eski yanık izi, yakıt nemi ve kıvılcım sıçramasını birleştirerek varış zamanı ve yanma olasılığı üretir.",
+        "baglanti": "Modeli incele"
+      },
+      "harita": {
+        "baslik": "3B web haritası",
+        "alt": "Geçmiş olaylar ve canlı simülasyon",
+        "aciklama": "Geçmiş yangınları zaman kaydırıcısı ve uydu doğrulama katmanlarıyla inceleyin ya da Türkiye haritasında seçtiğiniz herhangi bir noktada anlık hava verisiyle canlı simülasyon çalıştırın.",
+        "gecmisBaglanti": "Geçmiş olaylar",
+        "canliBaglanti": "Canlı simülasyon",
+        "gorselEtiket": "Canlı simülasyon · Konum seçimi"
+      },
+      "iha": {
+        "baslik": "İHA keşif rotası",
+        "alt": "Otonom izleme",
+        "aciklama": "Tahmin edilen aktif yangın cephesi ve belirsizliği yüksek sınır bölgeleri üzerinden öncelikli İHA tarama rotaları planlanır."
+      }
+    },
+    "yanginlar": {
+      "etiket": "Gerçek olay arşivi",
+      "baslik": "10 gerçek yangın üzerinde incelendi",
+      "aciklama": "Türkiye'nin farklı bölgelerinde yaşanmış 10 gerçek yangının tamamı aynı modelle simüle edildi ve yangın sonrası Sentinel-2 yanık alanıyla karşılaştırıldı. Haritada bir nokta seçerek olay bilgilerini görebilir, 3B sahneyi doğrudan açabilirsiniz.",
+      "haritaEtiket": "Türkiye · 10 gerçek yangın",
+      "konum": "Konum",
+      "tarih": "Tutuşma tarihi",
+      "dogrulamaNotu": "Sentinel-2 yanık alanıyla karşılaştırıldı",
+      "haritadaAc": "3B haritada aç"
+    },
+    "kapanis": {
+      "baslik": "Modeli gerçek arazide deneyimleyin",
+      "aciklama": "Geçmiş yangınların saat saat gelişimini 3B sahnede oynatın ya da güncel hava verisiyle yeni bir nokta için canlı öngörü oluşturun.",
+      "gecmisOlaylar": "Geçmiş olayları incele",
+      "canliSimulasyon": "Canlı simülasyonu dene"
+    },
+    "kunye": {
+      "proje": "Mersin Üniversitesi Bilgisayar Mühendisliği Bitirme Projesi",
+      "kisiler": "Sadık Çil · Danışman: Prof. Dr. Hamza Erol",
+      "veriBaslik": "Açık veri kaynakları",
+      "veriKaynaklari": "NASA FIRMS · Copernicus DEM · ESA WorldCover · ERA5 / Open-Meteo · Sentinel-2",
+      "github": "GitHub deposu"
+    }
+  },
+  "model": {
+    "acilis": {
+      "etiket": "Yayılım modeli",
+      "baslik": "Gerçek arazi ve saatlik hava verisiyle çalışan olasılıksal yayılım modeli",
+      "tekCumle": "Model, tutuşma noktasından başlayarak yangının arazi üzerinde hangi yöne ve hangi zaman sırasıyla ilerleyebileceğini hesaplar.",
+      "paragraf": "Bölgeye ait yükseklik, eğim, bitki örtüsü, eski yanık izleri ve saatlik hava koşulları ortak bir coğrafi ızgarada birleştirilir. Çoklu çalıştırmalarla yalnızca tek bir sınır çizgisi değil, her noktanın tahmini varış zamanı ve yanma olasılığı üretilir.",
+      "gorselEtiket": "Marmaris 2022 · Varış zamanı"
+    },
+    "ciktilar": {
+      "etiket": "Model çıktıları",
+      "baslik": "Tek bir simülasyondan üç temel görünüm",
+      "aciklama": "Aynı hesaplama çıktısı, zamanlamayı, belirsizliği ve geçmiş olaylarda uydu görüntüsüyle karşılaştırmayı birlikte sunar.",
+      "varis": {
+        "baslik": "Varış zamanı",
+        "aciklama": "Yangın cephesinin arazideki her noktaya tahmini olarak ne zaman ulaşacağını renk skalası ve eşzaman çizgileriyle gösterir.",
+        "etiket": "Marmaris 2022 · Varış zamanı"
+      },
+      "guven": {
+        "baslik": "Güven bandı ve olasılık",
+        "aciklama": "Farklı rastgele gerçekleşmelerin birleşimiyle hangi alanların yüksek olasılıkla etkileneceğini, hangi kenarların hava ve kıvılcım belirsizliği taşıdığını ayırır.",
+        "etiket": "Marmaris 2022 · Güven bandı"
+      },
+      "hata": {
+        "baslik": "Gerçekle karşılaştırma",
+        "aciklama": "Geçmiş yangınlarda modelin tahmin ettiği alan, yangın sonrası Sentinel-2 yanık alanıyla üst üste konarak örtüşen, fazla ve kaçırılan bölgeler incelenir.",
+        "etiket": "Marmaris 2022 · Sentinel-2 karşılaştırması"
+      }
+    },
+    "kullanim": {
+      "etiket": "Kullanım ve kapsam",
+      "baslik": "Ne işe yarar, hangi ortamlarda etkilidir?",
+      "alanlarBaslik": "Kullanım alanları",
+      "alanlar": {
+        "oncelik": {
+          "baslik": "Müdahale önceliği",
+          "aciklama": "Hızlı ilerleyen baş cephe ile yavaş kalan kanatları ayırarak ekiplerin hangi hatta yoğunlaşacağını görünür kılar."
+        },
+        "yerlesim": {
+          "baslik": "Tehlikedeki yerleşim ve yollar",
+          "aciklama": "Yangının ilerleme ekseninde kalan köy, yerleşim sınırı ve ulaşım koridorlarını önceden işaretlemeye yardımcı olur."
+        },
+        "tahliye": {
+          "baslik": "Tahliye zamanlaması",
+          "aciklama": "Varış zamanı katmanı sayesinde risk altındaki bölgeler için öncelik sırası ve zaman penceresi değerlendirilir."
+        },
+        "gecmis": {
+          "baslik": "Geçmiş olay analizi",
+          "aciklama": "10 gerçek yangında rüzgâr dönüşlerinin, eğimin ve eski yanık izlerinin yayılıma etkisini 3B sahnede geriye dönük inceleyin.",
+          "baglanti": "Geçmiş olayları aç"
+        },
+        "canli": {
+          "baslik": "Anlık hava ile canlı öngörü",
+          "aciklama": "Türkiye haritasında seçilen bir nokta için güncel rüzgâr, sıcaklık ve nem tahminiyle kısa vadeli yayılım senaryosu üretir.",
+          "baglanti": "Canlı simülasyona git"
+        },
+        "iha": {
+          "baslik": "İHA keşif planlaması",
+          "aciklama": "Aktif cephe ve belirsizlik bandı boyunca otonom hava aracı gözlem rotalarının oluşturulması üzerinde çalışılıyor."
+        }
+      },
+      "ortamBaslik": "Etkili olduğu ortamlar",
+      "ortamAciklama": "Model, Akdeniz ve Ege kuşağının karakteristik bitki örtüsü ve yaz koşulları göz önünde bulundurularak kurgulandı.",
+      "ortamMaddeleri": [
+        "Akdeniz ve Ege'nin kızılçam ormanları ve yoğun makilik alanları",
+        "Belirgin rüzgâr yönü altında hızla genişleyen orta ve büyük yangınlar",
+        "Eğim, sırt ve vadi geçişlerinin yayılım yönünü belirlediği engebeli araziler"
+      ]
+    },
+    "fuzyon": {
+      "etiket": "Veri füzyonu",
+      "baslik": "Dört açık veri katmanı ortak bir ızgarada birleşir",
+      "aciklama": "Her veri kaynağı kendi ham çözünürlüğünden aynı coğrafi ızgaraya yansıtılır; böylece her hücre aynı anda yükseltisini, yakıt sınıfını, hava koşullarını ve yanık geçmişini taşır.",
+      "gorselEtiket": "Manavgat 2021 · Bitki örtüsü",
+      "diyagramBaslik": "Ortak coğrafi ızgara",
+      "katmanlar": {
+        "dem": {
+          "ad": "Copernicus DEM",
+          "rol": "Yükseklik, eğim ve bakı"
+        },
+        "ortu": {
+          "ad": "ESA WorldCover",
+          "rol": "Orman, maki, kuru ot, tarım ve yanmaz alanlar"
+        },
+        "hava": {
+          "ad": "Saatlik hava (ERA5 / Open-Meteo)",
+          "rol": "Zamanla değişen rüzgâr yönü, hızı, sıcaklık ve nem"
+        },
+        "sentinel": {
+          "ad": "Sentinel-2",
+          "rol": "Yangın öncesi eski yanık izi ve sonrası doğrulama"
+        }
+      }
+    },
+    "fizik": {
+      "etiket": "Kavramsal çalışma prensibi",
+      "baslik": "Yangın hücreden hücreye nasıl ilerler?",
+      "aciklama": "Modelin davranışını belirleyen altı fiziksel ve çevresel etkeni seçerek inceleyin.",
+      "sekmeler": {
+        "yayilma": {
+          "ad": "Komşuya yayılma",
+          "baslik": "Hücreden komşu hücrelere geçiş",
+          "aciklama": "Harita yanabilir ve yanmaz hücrelerden oluşan bir ızgaradır. Tutuşan her hücre, aktif kaldığı süre içinde çevresindeki yanabilir komşularını tutuşturmaya çalışır; bir hücrenin ilk tutuştuğu an onun varış zamanıdır."
+        },
+        "ruzgar": {
+          "ad": "Rüzgâr",
+          "baslik": "Rüzgâr yönünde hızlanan, ters yönde yavaşlayan cephe",
+          "aciklama": "Saatlik hava alanından okunan rüzgâr yönü ve şiddeti her geçişi doğrudan etkiler. Alev rüzgârın estiği yönde hızla uzarken rüzgârın tersine doğru belirgin biçimde yavaşlar; bu nedenle yayılım simetrik bir daire yerine rüzgâr ekseninde uzayan bir biçim alır."
+        },
+        "egim": {
+          "ad": "Eğim",
+          "baslik": "Yokuş yukarı tırmanırken artan yayılma hızı",
+          "aciklama": "Yükseklik modelinden her komşu geçişi için arazi eğimi hesaplanır. Yokuş yukarı ilerleyen ateş üstteki bitki örtüsünü önceden ısıtıp kuruttuğu için hızlanır; yokuş aşağı inerken yayılma hızı düşer."
+        },
+        "yakit": {
+          "ad": "Yakıt ve eski yanık izi",
+          "baslik": "Bitki örtüsüne ve geçmiş yangınlara göre değişen yoğunluk",
+          "aciklama": "Kızılçam ormanı, maki, kuru yaz otu ve tarım alanları farklı yayılma hızlarına sahiptir; su, kaya ve yerleşim gibi yüzeyler yanmaz kabul edilir. Yangın öncesi Sentinel-2 görüntüsünde yakıtı azalmış eski yanık izleri saptandığında, o bölgedeki yayılma doğal olarak yavaşlar."
+        },
+        "nem": {
+          "ad": "Nem ve söndürme",
+          "baslik": "Yakıt nemi sönümü ve yavaş kenarların tutulması",
+          "aciklama": "Sıcaklık ve bağıl nemden ölü ince yakıtın nemi hesaplanır; yakıt nemlendikçe yayılma yavaşlar ve nem eşiğinin üstünde durur. İlerleyen saatlerde yavaş ilerleyen yan kenarlar ve nemli gece geçişleri yumuşak bir olasılıkla söndürme tarafından tutulurken, hızlı baş cephe ilerlemesini sürdürür."
+        },
+        "kivilcim": {
+          "ad": "Kıvılcım sıçraması",
+          "baslik": "Güçlü rüzgârla cephe önüne taşınan yeni odaklar",
+          "aciklama": "Rüzgâr güçlendiğinde yanan orman hücreleri, rüzgâr yönünde ilerideki yanabilir alanlara kıvılcım fırlatabilir. Ana cephenin önüne düşen bu kıvılcımlar yeni tutuşma noktaları başlatarak yangının dar engelleri aşmasına neden olur."
+        }
+      }
+    },
+    "kapanis": {
+      "baslik": "Tahminleri 3B arazi üzerinde görün",
+      "aciklama": "Gerçek yangınların 3B doğrulama sahnelerini açın ya da anlık hava verisiyle kendi canlı simülasyonunuzu başlatın.",
+      "sahne": "Modeli 3B sahnede gör",
+      "canli": "Canlı simülasyonu çalıştır"
+    }
   },
   "canli": {
     "dugme": "Canlı Simülasyon",

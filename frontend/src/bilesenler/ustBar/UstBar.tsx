@@ -54,7 +54,7 @@ const ANAHTAR_IKONLARI: Record<HaritaAnahtari, ReactNode> = {
   ),
 }
 
-/** Üst bar: logo, sayfa anahtarı (Geçmiş Olaylar / Canlı Simülasyon) ve etkin görünüme göre kontroller. */
+/** Üst bar: logo, sayfa anahtarı (Giriş / Model / Geçmiş Olaylar / Canlı Simülasyon) ve etkin görünüme göre kontroller. */
 export function UstBar() {
   const { t } = useTranslation()
   const sayfa = useSayfa((d) => d.sayfa)
@@ -98,21 +98,47 @@ export function UstBar() {
   const haritaKontrolleriGoster = sayfa === 'olay' || canliSonuc
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-3 bg-zemin px-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <h1 className="shrink-0 text-[16px] font-bold tracking-[0.16em] text-metin">{t('uygulama.logo')}</h1>
+    <header className="flex h-11 shrink-0 items-center gap-2 bg-zemin px-2.5 sm:gap-3 sm:px-4">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={() => sayfaSec('giris')}
+          className="shrink-0 rounded-md text-[15px] font-bold tracking-[0.16em] text-metin transition-opacity hover:opacity-85 sm:text-[16px]"
+        >
+          {t('uygulama.logo')}
+        </button>
         <span aria-hidden className="h-3.5 w-px shrink-0 bg-white/[0.12]" />
 
-        {/* Sayfa seçici: Geçmiş Olaylar | Canlı Simülasyon */}
+        {/* Sayfa seçici: Giriş | Model | Geçmiş Olaylar | Canlı Simülasyon */}
         <nav
           aria-label={t('ustBar.menu')}
           className="flex shrink-0 items-center gap-0.5 rounded-xl bg-white/[0.04] p-0.5 ring-1 ring-white/[0.07]"
         >
           <button
             type="button"
+            aria-current={sayfa === 'giris' ? 'page' : undefined}
+            onClick={() => sayfaSec('giris')}
+            className={`whitespace-nowrap rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors sm:px-2.5 sm:text-[12px] ${
+              sayfa === 'giris' ? 'bg-white/[0.12] text-metin' : 'text-soluk hover:text-metin'
+            }`}
+          >
+            {t('sayfa.giris')}
+          </button>
+          <button
+            type="button"
+            aria-current={sayfa === 'model' ? 'page' : undefined}
+            onClick={() => sayfaSec('model')}
+            className={`whitespace-nowrap rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors sm:px-2.5 sm:text-[12px] ${
+              sayfa === 'model' ? 'bg-white/[0.12] text-metin' : 'text-soluk hover:text-metin'
+            }`}
+          >
+            {t('sayfa.model')}
+          </button>
+          <button
+            type="button"
             aria-current={sayfa === 'olay' ? 'page' : undefined}
             onClick={() => sayfaSec('olay')}
-            className={`rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+            className={`whitespace-nowrap rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors sm:px-2.5 sm:text-[12px] ${
               sayfa === 'olay' ? 'bg-white/[0.12] text-metin' : 'text-soluk hover:text-metin'
             }`}
           >
@@ -122,11 +148,11 @@ export function UstBar() {
             type="button"
             aria-current={sayfa === 'canli' ? 'page' : undefined}
             onClick={() => sayfaSec('canli')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors sm:gap-1.5 sm:px-2.5 sm:text-[12px] ${
               sayfa === 'canli' ? 'bg-ates/20 text-ates-acik' : 'text-soluk hover:text-metin'
             }`}
           >
-            <IkonRadar boyut={13} className={sayfa === 'canli' ? 'text-ates-acik' : 'text-ates'} />
+            <IkonRadar boyut={13} className={`hidden sm:inline ${sayfa === 'canli' ? 'text-ates-acik' : 'text-ates'}`} />
             {t('sayfa.canliSimulasyon')}
           </button>
         </nav>
@@ -134,20 +160,20 @@ export function UstBar() {
         {/* Geçmiş Olaylar seçicisi */}
         {sayfa === 'olay' && veri && (
           <>
-            <span aria-hidden className="h-3.5 w-px shrink-0 bg-white/[0.12]" />
+            <span aria-hidden className="hidden h-3.5 w-px shrink-0 bg-white/[0.12] sm:inline-block" />
             <div ref={kap} className="relative min-w-0">
               <button
                 type="button"
                 aria-haspopup="dialog"
                 aria-expanded={acik}
                 onClick={() => setAcik((o) => !o)}
-                className={`flex max-w-full min-w-0 items-center gap-2 rounded-full px-3 py-1 transition-colors hover:bg-white/[0.06] ${
+                className={`flex max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors hover:bg-white/[0.06] sm:gap-2 sm:px-3 ${
                   acik ? 'bg-white/[0.06]' : ''
                 }`}
               >
-                <span className="truncate text-[13px] font-medium text-metin">{veri.bilgi.baslik}</span>
+                <span className="truncate text-[12.5px] font-medium text-metin sm:text-[13px]">{veri.bilgi.baslik}</span>
                 {veri.bilgi.konum && (
-                  <span className="hidden truncate text-[12px] text-soluk sm:inline">{veri.bilgi.konum}</span>
+                  <span className="hidden truncate text-[12px] text-soluk xl:inline">{veri.bilgi.konum}</span>
                 )}
                 <svg
                   aria-hidden

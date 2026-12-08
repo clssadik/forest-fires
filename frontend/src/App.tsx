@@ -1,6 +1,8 @@
 import { useEffect, type CSSProperties } from 'react'
 import { CanliSayfasi } from './bilesenler/canli/CanliSayfasi'
+import { GirisSayfasi } from './bilesenler/giris/GirisSayfasi'
 import { Harita } from './bilesenler/harita/Harita'
+import { ModelSayfasi } from './bilesenler/model/ModelSayfasi'
 import { CEKMECE_GENISLIGI, SagCekmece, SagRay } from './bilesenler/olay/SagRay'
 import { ZamanPaneli } from './bilesenler/olay/ZamanPaneli'
 import { UstBar } from './bilesenler/ustBar/UstBar'
@@ -9,7 +11,7 @@ import { useOlayDuzeni } from './durum/olayDuzeni'
 import { useSayfa } from './durum/sayfa'
 import { useOynatici } from './kancalar/useOynatici'
 
-/** Ana ekran: üst bar + Geçmiş Olaylar / Canlı Simülasyon sayfaları. */
+/** Ana ekran: üst bar + Giriş, Model, Geçmiş Olaylar ve Canlı Simülasyon sayfaları. */
 function App() {
   useOynatici()
   const veri = useOlay((d) => d.veri)
@@ -22,6 +24,16 @@ function App() {
     if (durum.sayfa === 'olay') {
       void useOlay.getState().yukle(durum.sonGecmisAd)
     }
+
+    const esitle = () => {
+      useSayfa.getState().hashdenEsitle(window.location.hash)
+    }
+    window.addEventListener('hashchange', esitle)
+    window.addEventListener('popstate', esitle)
+    return () => {
+      window.removeEventListener('hashchange', esitle)
+      window.removeEventListener('popstate', esitle)
+    }
   }, [])
 
   const canliSecimAcik = sayfa === 'canli' && canliGorunum === 'secim'
@@ -29,7 +41,15 @@ function App() {
   return (
     <div className="flex h-full flex-col bg-zemin">
       <UstBar />
-      {canliSecimAcik ? (
+      {sayfa === 'giris' ? (
+        <div key="giris" className="min-h-0 flex-1 overflow-y-auto">
+          <GirisSayfasi />
+        </div>
+      ) : sayfa === 'model' ? (
+        <div key="model" className="min-h-0 flex-1 overflow-y-auto">
+          <ModelSayfasi />
+        </div>
+      ) : canliSecimAcik ? (
         <CanliSayfasi />
       ) : (
         <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
