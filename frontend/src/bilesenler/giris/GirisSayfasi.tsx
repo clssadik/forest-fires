@@ -187,7 +187,7 @@ export function GirisSayfasi() {
             className="absolute inset-0 block h-full w-full object-cover"
           />
           <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-black to-transparent lg:h-28" />
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-black to-transparent lg:h-32" />
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black via-black/75 to-transparent lg:h-52" />
           <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 hidden w-[46%] bg-gradient-to-r from-black via-black/65 to-transparent lg:block" />
         </motion.div>
       </section>
@@ -200,7 +200,7 @@ export function GirisSayfasi() {
           transition={{ duration: azalt ? 0 : 0.6, delay: azalt ? 0 : 0.14, ease: GECIS }}
           className="relative px-6 py-8 sm:px-10 sm:py-10"
         >
-          <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d0d0f] to-[#030304] [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]" />
+          <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_55%_at_50%_50%,rgba(255,255,255,0.045),transparent_72%)]" />
           <div className="relative flex flex-col items-center gap-6 text-center">
             <p className="text-[11px] font-medium tracking-[0.28em] text-white/45 uppercase">
               {t('giris.veriSeridi.etiket')}
