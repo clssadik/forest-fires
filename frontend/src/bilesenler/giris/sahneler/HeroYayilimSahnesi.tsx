@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
  * Prosedürel sırt/vadi arazisi; eğim + rüzgâr + yakıtla anizotrop Dijkstra varış
  * zamanı (TOA). Her kare gri kartografik dille çizilir (eş yükselti eğrileri, taralı
  * yanık alan, cephe çizgisi, rüzgâr okları, duman, kıvılcım, sıçrama odakları),
- * sonra parlaklığına göre bir ASCII karakterine indirgenir. Gidip gelen bir
+ * sonra her hücre parlaklığıyla büyüyen keskin bir kareye indirgenir. Gidip gelen bir
  * sürgünün sağında aynı sahne termal ısı alanından (alev, soğuyan yanık, güneş
  * almış yamaç) mor demir paletiyle gösterilir.
  * 18 sn'lik döngü; sürgü ve rüzgâr okları döngüye kilitli, video dikişsiz döner.
@@ -794,8 +794,8 @@ function mulberry(tohum: number) {
 const DEMIR = (() => {
   const duraklar: [number, number, number, number][] = [
     [0, 0, 0, 10],
-    [0.16, 58, 26, 128],
-    [0.36, 150, 60, 200],
+    [0.16, 64, 54, 96],
+    [0.36, 158, 136, 196],
     [0.54, 205, 44, 78],
     [0.7, 244, 112, 26],
     [0.85, 255, 196, 66],
@@ -814,24 +814,19 @@ const DEMIR = (() => {
   return t
 })()
 
-/** Parlaklık sırasıyla ASCII karakterleri (ilki boşluk değil nokta: arazi hep görünür). */
-const HARFLER = '.:;+*xo%#@'
+const SEVIYE = 10
 
-/** Her karakterin CW × CH hücredeki kaplama maskesi (cihaz pikselinde, kenar yumuşatılmış). */
-function harfMaskeleri(CW: number, CH: number) {
-  const t = tuvalYap(CW, CH)
-  const c = t.getContext('2d', { willReadFrequently: true })!
-  c.font = `700 ${Math.round(CH * 0.92)}px Menlo, "SF Mono", ui-monospace, Consolas, monospace`
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  c.fillStyle = '#fff'
-  const maskeler: Float32Array[] = []
-  for (const h of HARFLER) {
-    c.clearRect(0, 0, CW, CH)
-    c.fillText(h, CW / 2, CH / 2 + CH * 0.04)
-    const v = c.getImageData(0, 0, CW, CH).data
-    const m = new Float32Array(CW * CH)
-    for (let i = 0; i < m.length; i++) m[i] = v[i * 4 + 3] / 255
+/**
+ * Kare nokta maskeleri: hücre ortasında, kenarları tam piksele oturan keskin kareler
+ * (yarım piksel kenar yumuşatması bulanık gösterir); kenar uzunluğu parlaklıkla büyür.
+ */
+function kareMaskeleri(P: number) {
+  const maskeler: Uint8Array[] = []
+  for (let l = 0; l < SEVIYE; l++) {
+    const a = Math.max(1, Math.min(P - 1, Math.round(P * (0.3 + (0.45 * l) / (SEVIYE - 1)))))
+    const b0 = Math.floor((P - a) / 2)
+    const m = new Uint8Array(P * P)
+    for (let y = b0; y < b0 + a; y++) for (let x = b0; x < b0 + a; x++) m[y * P + x] = 1
     maskeler.push(m)
   }
   return maskeler
@@ -883,7 +878,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       g.putImageData(gv, 0, 0)
     }
 
-    // Boyutlar: CW × CH cihaz pikselli karakter ızgarası; harita bunun üstünde ara çözünürlükte çizilir
+    // Boyutlar: CW × CW cihaz pikselli kare nokta ızgarası; harita bunun üstünde ara çözünürlükte çizilir
     let DG = 1
     let DY = 1
     let CW = 10
@@ -893,7 +888,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     let s = 1
     let ox = 0
     let oy = 0
-    let maskeler: Float32Array[] = []
+    let maskeler: Uint8Array[] = []
     let cikti: ImageData | null = null
     let hucreIndeks = new Int32Array(0)
     const harita = tuvalYap(1, 1)
@@ -906,7 +901,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     const kucukCtx = kucuk.getContext('2d', { willReadFrequently: true })!
 
     const katmanlariKur = () => {
-      const k = 1.1 // çizgi kalınlıkları karakter hücresine göre (hücre başına 2,5 harita pikseli)
+      const k = 1.1 // çizgi kalınlıkları nokta hücresine göre (hücre başına 2,5 harita pikseli)
 
       taban.width = HG
       taban.height = HY
@@ -971,13 +966,13 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       const dpr = kayitModu ? window.devicePixelRatio || 1 : Math.min(window.devicePixelRatio || 1, 2)
       DG = Math.max(1, Math.round(r.width * dpr))
       DY = Math.max(1, Math.round(r.height * dpr))
-      CW = Math.max(5, Math.round(5 * dpr))
-      CH = Math.max(8, Math.round(8 * dpr))
+      CW = Math.max(3, Math.round(3 * dpr))
+      CH = CW
       tuval.width = DG
       tuval.height = DY
       const CG = Math.ceil(DG / CW)
       const CY = Math.ceil(DY / CH)
-      // harita her karakter genişliğine 2,5 piksel düşecek çözünürlükte (eş yönlü) çizilir
+      // harita her nokta hücresine 2,5 piksel düşecek çözünürlükte (eş yönlü) çizilir
       const f = CW / 2.5
       HG = Math.round((CG * CW) / f)
       HY = Math.round((CY * CH) / f)
@@ -988,7 +983,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       s = Math.max(HG / AG, HY / AY)
       ox = (HG - AG * s) / 2
       oy = (HY - AY * s) / 2
-      maskeler = harfMaskeleri(CW, CH)
+      maskeler = kareMaskeleri(CW)
       cikti = ctx.createImageData(DG, DY)
       hucreIndeks = new Int32Array(CG * CY)
       for (let cy = 0; cy < CY; cy++) {
@@ -1495,7 +1490,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       o8.fill(0)
       for (let i = 3; i < o8.length; i += 4) o8[i] = 255
 
-      const ayir = Math.round(CG * (0.56 + 0.28 * Math.sin((an / DONGU_SN) * Math.PI * 2)))
+      const ayir = Math.round(CG * (0.58 + 0.14 * Math.sin((an / DONGU_SN) * Math.PI * 2)))
       for (let cy = 0; cy < CY; cy++) {
         for (let cx = 0; cx < CG; cx++) {
           const c = cy * CG + cx
@@ -1525,20 +1520,20 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
             r = DEMIR[k]
             g = DEMIR[k + 1]
             b = DEMIR[k + 2]
-            // soğuk zeminde karakter haritanın dokusundan seçilir; renk ise mor kalır
-            parlak = isi > 0.02 ? v : Math.min(1, 0.04 + 1.8 * L)
+            // soğuk zeminde nokta boyu haritanın dokusundan gelir; renk ise mor kalır
+            parlak = isi > 0.02 ? v : Math.min(1, 1.8 * L)
             if (isi <= 0.02) taban = 125
           } else {
-            // doygunluk artırılır: rölyef renkleri karakterlerde canlı kalsın
+            // doygunluk artırılır: turuncu noktalarda canlı kalsın
             const ort = (p[o] + p[o + 1] + p[o + 2]) / 3
             r = Math.max(0, ort + (p[o] - ort) * 2)
             g = Math.max(0, ort + (p[o + 1] - ort) * 2)
             b = Math.max(0, ort + (p[o + 2] - ort) * 2)
             parlak = Math.min(1, L * 1.8)
           }
-          // karakter parlaklıkla seçilir; renk doygun kalsın diye en parlak kanala göre açılır
-          if (parlak < 0.09) continue
-          const seviye = Math.min(HARFLER.length - 1, (Math.pow(parlak, 1.4) * 1.2 * HARFLER.length) | 0)
+          // kare boyu parlaklıkla seçilir; renk doygun kalsın diye en parlak kanala göre açılır
+          if (parlak < 0.1) continue
+          const seviye = Math.min(SEVIYE - 1, (Math.pow(parlak, 1.1) * 1.2 * SEVIYE) | 0)
           const m = maskeler[seviye]
           const en = Math.max(r, g, b, 1)
           const ac = Math.min(255, taban + 205 * Math.min(1, parlak * 1.15)) / en
@@ -1572,15 +1567,15 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       ctx.imageSmoothingEnabled = true
       ctx.imageSmoothingQuality = 'high'
       ctx.globalCompositeOperation = 'lighter'
-      ctx.globalAlpha = 0.2
-      ctx.drawImage(hale2, ox * sc, oy * sc, AG * s * sc, AY * s * sc)
       ctx.globalAlpha = 0.12
+      ctx.drawImage(hale2, ox * sc, oy * sc, AG * s * sc, AY * s * sc)
+      ctx.globalAlpha = 0.05
       ctx.drawImage(hale1, ox * sc, oy * sc, AG * s * sc, AY * s * sc)
       ctx.globalAlpha = 1
       ctx.globalCompositeOperation = 'source-over'
 
       // sürgü çizgisi
-      const sx = ayir * CW - 0.5
+      const sx = ayir * CW
       const gr = ctx.createLinearGradient(0, 0, 0, DY)
       gr.addColorStop(0, 'rgba(255,255,255,0)')
       gr.addColorStop(0.5, 'rgba(255,255,255,0.78)')
