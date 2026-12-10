@@ -207,17 +207,8 @@
       "haritayiAc": "10 Yangını 3D'de İzle",
       "canliCalistir": "Canlı Simülasyon Çalıştır",
       "modeliIncele": "Fizik Modelini İncele",
-      "gorselEtiket": "Topoğrafik ızgara · 30 m DEM",
       "sahne": {
-        "etiket": "Topoğrafik arazide canlı yangın yayılım simülasyonu"
-      },
-      "cerceveUstSol": "Topoğrafik ızgara · 30 m DEM",
-      "cerceveUstSag": "36.84°K 31.49°D · EPSG:32636",
-      "parametreler": {
-        "dem": "30 m DEM",
-        "ortu": "ESA WorldCover",
-        "ruzgar": "Saatlik Rüzgâr",
-        "dogrulama": "Sentinel-2 dNBR"
+        "etiket": "Noktalı topoğrafik haritada yangın yayılımı ve termal görünüm"
       },
       "istatistikler": {
         "yangin": {

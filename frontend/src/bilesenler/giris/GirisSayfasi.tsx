@@ -8,6 +8,14 @@ import { VitrinVideo } from './VitrinVideo'
 const GITHUB_ADRESI = 'https://github.com/clssadik/forest-fires'
 const GECIS = [0.22, 1, 0.36, 1] as const
 
+/** Hero videosunun küçük ekran kaydı: kutuyu kaplamak için 1300 cihaz pikselinden azı gerekiyorsa oynar. */
+const HERO_KUCUK = {
+  src: '/videolar/hero-yayilim-kucuk.mp4',
+  poster: '/videolar/hero-yayilim-kucuk.webp',
+  esik: 1300,
+  oran: 1.6,
+}
+
 const VERI_KAYNAKLARI = [
   { ad: 'NASA FIRMS', stil: 'font-semibold tracking-[0.14em]' },
   { ad: 'Copernicus DEM', stil: 'font-medium tracking-[0.01em]' },
@@ -125,79 +133,63 @@ export function GirisSayfasi() {
     <div className="flex flex-col overflow-x-clip bg-black text-white">
       <EditoryalUstBar />
 
-      {/* 1. Hero — sıkı oranlı 2 sütunlu sahne: solda net değer önerisi, sağda teknik çerçeveli topoğrafik maket */}
+      {/* 1. Hero: solda değer önerisi, sağda sayfa kenarına taşan noktalı termal harita videosu (çerçevesiz) */}
       <section className="relative overflow-hidden bg-black">
-        <div className="mx-auto flex w-full max-w-7xl flex-col px-5 pt-10 pb-8 sm:px-8 sm:pt-12 sm:pb-10 lg:pt-14 lg:pb-10">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
-            {/* Sol: Somut başlık, ne yapılabileceğini anlatan açıklama ve iki doğrudan eylem */}
-            <motion.div
-              initial={azalt ? false : { opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: azalt ? 0 : 0.6, ease: GECIS }}
-              className="max-w-xl"
-            >
-              <h1 className="font-baslik text-[32px] leading-[1.06] font-semibold tracking-[-0.02em] sm:text-[38px] lg:text-[40px] xl:text-[44px]">
-                <span className="block text-white">{t('giris.hero.baslikUst')}</span>
-                <span className="mt-0.5 block text-white/38">{t('giris.hero.baslikAlt')}</span>
-              </h1>
+        <div className="relative z-10 mx-auto flex w-full max-w-7xl px-5 pt-10 pb-6 sm:px-8 sm:pt-12 lg:min-h-[640px] lg:items-center lg:py-16">
+          <motion.div
+            initial={azalt ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: azalt ? 0 : 0.6, ease: GECIS }}
+            className="max-w-xl lg:max-w-[540px]"
+          >
+            <h1 className="font-baslik text-[32px] leading-[1.06] font-semibold tracking-[-0.02em] sm:text-[38px] lg:text-[40px] xl:text-[44px]">
+              <span className="block text-white">{t('giris.hero.baslikUst')}</span>
+              <span className="mt-0.5 block text-white/38">{t('giris.hero.baslikAlt')}</span>
+            </h1>
 
-              <p className="mt-5 max-w-lg text-[14.5px] leading-[1.75] text-white/60 sm:text-[15.5px]">
-                {t('giris.hero.aciklama')}
-              </p>
+            <p className="mt-5 max-w-lg text-[14.5px] leading-[1.75] text-white/60 sm:text-[15.5px]">
+              {t('giris.hero.aciklama')}
+            </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => sayfaSec('olay')}
-                  className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
-                >
-                  <span>{t('giris.hero.haritayiAc')}</span>
-                  <IkonOk className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sayfaSec('canli')}
-                  className="inline-flex items-center gap-2 border border-white/[0.18] px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-white/85 transition-colors hover:border-white/40 hover:text-white"
-                >
-                  <span>{t('giris.hero.canliCalistir')}</span>
-                </button>
-              </div>
-            </motion.div>
-
-            {/* Sağ: Boşlukta yüzmeyen, teknik telemetri çerçeveli topoğrafik maket */}
-            <motion.div
-              initial={azalt ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: azalt ? 0 : 0.7, delay: azalt ? 0 : 0.08, ease: GECIS }}
-              className="flex flex-col border border-white/[0.1] bg-[#040405]"
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-2.5 text-[10px] font-medium tracking-[0.18em] text-white/45 uppercase">
-                <span className="inline-flex items-center gap-2">
-                  <span aria-hidden className="size-1.5 bg-ates" />
-                  {t('giris.hero.cerceveUstSol')}
-                </span>
-                <span className="hidden text-white/35 sm:inline">{t('giris.hero.cerceveUstSag')}</span>
-              </div>
-
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-black">
-                <VitrinVideo
-                  src="/videolar/hero-yayilim.mp4"
-                  poster="/videolar/hero-yayilim.webp"
-                  etiket={t('giris.hero.sahne.etiket')}
-                  oncelikli
-                  className="absolute inset-0 block h-full w-full object-cover"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 divide-x divide-y divide-white/[0.08] border-t border-white/[0.08] text-center text-[10.5px] tracking-[0.04em] text-white/55 sm:grid-cols-4 sm:divide-y-0">
-                <div className="px-2 py-2.5">{t('giris.hero.parametreler.dem')}</div>
-                <div className="px-2 py-2.5">{t('giris.hero.parametreler.ortu')}</div>
-                <div className="px-2 py-2.5">{t('giris.hero.parametreler.ruzgar')}</div>
-                <div className="px-2 py-2.5">{t('giris.hero.parametreler.dogrulama')}</div>
-              </div>
-            </motion.div>
-          </div>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => sayfaSec('olay')}
+                className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
+              >
+                <span>{t('giris.hero.haritayiAc')}</span>
+                <IkonOk className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => sayfaSec('canli')}
+                className="inline-flex items-center gap-2 border border-white/[0.18] bg-black/40 px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/40 hover:text-white"
+              >
+                <span>{t('giris.hero.canliCalistir')}</span>
+              </button>
+            </div>
+          </motion.div>
         </div>
+
+        {/* Sağ: kenara taşan video; sol, üst ve alt kenarlar zemine erir */}
+        <motion.div
+          initial={azalt ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: azalt ? 0 : 1.1, delay: azalt ? 0 : 0.1, ease: GECIS }}
+          className="relative aspect-[16/10] w-full lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:w-[66%]"
+        >
+          <VitrinVideo
+            src="/videolar/hero-yayilim.mp4"
+            poster="/videolar/hero-yayilim.webp"
+            kucuk={HERO_KUCUK}
+            etiket={t('giris.hero.sahne.etiket')}
+            oncelikli
+            className="absolute inset-0 block h-full w-full object-cover"
+          />
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-black to-transparent lg:h-28" />
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-black to-transparent lg:h-32" />
+          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 hidden w-[46%] bg-gradient-to-r from-black via-black/65 to-transparent lg:block" />
+        </motion.div>
       </section>
 
       {/* 2. Açık veri kaynakları şeridi */}
