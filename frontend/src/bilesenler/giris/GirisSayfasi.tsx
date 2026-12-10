@@ -242,14 +242,14 @@ export function GirisSayfasi() {
 
       {/* 4. Editoryal Vitrin 01 — Yayılım Modeli ve 3 Aşamalı Veri Akışı */}
       <Bolum className="max-w-7xl border-t border-white/[0.08] py-12 sm:py-16">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_1.05fr] lg:items-stretch lg:gap-16">
           <div>
-            <h2 className="font-baslik text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] sm:text-[44px]">
-              <span className="text-white">{t('giris.vitrin.model.baslikAcik')} </span>
-              <span className="text-white/30">{t('giris.vitrin.model.baslikSoluk')}</span>
+            <h2 className="font-baslik text-[26px] leading-[1.12] font-semibold tracking-[-0.02em] sm:text-[30px] lg:text-[32px]">
+              <span className="block text-white">{t('giris.vitrin.model.baslikAcik')}</span>
+              <span className="block text-white/30">{t('giris.vitrin.model.baslikSoluk')}</span>
             </h2>
 
-            <p className="mt-6 max-w-lg text-[14.5px] leading-[1.75] text-white/55">
+            <p className="mt-5 max-w-lg text-[15px] leading-[1.75] text-white/75">
               {t('giris.parcalar.model.aciklama')}
             </p>
 
@@ -257,10 +257,10 @@ export function GirisSayfasi() {
             <div className="mt-8 divide-y divide-white/[0.08] border-y border-white/[0.08]">
               {akisAdimlari.map((adim) => (
                 <div key={adim.sira} className="grid grid-cols-[28px_1fr] gap-3 py-4">
-                  <span className="text-[11px] font-medium tracking-[0.14em] text-white/35">{adim.sira}</span>
+                  <span className="text-[12px] font-medium tracking-[0.14em] text-white/50">{adim.sira}</span>
                   <div>
-                    <p className="text-[13.5px] font-medium text-white/90">{adim.baslik}</p>
-                    <p className="mt-1 text-[12.5px] leading-relaxed text-white/50">{adim.alt}</p>
+                    <p className="text-[14px] font-medium text-white">{adim.baslik}</p>
+                    <p className="mt-1 text-[13.5px] leading-relaxed text-white/68">{adim.alt}</p>
                   </div>
                 </div>
               ))}
@@ -275,22 +275,15 @@ export function GirisSayfasi() {
                 <span>{t('giris.parcalar.model.baglanti')}</span>
                 <IkonOk className="size-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={() => sayfaSec('olay')}
-                className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/60 transition-colors hover:text-white"
-              >
-                <span>{t('giris.parcalar.harita.gecmisBaglanti')}</span>
-                <IkonOk className="size-3.5" />
-              </button>
             </div>
           </div>
 
-          <div className="relative aspect-[4/3] w-full overflow-hidden border border-white/[0.1] bg-black">
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-black lg:aspect-auto lg:h-full">
             <VitrinVideo
               src="/videolar/model-vitrin.mp4"
               poster="/videolar/model-vitrin.webp"
               etiket="Hücresel otomat olasılıksal yayılım modeli görselleştirmesi"
+              className="block h-full w-full object-cover"
             />
           </div>
         </div>
