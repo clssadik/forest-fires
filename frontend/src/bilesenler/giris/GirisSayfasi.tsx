@@ -303,24 +303,24 @@ export function GirisSayfasi() {
           </div>
 
           <div className="order-1 lg:order-2">
-            <h2 className="font-baslik text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] sm:text-[44px]">
+            <h2 className="font-baslik text-[26px] leading-[1.12] font-semibold tracking-[-0.02em] sm:text-[34px] lg:text-[36px]">
               <span className="text-white">{t('giris.vitrin.iha.baslikAcik')} </span>
               <span className="text-white/30">{t('giris.vitrin.iha.baslikSoluk')}</span>
             </h2>
 
             <div className="mt-6 space-y-5 border-t border-white/[0.08] pt-6">
               <div>
-                <p className="text-[13px] font-medium text-white/90">{t('giris.parcalar.uydu.baslik')}</p>
-                <p className="mt-1.5 text-[14px] leading-[1.7] text-white/55">{t('giris.parcalar.uydu.aciklama')}</p>
+                <p className="text-[14px] font-medium text-white">{t('giris.parcalar.uydu.baslik')}</p>
+                <p className="mt-1.5 text-[14.5px] leading-[1.75] text-white/75">{t('giris.parcalar.uydu.aciklama')}</p>
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <p className="text-[13px] font-medium text-white/90">{t('giris.parcalar.iha.baslik')}</p>
+                  <p className="text-[14px] font-medium text-white">{t('giris.parcalar.iha.baslik')}</p>
                   <span className="border border-sari/35 px-2 py-0.5 text-[10px] font-medium tracking-[0.12em] text-sari uppercase">
                     {t('giris.parcalar.gelistiriliyor')}
                   </span>
                 </div>
-                <p className="mt-1.5 text-[14px] leading-[1.7] text-white/55">{t('giris.parcalar.iha.aciklama')}</p>
+                <p className="mt-1.5 text-[14.5px] leading-[1.75] text-white/75">{t('giris.parcalar.iha.aciklama')}</p>
               </div>
             </div>
 

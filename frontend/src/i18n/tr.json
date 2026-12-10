@@ -269,7 +269,7 @@
       "uydu": {
         "baslik": "NASA FIRMS termal tespiti",
         "alt": "NASA FIRMS",
-        "aciklama": "VIIRS ve MODIS uydularından gelen sıcak nokta verileri simülasyonun başlangıç koordinatını ve saatini verir; canlı modda Türkiye genelindeki son tespitler doğrudan haritada seçilebilir.",
+        "aciklama": "VIIRS ve MODIS uydularından gelen sıcak nokta verileri simülasyonun başlangıç koordinatını ve saatini belirler. Canlı simülasyon modunda Türkiye genelindeki son tespitler doğrudan harita üzerinden seçilebilir.",
         "baglanti": "Canlı tespitleri gör"
       },
       "model": {
@@ -289,7 +289,7 @@
       "iha": {
         "baslik": "İHA keşif rotası optimizasyonu",
         "alt": "Otonom izleme",
-        "aciklama": "20 olasılıksal koşumun en çok ayrıştığı, yani yangın sınırının en belirsiz olduğu yüksek riskli cepheler için uçuş menzili kısıtlı keşif rotaları planlanır."
+        "aciklama": "20 olasılıksal simülasyonun en fazla ayrıştığı yüksek belirsizlikli cepheler belirlenir; uçuş menzili kısıtı altında en yüksek bilgi kazancını sağlayan keşif rotaları planlanır."
       }
     },
     "vitrin": {
@@ -305,8 +305,8 @@
       },
       "iha": {
         "indeks": "02 — UYDU TESPİTİ VE İHA KEŞFİ",
-        "baslikAcik": "Yörüngeden ilk kıvılcımı al,",
-        "baslikSoluk": "belirsiz cepheye rota çiz.",
+        "baslikAcik": "Aktif yangın uydu verisiyle tespit edilir,",
+        "baslikSoluk": "riskli cepheler için İHA keşif rotası planlanır.",
         "gorselAltyazi": "NASA FIRMS tespiti ve otonom keşif rotası"
       },
       "arsivIndeks": "03 — GERÇEK YANGIN ARŞİVİ"
