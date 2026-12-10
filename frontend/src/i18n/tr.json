@@ -242,10 +242,10 @@
     },
     "sorunYanit": {
       "etiket": "Sorun ve yanıt",
-      "manifestoAcik": "Rüzgâr, dik yamaç ve kuru yakıt yangının hızını ve yönünü saatler içinde kökten değiştirir;",
+      "manifestoAcik": "Bir orman yangını saat saat nereye yayılır?",
       "manifestoVurgu": "",
       "manifestoDevam": "",
-      "manifestoSoluk": "bu sistem o fiziği 30 metrelik gerçek arazide hücresel otomatla hesaplar ve her tahmini yangın sonrası Sentinel-2 uydu yanmış alanıyla yüzleştirir.",
+      "manifestoSoluk": "Gerçek arazi ve hava verisiyle tahmin eder, uyduyla doğrular.",
       "sorunBaslik": "Sahadaki belirsizlik",
       "sorunMetin": "Değişken rüzgâr, engebeli topografya ve farklı yakıt türleri bir araya geldiğinde yangının hangi sırta tırmanacağını gözle kestirmek zordur.",
       "yanitBaslik": "Veriye dayalı 3D öngörü",

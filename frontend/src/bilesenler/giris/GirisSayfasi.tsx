@@ -230,12 +230,12 @@ export function GirisSayfasi() {
         </motion.div>
       </div>
 
-      {/* 3. Dev iki tonlu editoryal manifesto */}
+      {/* 3. İki tonlu editoryal özet */}
       <Bolum className="max-w-7xl py-12 sm:py-16">
-        <div className="mx-auto max-w-5xl text-center">
-          <p className="font-baslik text-[24px] leading-[1.24] font-medium tracking-[-0.015em] sm:text-[36px] lg:text-[44px]">
-            <span className="text-white">{t('giris.sorunYanit.manifestoAcik')} </span>
-            <span className="text-white/38">{t('giris.sorunYanit.manifestoSoluk')}</span>
+        <div className="mx-auto max-w-4xl text-center">
+          <p className="font-baslik text-[24px] leading-[1.3] font-medium tracking-[-0.015em] sm:text-[32px] lg:text-[38px]">
+            <span className="block text-white">{t('giris.sorunYanit.manifestoAcik')}</span>
+            <span className="mt-1.5 block text-white/45">{t('giris.sorunYanit.manifestoSoluk')}</span>
           </p>
         </div>
       </Bolum>
