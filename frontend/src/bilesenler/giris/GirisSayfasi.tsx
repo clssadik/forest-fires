@@ -201,8 +201,6 @@ export function GirisSayfasi() {
           className="relative px-6 py-8 sm:px-10 sm:py-10"
         >
           <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d0d0f] to-[#030304] [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]" />
-          <span aria-hidden className="pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
-          <span aria-hidden className="pointer-events-none absolute bottom-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
           <div className="relative flex flex-col items-center gap-6 text-center">
             <p className="text-[11px] font-medium tracking-[0.28em] text-white/45 uppercase">
               {t('giris.veriSeridi.etiket')}
