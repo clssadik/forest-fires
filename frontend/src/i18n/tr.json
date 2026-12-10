@@ -243,12 +243,12 @@
       "yanitMetin": "Uydu başlangıç noktası; yükselti, bitki örtüsü ve saatlik hava alanıyla birleşir, varış zamanı ve olası yayılım bandı arazi üzerinde canlanır.",
       "gorselEtiket": "Gece yayılım cephesi",
       "akis": {
-        "uydu": "Başlangıç · NASA FIRMS",
-        "uyduAlt": "Yörüngedeki termal uydu tespitleriyle tutuşma konumu ve saati alınır.",
-        "araziHava": "Fizik · Arazi ve Hava",
-        "araziHavaAlt": "30 m Copernicus DEM, ESA WorldCover örtüsü ve saatlik rüzgâr-nem birleşir.",
-        "tahmin": "Çıktı · 3D Tahmin ve Doğrulama",
-        "tahminAlt": "Varış zamanı, olasılık haritası ve Sentinel-2 yanmış alan kıyaslaması oluşur."
+        "uydu": "Yangının başlangıcı",
+        "uyduAlt": "Uydu verisinden yangının başladığı konum ve saat alınır.",
+        "araziHava": "Arazi ve hava koşulları",
+        "araziHavaAlt": "Eğim, bitki örtüsü ve saatlik rüzgâr ile nem bilgileri birleştirilir.",
+        "tahmin": "Saat saat yayılım tahmini",
+        "tahminAlt": "Yangının her bölgeye varış saati ve yanma olasılığı haritada gösterilir."
       }
     },
     "parcalar": {
@@ -258,15 +258,15 @@
       "gelistiriliyor": "Geliştiriliyor",
       "incele": "İncele",
       "uydu": {
-        "baslik": "NASA FIRMS termal tespiti",
+        "baslik": "Uydudan anlık yangın tespiti",
         "alt": "NASA FIRMS",
-        "aciklama": "VIIRS ve MODIS uydularından gelen sıcak nokta verileri simülasyonun başlangıç koordinatını ve saatini belirler. Canlı simülasyon modunda Türkiye genelindeki son tespitler doğrudan harita üzerinden seçilebilir.",
+        "aciklama": "Uydular Türkiye genelindeki aktif ısı noktalarını düzenli olarak tespit eder. Canlı simülasyon modunda son tespitlerden birini doğrudan harita üzerinden seçip yayılım simülasyonunu başlatabilirsiniz.",
         "baglanti": "Canlı tespitleri gör"
       },
       "model": {
         "baslik": "Yayılım modeli",
         "alt": "Hücresel otomat",
-        "aciklama": "Tutuşma noktasından başlayarak eğim, yakıt sınıfı (orman, maki, kuru ot, tarım), eski yanık izi, saatlik rüzgâr, nem ve kıvılcım sıçraması birlikte hesaplanır. 20 bağımsız çalıştırmanın birleşimiyle yalnızca tek bir sınır değil, cephenin her noktaya varış saati ve olasılık bandı üretilir.",
+        "aciklama": "Yangının başladığı noktadan yola çıkarak arazi eğimini, bitki örtüsünü ve saatlik rüzgâr ile nem verilerini bir araya getiriyoruz. Simülasyonu 20 kez çalıştırıp alevin her bölgeye kaçıncı saatte ulaşabileceğini ve o alanın yanma olasılığını haritada gösteriyoruz.",
         "baglanti": "Fizik modelini incele"
       },
       "harita": {
@@ -278,9 +278,9 @@
         "gorselEtiket": "Canlı simülasyon · Konum seçimi"
       },
       "iha": {
-        "baslik": "İHA keşif rotası optimizasyonu",
+        "baslik": "İHA keşif rotası planlama",
         "alt": "Otonom izleme",
-        "aciklama": "20 olasılıksal simülasyonun en fazla ayrıştığı yüksek belirsizlikli cepheler belirlenir; uçuş menzili kısıtı altında en yüksek bilgi kazancını sağlayan keşif rotaları planlanır."
+        "aciklama": "Tahminin en belirsiz olduğu yangın cepheleri belirlenir ve uçuş menzili içinde kalan İHA keşif rotaları planlanır. Böylece ekipler en riskli bölgeleri öncelikli olarak yerinde inceleyebilir."
       }
     },
     "vitrin": {
@@ -290,32 +290,32 @@
       },
       "model": {
         "indeks": "01 — HÜCRESEL OTOMAT MODELİ",
-        "baslikAcik": "30 metrelik her hücrede",
-        "baslikSoluk": "varış zamanı ve yanma olasılığı.",
+        "baslikAcik": "Yangının nereye gideceğini",
+        "baslikSoluk": "saat saat haritada görün.",
         "gorselAltyazi": "30 m ızgarada 20× olasılıksal yayılım"
       },
       "iha": {
         "indeks": "02 — UYDU TESPİTİ VE İHA KEŞFİ",
-        "baslikAcik": "Aktif yangın uydu verisiyle tespit edilir,",
-        "baslikSoluk": "riskli cepheler için İHA keşif rotası planlanır.",
+        "baslikAcik": "Uydu yangını tespit eder,",
+        "baslikSoluk": "riskli cepheler için İHA rotası planlanır.",
         "gorselAltyazi": "NASA FIRMS tespiti ve otonom keşif rotası"
       },
       "arsivIndeks": "03 — GERÇEK YANGIN ARŞİVİ"
     },
     "yanginlar": {
       "etiket": "Gerçek yangın arşivi",
-      "baslik": "10 gerçek Türkiye yangınını 3D haritada kıyaslayın",
-      "aciklama": "2020–2024 arasında farklı iklim ve arazilerde yaşanan 10 büyük yangın aynı v1 modeliyle çalıştırıldı ve Sentinel-2 dNBR yanmış alanıyla ölçüldü. Haritadan bir yangın seçip 3D zaman kaydırıcısını ve hata katmanlarını açın.",
+      "baslik": "10 gerçek yangını 3D haritada inceleyin",
+      "aciklama": "Modeli 2020–2024 arasında Türkiye'de yaşanan 10 büyük orman yangınında test ettik ve tahminleri yangın sonrası uydu görüntülerindeki gerçek yanmış alanla karşılaştırdık. Haritadan bir yangın seçip 3D olarak saat saat inceleyebilirsiniz.",
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "konum": "Konum",
       "tarih": "Tutuşma tarihi",
-      "dogrulamaNotu": "Sentinel-2 dNBR yanmış alanıyla doğrulandı",
+      "dogrulamaNotu": "Gerçek uydu görüntüleriyle doğrulandı",
       "haritadaAc": "3D haritada aç"
     },
     "kapanis": {
       "etiket": "Hemen başla",
-      "baslik": "Geçmiş bir yangını izleyin ya da yeni bir nokta seçin",
-      "aciklama": "10 gerçek olayın saat saat yayılımını ve uydu doğrulamasını 3D sahnede inceleyin; isterseniz Türkiye haritasında istediğiniz koordinatta güncel hava verisiyle kendi simülasyonunuzu çalıştırın.",
+      "baslik": "Bir yangın seçin ya da yeni bir nokta belirleyin",
+      "aciklama": "Geçmiş 10 yangının saat saat nasıl yayıldığını 3D haritada görebilir ya da Türkiye'de seçtiğiniz herhangi bir nokta için güncel hava verisiyle canlı simülasyon başlatabilirsiniz.",
       "gecmisOlaylar": "10 Yangını 3D'de İzle",
       "canliSimulasyon": "Canlı Simülasyon Çalıştır"
     },
