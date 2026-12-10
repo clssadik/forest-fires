@@ -258,18 +258,22 @@ export function GirisSayfasi() {
         </div>
       </section>
 
-      {/* 3. Dev iki tonlu editoryal manifesto */}
-      <Bolum className="max-w-7xl py-24 sm:py-32">
-        <div className="mx-auto max-w-5xl text-center">
-          <p className="font-baslik text-[24px] leading-[1.24] font-medium tracking-[-0.015em] sm:text-[36px] lg:text-[44px]">
-            <span className="text-white">{t('giris.sorunYanit.manifestoAcik')} </span>
-            <span className="text-white/38">{t('giris.sorunYanit.manifestoSoluk')}</span>
+      {/* 3. Manifesto: veri şeridinin 6 sütunlu ızgarasına oturan sola hizalı iki tonlu cümle */}
+      <Bolum className="max-w-7xl">
+        <div className="grid grid-cols-1 gap-5 py-12 sm:py-16 lg:grid-cols-6 lg:gap-0">
+          <p className="flex items-center gap-2 text-[10px] font-medium tracking-[0.22em] text-white/35 uppercase lg:items-start lg:pt-3">
+            <span aria-hidden className="size-1.5 bg-ates" />
+            {t('giris.sorunYanit.etiket')}
+          </p>
+          <p className="font-baslik text-[26px] leading-[1.18] font-medium tracking-[-0.02em] sm:text-[34px] lg:col-span-5 lg:pl-6 lg:text-[40px]">
+            <span className="block text-white">{t('giris.sorunYanit.manifestoAcik')}</span>
+            <span className="block text-white/40">{t('giris.sorunYanit.manifestoSoluk')}</span>
           </p>
         </div>
       </Bolum>
 
       {/* 4. Editoryal Vitrin 01 — Yayılım Modeli ve 3 Aşamalı Veri Akışı */}
-      <Bolum className="max-w-7xl border-t border-white/[0.08] py-20 sm:py-28">
+      <Bolum className="max-w-7xl border-t border-white/[0.08] pt-14 pb-20 sm:pt-20 sm:pb-28">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
           <div>
             <h2 className="font-baslik text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] sm:text-[44px]">
