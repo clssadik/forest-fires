@@ -17,7 +17,8 @@ import { useEffect, useRef } from 'react'
 
 // ---------- Sabitler ----------
 
-const N = 40 // hücresel otomat ızgarası (N × N hücre, 30 m)
+const N = 64 // hücresel otomat ızgarası (N × N hücre)
+const OLC = N / 40 // hücre biriminde verilen ölçüler 40'lık ızgaraya göre yazıldı
 const V = N + 1 // köşe sayısı
 const M = N * N
 const K = 20 // topluluk koşu sayısı
@@ -28,11 +29,11 @@ const SON_SAAT = 24
 const YAYILIM_PAYI = 0.86
 const PENCERE = 0.4 // koşu varışının yumuşatma yarı genişliği (saat)
 const RUZGAR_ACI = -0.62 // (u, v) düzleminde; ekranda sağa ve yukarı
-const KOKEN = { x: 10, y: 27 } // tutuşma hücresi
-const GOL = { x: 24, y: 15, rx: 4.6, ry: 3, aci: 0.5 } // yanmaz göl (hücre)
-const PARCACIK = 210
+const KOKEN = { x: 16, y: 43 } // tutuşma hücresi
+const GOL = { x: 24 * OLC, y: 15 * OLC, rx: 4.6 * OLC, ry: 3 * OLC, aci: 0.5 } // yanmaz göl (hücre)
+const PARCACIK = 380
 const IZ = 9 // akış çizgisi iz uzunluğu
-const KIVILCIM_KAPASITE = 160
+const KIVILCIM_KAPASITE = 260
 const YOK = 999
 
 // ---------- Gürültü ----------
@@ -121,7 +122,7 @@ function golMaskesi(cx: number, cy: number) {
   const s = Math.sin(GOL.aci)
   const u = (dx * c + dy * s) / GOL.rx
   const v = (-dx * s + dy * c) / GOL.ry
-  const d = Math.hypot(u, v) + (fbm(cx / 3, cy / 3, 401, 2) - 0.5) * 0.4
+  const d = Math.hypot(u, v) + (fbm(cx / (3 * OLC), cy / (3 * OLC), 401, 2) - 0.5) * 0.4
   return 1 - yumusak(0.85, 1.05, d)
 }
 
@@ -268,13 +269,13 @@ function modelKur(): Model {
     for (let x = 0; x < N; x++) {
       const c = y * N + x
       hucreZ[c] = (yukseklik[y * V + x] + yukseklik[y * V + x + 1] + yukseklik[(y + 1) * V + x] + yukseklik[(y + 1) * V + x + 1]) / 4
-      const f = fbm(x / 7 + 4.2, y / 7 + 1.9, 77, 3)
-      let yk = 0.55 + 1.0 * (f - 0.3) + 0.2 * (fbm(x / 2.5, y / 2.5, 91, 2) - 0.5)
+      const f = fbm(x / (7 * OLC) + 4.2, y / (7 * OLC) + 1.9, 77, 3)
+      let yk = 0.55 + 1.0 * (f - 0.3) + 0.2 * (fbm(x / (2.5 * OLC), y / (2.5 * OLC), 91, 2) - 0.5)
       if (f < 0.3) yk = 0
       gol[c] = golMaskesi(x, y)
       if (gol[c] > 0.5) yk = 0
       if (hucreZ[c] > 0.86) yk *= 0.4
-      if (Math.hypot(x - KOKEN.x, y - KOKEN.y) < 2.5) yk = Math.max(yk, 0.75)
+      if (Math.hypot(x - KOKEN.x, y - KOKEN.y) < 2.5 * OLC) yk = Math.max(yk, 0.75)
       yakit[c] = yk
     }
   }
@@ -292,19 +293,19 @@ function modelKur(): Model {
     const yk = new Float32Array(M)
     for (let c = 0; c < M; c++) {
       if (yakit[c] <= 0) continue
-      yk[c] = yakit[c] * (0.7 + 0.6 * fbm((c % N) / 3 + r * 3.7, ((c / N) | 0) / 3 + r * 1.3, 300 + r * 17, 2))
+      yk[c] = yakit[c] * (0.7 + 0.6 * fbm((c % N) / (3 * OLC) + r * 3.7, ((c / N) | 0) / (3 * OLC) + r * 1.3, 300 + r * 17, 2))
     }
     const hiz = (k: number, h: number, u: number, dx: number, dy: number) => {
       if (yk[h] <= 0) return 0
       const cos = (dx * wx + dy * wy) / u
       const ruzgar = cos >= 0 ? 1 + 4.2 * guc * Math.pow(cos, 1.4) : Math.max(0.22, 1 + 0.7 * cos)
-      const tan = ((hucreZ[h] - hucreZ[k]) * RELYEF_M) / (u * HUCRE_M)
+      const tan = ((hucreZ[h] - hucreZ[k]) * RELYEF_M) / ((u * HUCRE_M) / OLC)
       const egim = Math.exp(1.7 * Math.max(-0.6, Math.min(1, tan)))
       return ruzgar * egim * yk[h] * hizKat
     }
     let toa = dijkstra(hiz, [{ k: koken, t: 0 }])
     if (rnd() < 0.4) {
-      const d = 11 + 8 * rnd()
+      const d = (11 + 8 * rnd()) * OLC
       const sx = Math.round(KOKEN.x + wx * d)
       const sy = Math.round(KOKEN.y + wy * d)
       if (sx > 0 && sy > 0 && sx < N - 1 && sy < N - 1) {
@@ -693,10 +694,10 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       dpr = Math.min(window.devicePixelRatio || 1, 2.5)
       tuval.width = Math.round(G * dpr)
       tuval.height = Math.round(Y * dpr)
-      A = Math.min(G * 0.31, Y * 0.42)
-      R = Y * 0.085
+      A = Math.min(G * 0.4, Y * 0.52)
+      R = Y * 0.09
       KAL = Y * 0.022
-      S = Math.max(A * 0.2, (Y * 0.9 - A - KAL - R * 0.65) / 2)
+      S = Math.max(A * 0.17, (Y * 0.97 - A - KAL - R * 0.65) / 2)
       cx = G / 2
       // yığının dikey ortası: üst elmasın tepesi ile taban bloğunun altı
       const ust = -A * 0.5 - S
