@@ -18,13 +18,13 @@ import { useEffect, useRef } from 'react'
 // ---------- Sabitler ----------
 
 const DONGU_SN = 24
-const DOKU = 1200 // yükseklik ve ışık dokusu çözünürlüğü
-const AG = 380 // arazi örgüsü (hücre)
+const DOKU = 1500 // yükseklik ve ışık dokusu çözünürlüğü
+const AG = 460 // arazi örgüsü (hücre)
 // Zemin, yangın karesinin ([0, 1]²) çevresine taşar; kenarlara doğru siyaha karışıp kaybolur
-const ALT = -1
-const ARALIK = 3
-const SONUM_IC = 0.62 // merkezden (uv) bu uzaklıktan sonra kararmaya başlar
-const SONUM_DIS = 1.45
+const ALT = -1.6
+const ARALIK = 4.2
+const SONUM_IC = 1.9 // merkezden (uv) bu uzaklıktan sonra kararmaya başlar (kadraj dışında)
+const SONUM_DIS = 2.1
 const ICSEL = 1.5 // arazi için iç süper örnekleme
 const IHA_ICSEL = 2 // İHA için iç süper örnekleme
 const RELYEF = 0.74 // dünya biriminde en büyük yükseklik
@@ -1106,12 +1106,21 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
 
       // kenar kararması
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const vin = ctx.createRadialGradient(G / 2, Y * 0.5, Math.min(G, Y) * 0.3, G / 2, Y * 0.5, Math.hypot(G, Y) * 0.52)
-      vin.addColorStop(0, 'rgba(0,0,0,0)')
-      vin.addColorStop(0.6, 'rgba(0,0,0,0.55)')
-      vin.addColorStop(1, 'rgba(0,0,0,1)')
-      ctx.fillStyle = vin
-      ctx.fillRect(0, 0, G, Y)
+      // dört kenardan düz geçişle siyaha karışma (oval yok)
+      const kenarlar: [number, number, number, number, number][] = [
+        [0, 0, 0, Y * 0.42, 0], // üst: ufuk tamamen kaybolur
+        [0, Y, 0, Y * 0.8, 0],
+        [0, 0, G * 0.2, 0, 1],
+        [G, 0, G * 0.8, 0, 1],
+      ]
+      for (const [x0, y0, x1, y1] of kenarlar) {
+        const gr = ctx.createLinearGradient(x0, y0, x1, y1)
+        gr.addColorStop(0, 'rgba(0,0,0,1)')
+        gr.addColorStop(0.35, 'rgba(0,0,0,0.75)')
+        gr.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = gr
+        ctx.fillRect(0, 0, G, Y)
+      }
     }
 
     // Durağan kare: tarama piramidi ateşin üstünde
