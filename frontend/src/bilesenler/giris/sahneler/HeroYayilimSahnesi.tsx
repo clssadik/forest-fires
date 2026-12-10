@@ -857,7 +857,7 @@ function mulberry(tohum: number) {
 
 // ---------- Bileşen ----------
 
-export function HeroYayilimSahnesi() {
+export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean } = {}) {
   const { t } = useTranslation()
   const tuvalRef = useRef<HTMLCanvasElement>(null)
 
@@ -1014,7 +1014,7 @@ export function HeroYayilimSahnesi() {
       const r = tuval.getBoundingClientRect()
       G = Math.max(1, r.width)
       Y = Math.max(1, r.height)
-      dpr = Math.min(window.devicePixelRatio || 1, 2.5)
+      dpr = kayitModu ? 1 : Math.min(window.devicePixelRatio || 1, 2.5)
       tuval.width = Math.round(G * dpr)
       tuval.height = Math.round(Y * dpr)
       s = Math.max(G / AG, Y / AY)
@@ -1507,6 +1507,41 @@ export function HeroYayilimSahnesi() {
 
     boyutla()
 
+    if (kayitModu) {
+      let an = 0
+      const w = window as unknown as {
+        __sahneKayit?: { tuval: HTMLCanvasElement; adim: (dt: number) => void; poster: () => void }
+      }
+      w.__sahneKayit = {
+        tuval,
+        adim(dt: number) {
+          an += dt
+          const { saat, atesAlfa } = dongu(an)
+          rasterGuncelle(saat, atesAlfa, an)
+          parcacikGuncelle(dt, an, saat, atesAlfa)
+          if (atesAlfa === 0) {
+            dumanlar.length = 0
+            kivilcimlar.length = 0
+            odaklar.length = 0
+          }
+          ciz(saat, atesAlfa, an)
+        },
+        poster() {
+          dumanlar.length = 0
+          kivilcimlar.length = 0
+          odaklar.length = 0
+          const saat = SON_SAAT * 0.6
+          rasterGuncelle(saat, 1, 0)
+          for (let i = 0; i < 300; i++) parcacikGuncelle(1 / 60, i / 60, saat, 1)
+          rasterGuncelle(saat, 1, 5)
+          ciz(saat, 1, 5)
+        },
+      }
+      return () => {
+        delete w.__sahneKayit
+      }
+    }
+
     if (azalt) {
       // Durağan kare: ~%60 yayılım; duman ve kıvılcımlar ön koşturulur
       const saat = SON_SAAT * 0.6
@@ -1578,7 +1613,7 @@ export function HeroYayilimSahnesi() {
       ro.disconnect()
       document.removeEventListener('visibilitychange', gorunurluk)
     }
-  }, [])
+  }, [kayitModu])
 
   return (
     <canvas

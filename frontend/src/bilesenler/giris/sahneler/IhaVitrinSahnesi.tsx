@@ -307,7 +307,7 @@ interface Kivilcim {
   faz: number
 }
 
-export function IhaVitrinSahnesi() {
+export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } = {}) {
   const tuvalRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -546,7 +546,7 @@ export function IhaVitrinSahnesi() {
       const r = tuval.getBoundingClientRect()
       G = Math.max(1, r.width)
       Y = Math.max(1, r.height)
-      dpr = Math.min(window.devicePixelRatio || 1, 2.5)
+      dpr = kayitModu ? 1 : Math.min(window.devicePixelRatio || 1, 2.5)
       tuval.width = Math.round(G * dpr)
       tuval.height = Math.round(Y * dpr)
       U = Math.min(G * 0.105, Y * 0.15)
@@ -1234,6 +1234,28 @@ export function IhaVitrinSahnesi() {
 
     boyutla()
 
+    if (kayitModu) {
+      for (let i = 0; i < 600; i++) parcacikGuncelle(1 / 60)
+      let an = SAKIN_AN - 4
+      const w = window as unknown as {
+        __sahneKayit?: { tuval: HTMLCanvasElement; adim: (dt: number) => void; poster: () => void }
+      }
+      w.__sahneKayit = {
+        tuval,
+        adim(dt: number) {
+          an += dt
+          parcacikGuncelle(dt)
+          ciz(an)
+        },
+        poster() {
+          ciz(SAKIN_AN)
+        },
+      }
+      return () => {
+        delete w.__sahneKayit
+      }
+    }
+
     if (azalt) {
       for (let i = 0; i < 720; i++) parcacikGuncelle(1 / 60)
       ciz(SAKIN_AN)
@@ -1291,7 +1313,7 @@ export function IhaVitrinSahnesi() {
       ro.disconnect()
       document.removeEventListener('visibilitychange', gorunurluk)
     }
-  }, [])
+  }, [kayitModu])
 
   return (
     <canvas

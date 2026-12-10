@@ -388,7 +388,7 @@ interface Huzme {
 const KIVILCIM_OMUR = 0.7
 const HUZME_OMUR = 2.4
 
-export function ModelVitrinSahnesi() {
+export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } = {}) {
   const tuvalRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -690,7 +690,7 @@ export function ModelVitrinSahnesi() {
       const r = tuval.getBoundingClientRect()
       G = Math.max(1, r.width)
       Y = Math.max(1, r.height)
-      dpr = Math.min(window.devicePixelRatio || 1, 2.5)
+      dpr = kayitModu ? 1 : Math.min(window.devicePixelRatio || 1, 2.5)
       tuval.width = Math.round(G * dpr)
       tuval.height = Math.round(Y * dpr)
       A = Math.min(G * 0.31, Y * 0.42)
@@ -1196,6 +1196,42 @@ export function ModelVitrinSahnesi() {
 
     boyutla()
 
+    if (kayitModu) {
+      let an = 0
+      const w = window as unknown as {
+        __sahneKayit?: { tuval: HTMLCanvasElement; adim: (dt: number) => void; poster: () => void }
+      }
+      w.__sahneKayit = {
+        tuval,
+        adim(dt: number) {
+          an += dt
+          const { saat, alfa } = dongu(an)
+          if (saat < oncekiSaat) {
+            oncekiSaat = -1
+            kivilcimlar.length = 0
+            huzmeler.length = 0
+          }
+          alanGuncelle(saat, an, alfa > 0.5)
+          huzmeSec(saat, an)
+          ruzgarGuncelle(dt, an)
+          ciz(saat, alfa, an)
+        },
+        poster() {
+          const saat = SON_SAAT * 0.65
+          for (let i = 0; i < 90; i++) ruzgarGuncelle(1 / 30, 4)
+          alanGuncelle(saat, 0, false)
+          for (let i = 0; i < 6; i++) {
+            sonHuzme = -10
+            huzmeSec(saat, 1)
+          }
+          ciz(saat, 1, 1.2)
+        },
+      }
+      return () => {
+        delete w.__sahneKayit
+      }
+    }
+
     if (azalt) {
       // Durağan kare: ~%65 yayılım; akış çizgileri ön koşturulur
       const saat = SON_SAAT * 0.65
@@ -1271,7 +1307,7 @@ export function ModelVitrinSahnesi() {
       ro.disconnect()
       document.removeEventListener('visibilitychange', gorunurluk)
     }
-  }, [])
+  }, [kayitModu])
 
   return (
     <canvas

@@ -2,10 +2,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useSayfa } from '../../durum/sayfa'
 import { Bolum, IkonOk } from '../tanitim/Ortak'
-import { HeroYayilimSahnesi } from './HeroYayilimSahnesi'
-import { IhaVitrinSahnesi } from './IhaVitrinSahnesi'
-import { ModelVitrinSahnesi } from './ModelVitrinSahnesi'
 import { TurkiyeYanginHaritasi } from './TurkiyeYanginHaritasi'
+import { VitrinVideo } from './VitrinVideo'
 
 const GITHUB_ADRESI = 'https://github.com/clssadik/forest-fires'
 const GECIS = [0.22, 1, 0.36, 1] as const
@@ -200,7 +198,13 @@ export function GirisSayfasi() {
               </div>
 
               <div className="relative aspect-[16/10] w-full overflow-hidden bg-black">
-                <HeroYayilimSahnesi />
+                <VitrinVideo
+                  src="/videolar/hero-yayilim.mp4"
+                  poster="/videolar/hero-yayilim.webp"
+                  etiket={t('giris.hero.sahne.etiket')}
+                  oncelikli
+                  className="absolute inset-0 block h-full w-full object-cover"
+                />
               </div>
 
               <div className="grid grid-cols-2 divide-x divide-y divide-white/[0.08] border-t border-white/[0.08] text-center text-[10.5px] tracking-[0.04em] text-white/55 sm:grid-cols-4 sm:divide-y-0">
@@ -308,7 +312,11 @@ export function GirisSayfasi() {
           </div>
 
           <div className="relative aspect-[4/3] w-full overflow-hidden border border-white/[0.1] bg-black">
-            <ModelVitrinSahnesi />
+            <VitrinVideo
+              src="/videolar/model-vitrin.mp4"
+              poster="/videolar/model-vitrin.webp"
+              etiket="Hücresel otomat olasılıksal yayılım modeli görselleştirmesi"
+            />
           </div>
         </div>
       </Bolum>
@@ -318,7 +326,11 @@ export function GirisSayfasi() {
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <div className="order-2 lg:order-1">
             <div className="relative aspect-[4/3] w-full overflow-hidden border border-white/[0.1] bg-black">
-              <IhaVitrinSahnesi />
+              <VitrinVideo
+                src="/videolar/iha-vitrin.mp4"
+                poster="/videolar/iha-vitrin.webp"
+                etiket="Uydu termal tespiti ve otonom İHA keşif rotası görselleştirmesi"
+              />
             </div>
           </div>
 
