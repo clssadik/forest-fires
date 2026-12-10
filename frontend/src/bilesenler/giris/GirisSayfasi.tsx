@@ -140,7 +140,7 @@ export function GirisSayfasi() {
   ]
 
   return (
-    <div className="flex flex-col overflow-x-hidden bg-black text-white">
+    <div className="flex flex-col overflow-x-clip bg-black text-white">
       <EditoryalUstBar />
 
       {/* 1. Hero — sıkı oranlı 2 sütunlu sahne: solda net değer önerisi, sağda teknik çerçeveli topoğrafik maket */}
