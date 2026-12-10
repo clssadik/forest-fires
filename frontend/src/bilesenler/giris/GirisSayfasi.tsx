@@ -221,17 +221,23 @@ export function GirisSayfasi() {
             initial={azalt ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: azalt ? 0 : 0.6, delay: azalt ? 0 : 0.16, ease: GECIS }}
-            className="mt-10 grid grid-cols-1 divide-y divide-white/[0.08] border border-white/[0.08] bg-[#040405] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:mt-12"
+            className="relative mt-10 border border-white/[0.08] bg-gradient-to-b from-[#0b0b0c] to-[#030304] px-6 py-6 sm:px-8 sm:py-7 lg:mt-12"
           >
-            {istatistikler.map((kart) => (
-              <div key={kart.etiket} className="flex flex-col items-center px-6 py-6 text-center">
-                <p className="font-baslik text-[32px] leading-none font-semibold tracking-[-0.02em] text-white sm:text-[38px]">
-                  {kart.deger}
-                </p>
-                <p className="mt-3 text-[12.5px] font-medium text-white/85">{kart.etiket}</p>
-                <p className="mt-1 max-w-[260px] text-[11.5px] leading-relaxed text-white/45">{kart.alt}</p>
-              </div>
-            ))}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -top-px inset-x-[15%] h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
+            />
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-8">
+              {istatistikler.map((kart) => (
+                <div key={kart.etiket} className="flex flex-col items-start text-left">
+                  <p className="font-baslik text-[30px] leading-none font-semibold tracking-[-0.02em] text-white sm:text-[34px]">
+                    {kart.deger}
+                  </p>
+                  <p className="mt-3 text-[13px] font-medium text-white/85">{kart.etiket}</p>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-white/45">{kart.alt}</p>
+                </div>
+              ))}
+            </div>
           </motion.div>
         </div>
       </section>
