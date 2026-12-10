@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 /*
  * Giriş sayfası hero görselinin kaynağı (önceden MP4 olarak kaydedilir).
  * Prosedürel sırt/vadi arazisi; eğim + rüzgâr + yakıtla anizotrop Dijkstra varış
- * zamanı (TOA). Her kare kartografik dille çizilir (eş yükselti eğrileri, taralı
- * yanık alan, cephe çizgisi ve alev çentikleri, rüzgâr okları, duman, kıvılcım,
- * sıçrama odakları), sonra her model hücresi tek, yumuşak kenarlı bir noktaya
- * indirgenir. Gidip gelen bir sürgünün sağında aynı sahne termal ısı alanından
- * (alev, soğuyan yanık, güneş almış yamaç) demir paletiyle gösterilir.
+ * zamanı (TOA). Her kare gri kartografik dille çizilir (eş yükselti eğrileri, taralı
+ * yanık alan, cephe çizgisi, rüzgâr okları, duman, kıvılcım, sıçrama odakları),
+ * sonra parlaklığına göre bir ASCII karakterine indirgenir. Gidip gelen bir
+ * sürgünün sağında aynı sahne termal ısı alanından (alev, soğuyan yanık, güneş
+ * almış yamaç) mor demir paletiyle gösterilir.
  * 18 sn'lik döngü; sürgü ve rüzgâr okları döngüye kilitli, video dikişsiz döner.
  */
 
@@ -471,8 +471,8 @@ function modelKur(): Model {
     const cos = (dx * RUZGAR.x + dy * RUZGAR.y) / u
     const ruzgar = cos >= 0 ? 1 + 2.6 * Math.pow(cos, 1.6) : Math.max(0.35, 1 + 0.65 * cos)
     const tan = ((z[h] - z[k]) * YUKSEKLIK_M) / (u * HUCRE_M)
-    const egim = Math.exp(2.2 * Math.max(-0.6, Math.min(1, tan)))
-    return ruzgar * egim * yakitKaba[h]
+    const egim = Math.exp(1.3 * Math.max(-0.6, Math.min(1, tan)))
+    return ruzgar * egim * (0.62 + 0.38 * Math.min(1.2, yakitKaba[h]))
   }
 
   const koken = KOKEN.y * YG + KOKEN.x
@@ -520,6 +520,9 @@ function modelKur(): Model {
       toaKaba[y * YG + x] = top / n / saatBirimi
     }
   }
+  // Geniş yumuşatma: cephe kıvrımlı ama düzgün ilerler
+  const duz = kutuBulanik(kutuBulanik(toaKaba, YG, YY, 2), YG, YY, 2)
+  toaKaba.set(duz)
   toaKaba[koken] = 0
 
   // İnce ızgara alanları
@@ -791,8 +794,8 @@ function mulberry(tohum: number) {
 const DEMIR = (() => {
   const duraklar: [number, number, number, number][] = [
     [0, 0, 0, 10],
-    [0.16, 26, 6, 78],
-    [0.36, 112, 14, 138],
+    [0.16, 58, 26, 128],
+    [0.36, 150, 60, 200],
     [0.54, 205, 44, 78],
     [0.7, 244, 112, 26],
     [0.85, 255, 196, 66],
@@ -811,31 +814,27 @@ const DEMIR = (() => {
   return t
 })()
 
-const NOKTA_SEVIYE = 12
+/** Parlaklık sırasıyla ASCII karakterleri (ilki boşluk değil nokta: arazi hep görünür). */
+const HARFLER = '.:;+*xo%#@'
 
-/** Hücre içinde ortalanmış, kenarı yumuşatılmış nokta çekirdekleri (yarıçap parlaklıkla büyür). */
-function noktaCekirdekleri(P: number) {
-  const cekirdekler: Float32Array[] = []
-  const ornek = 5
-  for (let l = 0; l < NOKTA_SEVIYE; l++) {
-    const r = P * (0.17 + (0.17 * l) / (NOKTA_SEVIYE - 1))
-    const k = new Float32Array(P * P)
-    for (let y = 0; y < P; y++) {
-      for (let x = 0; x < P; x++) {
-        let kap = 0
-        for (let sy = 0; sy < ornek; sy++) {
-          for (let sx = 0; sx < ornek; sx++) {
-            const dx = x + (sx + 0.5) / ornek - P / 2
-            const dy = y + (sy + 0.5) / ornek - P / 2
-            if (dx * dx + dy * dy < r * r) kap++
-          }
-        }
-        k[y * P + x] = kap / (ornek * ornek)
-      }
-    }
-    cekirdekler.push(k)
+/** Her karakterin CW × CH hücredeki kaplama maskesi (cihaz pikselinde, kenar yumuşatılmış). */
+function harfMaskeleri(CW: number, CH: number) {
+  const t = tuvalYap(CW, CH)
+  const c = t.getContext('2d', { willReadFrequently: true })!
+  c.font = `700 ${Math.round(CH * 0.92)}px Menlo, "SF Mono", ui-monospace, Consolas, monospace`
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillStyle = '#fff'
+  const maskeler: Float32Array[] = []
+  for (const h of HARFLER) {
+    c.clearRect(0, 0, CW, CH)
+    c.fillText(h, CW / 2, CH / 2 + CH * 0.04)
+    const v = c.getImageData(0, 0, CW, CH).data
+    const m = new Float32Array(CW * CH)
+    for (let i = 0; i < m.length; i++) m[i] = v[i * 4 + 3] / 255
+    maskeler.push(m)
   }
-  return cekirdekler
+  return maskeler
 }
 
 // ---------- Bileşen ----------
@@ -868,39 +867,33 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     const alevBas = alevGorseli(1)
     const alevKanat = alevGorseli(0.55)
 
-    // Kabartma ve orman örtüsü (model ızgarasında, bir kez)
+    // Renkli kabartma (model ızgarasında, bir kez)
     const golgeTuval = tuvalYap(AG, AY)
-    const ormanTuval = tuvalYap(AG, AY)
     {
       const g = golgeTuval.getContext('2d')!
       const gv = g.createImageData(AG, AY)
-      const o = ormanTuval.getContext('2d')!
-      const ov = o.createImageData(AG, AY)
       for (let i = 0; i < N; i++) {
-        const v = 4 + 34 * Math.pow(model.golge[i], 1.5) + 10 * model.yukseklik[i]
+        // gri kabartma: yamaç ışığı + yükseklik
+        const v = 12 + 78 * Math.pow(model.golge[i], 1.25) + 26 * model.yukseklik[i]
         gv.data[i * 4] = v
-        gv.data[i * 4 + 1] = v * 1.01
-        gv.data[i * 4 + 2] = v * 1.05
+        gv.data[i * 4 + 1] = v
+        gv.data[i * 4 + 2] = v * 1.02
         gv.data[i * 4 + 3] = 255
-        ov.data[i * 4] = 70
-        ov.data[i * 4 + 1] = 112
-        ov.data[i * 4 + 2] = 78
-        ov.data[i * 4 + 3] = 255 * yumusak(0.35, 0.95, model.yakit[i])
       }
       g.putImageData(gv, 0, 0)
-      o.putImageData(ov, 0, 0)
     }
 
-    // Boyutlar: P cihaz pikseli aralıklı nokta ızgarası; harita her hücreye 2 × 2 piksel düşecek çözünürlükte çizilir
+    // Boyutlar: CW × CH cihaz pikselli karakter ızgarası; harita bunun üstünde ara çözünürlükte çizilir
     let DG = 1
     let DY = 1
-    let P = 4
+    let CW = 10
+    let CH = 16
     let HG = 1
     let HY = 1
     let s = 1
     let ox = 0
     let oy = 0
-    let cekirdekler: Float32Array[] = []
+    let maskeler: Float32Array[] = []
     let cikti: ImageData | null = null
     let hucreIndeks = new Int32Array(0)
     const harita = tuvalYap(1, 1)
@@ -913,7 +906,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     const kucukCtx = kucuk.getContext('2d', { willReadFrequently: true })!
 
     const katmanlariKur = () => {
-      const k = 0.75 // çizgi kalınlıkları nokta hücresine göre (hücre başına 2 harita pikseli)
+      const k = 1.1 // çizgi kalınlıkları karakter hücresine göre (hücre başına 2,5 harita pikseli)
 
       taban.width = HG
       taban.height = HY
@@ -922,17 +915,15 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       z.fillRect(0, 0, HG, HY)
       z.imageSmoothingEnabled = true
       z.imageSmoothingQuality = 'high'
-      z.globalAlpha = 0.42
+      z.globalAlpha = 0.38
       z.drawImage(golgeTuval, ox, oy, AG * s, AY * s)
-      z.globalAlpha = 0.1
-      z.drawImage(ormanTuval, ox, oy, AG * s, AY * s)
       z.globalAlpha = 1
       z.lineJoin = 'round'
       z.lineCap = 'round'
       for (const ana of [false, true]) {
         z.beginPath()
         for (const e of model.egriler) if (e.ana === ana) egriYolu(z, e.egri, s, ox, oy)
-        z.strokeStyle = ana ? 'rgba(225,230,238,0.34)' : 'rgba(225,230,238,0.14)'
+        z.strokeStyle = ana ? 'rgba(236,236,236,0.36)' : 'rgba(236,236,236,0.13)'
         z.lineWidth = (ana ? 1.5 : 0.9) * k
         z.stroke()
       }
@@ -954,7 +945,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       korKatman.width = HG
       korKatman.height = HY
       const kk = korKatman.getContext('2d')!
-      kk.strokeStyle = 'rgba(236,90,58,0.24)'
+      kk.strokeStyle = 'rgba(226,70,48,0.2)'
       kk.lineWidth = 1.2 * k
       kk.beginPath()
       const adim = 9 * k
@@ -967,7 +958,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       for (const ana of [false, true]) {
         kk.beginPath()
         for (const e of model.egriler) if (e.ana === ana) egriYolu(kk, e.egri, s, ox, oy)
-        kk.strokeStyle = ana ? 'rgba(242,138,94,0.88)' : 'rgba(236,90,58,0.6)'
+        kk.strokeStyle = ana ? 'rgba(242,120,84,0.5)' : 'rgba(226,80,52,0.3)'
         kk.lineWidth = (ana ? 1.6 : 1) * k
         kk.stroke()
       }
@@ -976,25 +967,20 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     }
 
     const boyutla = () => {
-      if (kayitModu) {
-        const r = tuval.getBoundingClientRect()
-        const dpr = window.devicePixelRatio || 1
-        DG = Math.round(r.width * dpr)
-        DY = Math.round(r.height * dpr)
-        P = Math.max(3, Math.round(2 * dpr))
-      } else {
-        const r = tuval.getBoundingClientRect()
-        const dpr = Math.min(window.devicePixelRatio || 1, 2)
-        DG = Math.max(1, Math.round(r.width * dpr))
-        DY = Math.max(1, Math.round(r.height * dpr))
-        P = Math.max(3, Math.round(2 * dpr))
-      }
+      const r = tuval.getBoundingClientRect()
+      const dpr = kayitModu ? window.devicePixelRatio || 1 : Math.min(window.devicePixelRatio || 1, 2)
+      DG = Math.max(1, Math.round(r.width * dpr))
+      DY = Math.max(1, Math.round(r.height * dpr))
+      CW = Math.max(5, Math.round(5 * dpr))
+      CH = Math.max(8, Math.round(8 * dpr))
       tuval.width = DG
       tuval.height = DY
-      const CG = Math.floor(DG / P)
-      const CY = Math.floor(DY / P)
-      HG = CG * 2
-      HY = CY * 2
+      const CG = Math.ceil(DG / CW)
+      const CY = Math.ceil(DY / CH)
+      // harita her karakter genişliğine 2,5 piksel düşecek çözünürlükte (eş yönlü) çizilir
+      const f = CW / 2.5
+      HG = Math.round((CG * CW) / f)
+      HY = Math.round((CY * CH) / f)
       harita.width = HG
       harita.height = HY
       kucuk.width = CG
@@ -1002,13 +988,13 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       s = Math.max(HG / AG, HY / AY)
       ox = (HG - AG * s) / 2
       oy = (HY - AY * s) / 2
-      cekirdekler = noktaCekirdekleri(P)
+      maskeler = harfMaskeleri(CW, CH)
       cikti = ctx.createImageData(DG, DY)
       hucreIndeks = new Int32Array(CG * CY)
       for (let cy = 0; cy < CY; cy++) {
         for (let cx = 0; cx < CG; cx++) {
-          const fx = Math.floor((cx * 2 + 1 - ox) / s)
-          const fy = Math.floor((cy * 2 + 1 - oy) / s)
+          const fx = Math.floor((((cx + 0.5) * HG) / CG - ox) / s)
+          const fy = Math.floor((((cy + 0.5) * HY) / CY - oy) / s)
           hucreIndeks[cy * CG + cx] = fx >= 0 && fy >= 0 && fx < AG && fy < AY ? fy * AG + fx : -1
         }
       }
@@ -1302,7 +1288,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     // ---------- Harita karesi (kartografik dil, ara çözünürlükte) ----------
 
     const haritaCiz = (saat: number, atesAlfa: number, an: number) => {
-      const k = 0.75
+      const k = 1.1
       const faz = (an / DONGU_SN) * Math.PI * 2 // döngüye kilitli: video dikişsiz döner
       const X = (fx: number) => ox + fx * s
       const Y = (fy: number) => oy + fy * s
@@ -1325,9 +1311,9 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
 
       // ateş ışığı ve alev dilleri
       hc.globalCompositeOperation = 'lighter'
-      hc.globalAlpha = 0.4
+      hc.globalAlpha = 0.2
       hc.drawImage(hale2, ox, oy, AG * s, AY * s)
-      hc.globalAlpha = 0.35
+      hc.globalAlpha = 0.18
       hc.drawImage(hale1, ox, oy, AG * s, AY * s)
       hc.globalAlpha = 0.9
       hc.drawImage(atesTuval, ox, oy, AG * s, AY * s)
@@ -1363,7 +1349,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       hc.globalAlpha = atesAlfa
       hc.lineJoin = 'round'
       hc.lineCap = 'round'
-      hc.strokeStyle = 'rgba(242,138,94,0.55)'
+      hc.strokeStyle = 'rgba(242,138,94,0.4)'
       hc.lineWidth = 1.1 * k
       hc.beginPath()
       for (let h = 3; h < saat - 0.5; h += 3) {
@@ -1390,40 +1376,10 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       for (const e of cephe) if (e.length >= 6) egriYolu(hc, e, s, ox, oy, 2, 1)
       hc.stroke()
       hc.shadowBlur = 0
-      hc.lineWidth = 1.6 * k
-      for (const e of cephe) {
-        if (e.length < 10) continue
-        for (let i = 2; i < e.length - 2; i += 6) {
-          const fx = e[i] * 2 + 1
-          const fy = e[i + 1] * 2 + 1
-          let tx = e[i + 2] - e[i - 2]
-          let ty = e[i + 3] - e[i - 1]
-          const l = Math.hypot(tx, ty) || 1
-          tx /= l
-          ty /= l
-          let nx = -ty
-          let ny = tx
-          const qx = Math.min(YG - 1, Math.max(0, Math.round(e[i] + nx * 1.5)))
-          const qy = Math.min(YY - 1, Math.max(0, Math.round(e[i + 1] + ny * 1.5)))
-          if (model.toaKaba[qy * YG + qx] < saat) {
-            nx = -nx
-            ny = -ny
-          }
-          const fi = Math.min(AY - 1, Math.max(0, fy | 0)) * AG + Math.min(AG - 1, Math.max(0, fx | 0))
-          const sd = model.siddet[fi]
-          const tit = 0.7 + 0.3 * Math.sin(an * 9 + i)
-          const L = (2 + 9 * sd) * s * tit
-          hc.strokeStyle = sicaklikRengi(0.55 + 0.45 * sd)
-          hc.beginPath()
-          hc.moveTo(X(fx), Y(fy))
-          hc.lineTo(X(fx) + nx * L, Y(fy) + ny * L)
-          hc.stroke()
-        }
-      }
       hc.globalAlpha = 1
 
       // rüzgâr okları (döngüye kilitli sapma)
-      hc.strokeStyle = 'rgba(220,225,235,0.34)'
+      hc.strokeStyle = 'rgba(225,225,225,0.4)'
       hc.lineWidth = 1.2 * k
       hc.beginPath()
       const aralik = 36 * s
@@ -1549,36 +1505,55 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
           let g: number
           let b: number
           let parlak: number
+          let taban = 50
           if (cx >= ayir) {
             // termal: aktif alev, soğuyan yanık, güneş almış yamaç + harita çizgileri
             const fi = hucreIndeks[c]
-            let isi = 0.08
+            // soğuk zemin morda kalır (en çok 0,42); turuncuya yalnız ısı çıkar
+            let zemin = 0.14 + 0.9 * L
+            let isi = 0
             if (fi >= 0) {
               const alev = ad[fi * 4 + 3] / 255
               const fark = saat - toa[fi]
               const kalan = fark > 0 ? 0.4 * Math.exp(-fark / 4) * Math.min(1, yakit[fi]) * atesAlfa : 0
-              isi = Math.max(alev, kalan) + 0.07 + 0.12 * golge[fi]
+              isi = Math.max(alev, kalan)
+              zemin += 0.12 * golge[fi] + 0.05 * model.yukseklik[fi]
             }
-            const v = Math.min(1, isi + 1.25 * L)
+            zemin = Math.min(0.42, zemin)
+            const v = isi > 0.02 ? Math.min(1, Math.max(zemin, 0.3 + isi + 0.3 * L)) : zemin
             const k = ((v * 255) | 0) * 3
             r = DEMIR[k]
             g = DEMIR[k + 1]
             b = DEMIR[k + 2]
-            parlak = v
+            // soğuk zeminde karakter haritanın dokusundan seçilir; renk ise mor kalır
+            parlak = isi > 0.02 ? v : Math.min(1, 0.04 + 1.8 * L)
+            if (isi <= 0.02) taban = 125
           } else {
-            r = Math.min(255, p[o] * 2.25 + 5)
-            g = Math.min(255, p[o + 1] * 2.25 + 5)
-            b = Math.min(255, p[o + 2] * 2.25 + 7)
-            parlak = Math.min(1, L * 2.25)
+            // doygunluk artırılır: rölyef renkleri karakterlerde canlı kalsın
+            const ort = (p[o] + p[o + 1] + p[o + 2]) / 3
+            r = Math.max(0, ort + (p[o] - ort) * 2)
+            g = Math.max(0, ort + (p[o + 1] - ort) * 2)
+            b = Math.max(0, ort + (p[o + 2] - ort) * 2)
+            parlak = Math.min(1, L * 1.8)
           }
-          const cek = cekirdekler[Math.min(NOKTA_SEVIYE - 1, (Math.sqrt(parlak) * 1.15 * (NOKTA_SEVIYE - 1)) | 0)]
-          const x0 = cx * P
-          const y0 = cy * P
-          for (let yy = 0; yy < P; yy++) {
+          // karakter parlaklıkla seçilir; renk doygun kalsın diye en parlak kanala göre açılır
+          if (parlak < 0.09) continue
+          const seviye = Math.min(HARFLER.length - 1, (Math.pow(parlak, 1.4) * 1.2 * HARFLER.length) | 0)
+          const m = maskeler[seviye]
+          const en = Math.max(r, g, b, 1)
+          const ac = Math.min(255, taban + 205 * Math.min(1, parlak * 1.15)) / en
+          r *= ac
+          g *= ac
+          b *= ac
+          const x0 = cx * CW
+          const y0 = cy * CH
+          const xS = Math.min(CW, DG - x0)
+          const yS = Math.min(CH, DY - y0)
+          for (let yy = 0; yy < yS; yy++) {
             let q = ((y0 + yy) * DG + x0) * 4
-            const sat = yy * P
-            for (let xx = 0; xx < P; xx++, q += 4) {
-              const kap = cek[sat + xx]
+            const sat = yy * CW
+            for (let xx = 0; xx < xS; xx++, q += 4) {
+              const kap = m[sat + xx]
               if (kap === 0) continue
               o8[q] = r * kap
               o8[q + 1] = g * kap
@@ -1593,7 +1568,7 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       ctx.putImageData(cikti, 0, 0)
 
       // ışık saçılması: noktaların üstünde yumuşak akkor parıltı
-      const sc = DG / HG
+      const sc = (kucuk.width * CW) / HG
       ctx.imageSmoothingEnabled = true
       ctx.imageSmoothingQuality = 'high'
       ctx.globalCompositeOperation = 'lighter'
@@ -1605,13 +1580,13 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       ctx.globalCompositeOperation = 'source-over'
 
       // sürgü çizgisi
-      const sx = ayir * P - 0.5
+      const sx = ayir * CW - 0.5
       const gr = ctx.createLinearGradient(0, 0, 0, DY)
       gr.addColorStop(0, 'rgba(255,255,255,0)')
       gr.addColorStop(0.5, 'rgba(255,255,255,0.78)')
       gr.addColorStop(1, 'rgba(255,255,255,0)')
       ctx.fillStyle = gr
-      ctx.fillRect(sx - P / 4, 0, Math.max(1, P / 2), DY)
+      ctx.fillRect(sx - 1, 0, 2, DY)
     }
 
     const dongu = (an: number) => {

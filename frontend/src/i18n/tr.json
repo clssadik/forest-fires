@@ -208,7 +208,7 @@
       "canliCalistir": "Canlı Simülasyon Çalıştır",
       "modeliIncele": "Fizik Modelini İncele",
       "sahne": {
-        "etiket": "Noktalı topoğrafik haritada yangın yayılımı ve termal görünüm"
+        "etiket": "ASCII karakterlerle çizilmiş topoğrafik haritada yangın yayılımı ve termal görünüm"
       },
       "istatistikler": {
         "yangin": {
