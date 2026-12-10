@@ -40,9 +40,9 @@ function App() {
 
   return (
     <div className="flex h-full flex-col bg-zemin">
-      <UstBar />
+      {sayfa !== 'giris' && <UstBar />}
       {sayfa === 'giris' ? (
-        <div key="giris" className="min-h-0 flex-1 overflow-y-auto">
+        <div key="giris" className="min-h-0 flex-1 overflow-y-auto bg-black">
           <GirisSayfasi />
         </div>
       ) : sayfa === 'model' ? (

@@ -68,7 +68,7 @@
       "ortancaErken": "{{deger}} saat erken",
       "onIkiSaat": "12 saat içinde",
       "veriBaslik": "Veri",
-      "yanikAlan": "Yanık alan",
+      "yanikAlan": "Yanmış alan",
       "yanikAlanDeger": "Sentinel-2",
       "tespitler": "Yangın tespitleri",
       "tespitlerDeger": "FIRMS {{sayi}}",
@@ -176,7 +176,7 @@
     "dogrulukAciklama": "Yangın bittiğinde modelin yaktığı alanla Sentinel-2 görüntüsündeki gerçek yanmış alanın örtüşmesi (Sørensen ölçüsü)",
     "radar": {
       "sorensen": "Sørensen",
-      "sorensenKisa": "Tahmin edilen yanık alan ile gerçekte yanan alanın ne kadar örtüştüğü.",
+      "sorensenKisa": "Tahmin edilen yanmış alan ile gerçekte yanan alanın ne kadar örtüştüğü.",
       "yakalama": "Yakalama",
       "yakalamaKisa": "Gerçekte yanan alanın ne kadarını tahmin ettiğimiz. Düşükse yangının bir kısmını kaçırdık.",
       "isabet": "İsabet",
@@ -200,28 +200,40 @@
   },
   "giris": {
     "hero": {
-      "rozet": "Orman Yangını Yayılım Modelleme",
-      "baslikUst": "Yangının yönünü",
-      "baslikAlt": "arazi üzerinde önceden görün",
-      "aciklama": "Uydu tespitlerini, gerçek arazi eğimini, bitki örtüsünü ve saatlik rüzgârı tek 3B haritada birleştiren yayılım karar destek sistemi.",
-      "haritayiAc": "Haritayı aç",
-      "modeliIncele": "Modeli incele",
-      "gorselEtiket": "Gece yangın hattı · Yayılım öngörüsü",
+      "rozet": "3D Yangın Simülasyonu · Türkiye",
+      "baslikUst": "Türkiye orman yangınlarını",
+      "baslikAlt": "3D arazide simüle edin.",
+      "aciklama": "Manavgat'tan Marmaris'e 10 gerçek yangını 3D haritada saat saat izleyip model tahminini Sentinel-2 yanmış alanıyla karşılaştırın. İsterseniz Türkiye'de seçtiğiniz herhangi bir noktada anlık hava verisiyle canlı yayılım simülasyonu çalıştırın.",
+      "haritayiAc": "10 Yangını 3D'de İzle",
+      "canliCalistir": "Canlı Simülasyon Çalıştır",
+      "modeliIncele": "Fizik Modelini İncele",
+      "gorselEtiket": "Topoğrafik ızgara · 30 m DEM",
+      "sahne": {
+        "etiket": "Topoğrafik arazide canlı yangın yayılım simülasyonu"
+      },
+      "cerceveUstSol": "Topoğrafik ızgara · 30 m DEM",
+      "cerceveUstSag": "36.84°K 31.49°D · EPSG:32636",
+      "parametreler": {
+        "dem": "30 m DEM",
+        "ortu": "ESA WorldCover",
+        "ruzgar": "Saatlik Rüzgâr",
+        "dogrulama": "Sentinel-2 dNBR"
+      },
       "istatistikler": {
         "yangin": {
           "deger": "10",
-          "etiket": "Gerçek yangın",
-          "alt": "Türkiye arşivi"
+          "etiket": "Gerçek Türkiye yangını",
+          "alt": "Manavgat, Marmaris, Çanakkale ve İzmir dâhil Sentinel-2 ile doğrulanmış arşiv"
         },
         "veri": {
-          "deger": "4",
-          "etiket": "Açık veri kaynağı",
-          "alt": "Ortak coğrafi ızgara"
+          "deger": "30 m",
+          "etiket": "Ortak arazi ızgarası",
+          "alt": "Copernicus yükseklik, eğim, bitki örtüsü ve saatlik rüzgâr aynı hücrede"
         },
         "etken": {
-          "deger": "6",
-          "etiket": "Fiziksel etken",
-          "alt": "Hücresel otomat"
+          "deger": "20×",
+          "etiket": "Olasılıksal koşum",
+          "alt": "Her yangında varış zamanı, güven bandı ve gerçek yanmış alan hata haritası"
         }
       }
     },
@@ -230,72 +242,91 @@
     },
     "sorunYanit": {
       "etiket": "Sorun ve yanıt",
-      "manifestoAcik": "İlk kritik saatlerde",
-      "manifestoVurgu": "rüzgâr ve dik yamaçlar",
-      "manifestoDevam": "alevin yönünü dakikalar içinde değiştirir —",
-      "manifestoSoluk": "sistem uydu tespitini arazi, örtü ve saatlik havayla birleştirerek olası yayılımı 3B haritada görünür kılar.",
+      "manifestoAcik": "Rüzgâr, dik yamaç ve kuru yakıt yangının hızını ve yönünü saatler içinde kökten değiştirir;",
+      "manifestoVurgu": "",
+      "manifestoDevam": "",
+      "manifestoSoluk": "bu sistem o fiziği 30 metrelik gerçek arazide hücresel otomatla hesaplar ve her tahmini yangın sonrası Sentinel-2 uydu yanmış alanıyla yüzleştirir.",
       "sorunBaslik": "Sahadaki belirsizlik",
       "sorunMetin": "Değişken rüzgâr, engebeli topografya ve farklı yakıt türleri bir araya geldiğinde yangının hangi sırta tırmanacağını gözle kestirmek zordur.",
-      "yanitBaslik": "Veriye dayalı 3B öngörü",
+      "yanitBaslik": "Veriye dayalı 3D öngörü",
       "yanitMetin": "Uydu başlangıç noktası; yükselti, bitki örtüsü ve saatlik hava alanıyla birleşir, varış zamanı ve olası yayılım bandı arazi üzerinde canlanır.",
       "gorselEtiket": "Gece yayılım cephesi",
       "akis": {
-        "uydu": "Uydu tespiti",
-        "uyduAlt": "İlk konum ve zaman",
-        "araziHava": "Arazi ve hava",
-        "araziHavaAlt": "Eğim, örtü, rüzgâr, nem",
-        "tahmin": "3B tahmin",
-        "tahminAlt": "Varış zamanı ve olasılık"
+        "uydu": "Başlangıç · NASA FIRMS",
+        "uyduAlt": "Yörüngedeki termal uydu tespitleriyle tutuşma konumu ve saati alınır.",
+        "araziHava": "Fizik · Arazi ve Hava",
+        "araziHavaAlt": "30 m Copernicus DEM, ESA WorldCover örtüsü ve saatlik rüzgâr-nem birleşir.",
+        "tahmin": "Çıktı · 3D Tahmin ve Doğrulama",
+        "tahminAlt": "Varış zamanı, olasılık haritası ve Sentinel-2 yanmış alan kıyaslaması oluşur."
       }
     },
     "parcalar": {
       "etiket": "Sistem mimarisi",
       "baslik": "Dört parça, tek coğrafi ızgara",
-      "aciklama": "Uydu algılamasından etkileşimli 3B sahneye kadar her katman aynı arazi modeli üzerinde çalışır.",
+      "aciklama": "Uydu algılamasından etkileşimli 3D sahneye kadar her katman aynı arazi modeli üzerinde çalışır.",
       "gelistiriliyor": "Geliştiriliyor",
       "incele": "İncele",
       "uydu": {
-        "baslik": "Uydu tespiti",
+        "baslik": "NASA FIRMS termal tespiti",
         "alt": "NASA FIRMS",
-        "aciklama": "Yörüngedeki termal anomalilerle tutuşma konumu ve ilk tespit zamanı yakalanır.",
+        "aciklama": "VIIRS ve MODIS uydularından gelen sıcak nokta verileri simülasyonun başlangıç koordinatını ve saatini verir; canlı modda Türkiye genelindeki son tespitler doğrudan haritada seçilebilir.",
         "baglanti": "Canlı tespitleri gör"
       },
       "model": {
         "baslik": "Yayılım modeli",
         "alt": "Hücresel otomat",
-        "aciklama": "Rüzgâr, eğim, yakıt, eski yanık izi, nem ve kıvılcım sıçramasıyla varış zamanı hesaplanır.",
-        "baglanti": "Modeli incele"
+        "aciklama": "Tutuşma noktasından başlayarak eğim, yakıt sınıfı (orman, maki, kuru ot, tarım), eski yanık izi, saatlik rüzgâr, nem ve kıvılcım sıçraması birlikte hesaplanır. 20 bağımsız çalıştırmanın birleşimiyle yalnızca tek bir sınır değil, cephenin her noktaya varış saati ve olasılık bandı üretilir.",
+        "baglanti": "Fizik modelini incele"
       },
       "harita": {
-        "baslik": "3B web haritası",
+        "baslik": "3D web haritası",
         "alt": "Geçmiş ve canlı simülasyon",
         "aciklama": "Geçmiş yangınları zaman kaydırıcısıyla izleyin ya da Türkiye'de seçtiğiniz noktada anlık havayla canlı simülasyon çalıştırın.",
-        "gecmisBaglanti": "Geçmiş olaylar",
+        "gecmisBaglanti": "10 yangını 3D'de izle",
         "canliBaglanti": "Canlı simülasyon",
         "gorselEtiket": "Canlı simülasyon · Konum seçimi"
       },
       "iha": {
-        "baslik": "İHA keşif rotası",
+        "baslik": "İHA keşif rotası optimizasyonu",
         "alt": "Otonom izleme",
-        "aciklama": "Aktif yangın cephesi ve belirsizliği yüksek sınırlar için öncelikli keşif rotaları planlanır."
+        "aciklama": "20 olasılıksal koşumun en çok ayrıştığı, yani yangın sınırının en belirsiz olduğu yüksek riskli cepheler için uçuş menzili kısıtlı keşif rotaları planlanır."
       }
     },
+    "vitrin": {
+      "etiketler": {
+        "otomata": "Hücresel otomat",
+        "topografya": "30 m topoğrafya"
+      },
+      "model": {
+        "indeks": "01 — HÜCRESEL OTOMAT MODELİ",
+        "baslikAcik": "30 metrelik her hücrede",
+        "baslikSoluk": "varış zamanı ve yanma olasılığı.",
+        "gorselAltyazi": "30 m ızgarada 20× olasılıksal yayılım"
+      },
+      "iha": {
+        "indeks": "02 — UYDU TESPİTİ VE İHA KEŞFİ",
+        "baslikAcik": "Yörüngeden ilk kıvılcımı al,",
+        "baslikSoluk": "belirsiz cepheye rota çiz.",
+        "gorselAltyazi": "NASA FIRMS tespiti ve otonom keşif rotası"
+      },
+      "arsivIndeks": "03 — GERÇEK YANGIN ARŞİVİ"
+    },
     "yanginlar": {
-      "etiket": "Gerçek olay arşivi",
-      "baslik": "10 gerçek yangın üzerinde incelendi",
-      "aciklama": "Türkiye'nin farklı bölgelerindeki 10 gerçek yangın aynı modelle simüle edildi ve Sentinel-2 yanık alanıyla karşılaştırıldı. Bir nokta seçip 3B sahneyi doğrudan açın.",
+      "etiket": "Gerçek yangın arşivi",
+      "baslik": "10 gerçek Türkiye yangınını 3D haritada kıyaslayın",
+      "aciklama": "2020–2024 arasında farklı iklim ve arazilerde yaşanan 10 büyük yangın aynı v1 modeliyle çalıştırıldı ve Sentinel-2 dNBR yanmış alanıyla ölçüldü. Haritadan bir yangın seçip 3D zaman kaydırıcısını ve hata katmanlarını açın.",
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "konum": "Konum",
       "tarih": "Tutuşma tarihi",
-      "dogrulamaNotu": "Sentinel-2 yanık alanıyla karşılaştırıldı",
-      "haritadaAc": "3B haritada aç"
+      "dogrulamaNotu": "Sentinel-2 dNBR yanmış alanıyla doğrulandı",
+      "haritadaAc": "3D haritada aç"
     },
     "kapanis": {
-      "etiket": "Etkileşimli 3B sahne",
-      "baslik": "Modeli gerçek arazide deneyimleyin",
-      "aciklama": "Geçmiş yangınların saat saat gelişimini 3B haritada oynatın ya da güncel hava verisiyle yeni bir nokta için canlı öngörü oluşturun.",
-      "gecmisOlaylar": "Geçmiş olayları incele",
-      "canliSimulasyon": "Canlı simülasyonu dene"
+      "etiket": "Hemen başla",
+      "baslik": "Geçmiş bir yangını izleyin ya da yeni bir nokta seçin",
+      "aciklama": "10 gerçek olayın saat saat yayılımını ve uydu doğrulamasını 3D sahnede inceleyin; isterseniz Türkiye haritasında istediğiniz koordinatta güncel hava verisiyle kendi simülasyonunuzu çalıştırın.",
+      "gecmisOlaylar": "10 Yangını 3D'de İzle",
+      "canliSimulasyon": "Canlı Simülasyon Çalıştır"
     },
     "kunye": {
       "proje": "Mersin Üniversitesi Bilgisayar Mühendisliği Bitirme Projesi",
@@ -330,7 +361,7 @@
       },
       "hata": {
         "baslik": "Gerçekle karşılaştırma",
-        "aciklama": "Geçmiş yangınlarda modelin tahmin ettiği alan, yangın sonrası Sentinel-2 yanık alanıyla üst üste konarak örtüşen, fazla ve kaçırılan bölgeler incelenir.",
+        "aciklama": "Geçmiş yangınlarda modelin tahmin ettiği alan, yangın sonrası Sentinel-2 yanmış alanıyla üst üste konarak örtüşen, fazla ve kaçırılan bölgeler incelenir.",
         "etiket": "Marmaris 2022 · Sentinel-2 karşılaştırması"
       }
     },

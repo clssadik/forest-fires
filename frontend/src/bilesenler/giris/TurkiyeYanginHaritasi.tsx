@@ -59,20 +59,14 @@ export function TurkiyeYanginHaritasi() {
     YANGIN_NOKTALARI.find((y) => y.ad === seciliAd) ?? YANGIN_NOKTALARI[0]
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
-      {/* Sol: Saf koyu cam yüzey üzerinde SVG Türkiye haritası */}
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-b from-[#111010] to-[#080809] p-5 ring-1 ring-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-6">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-24 left-1/2 h-48 w-96 -translate-x-1/2 rounded-full bg-ates/[0.07] blur-3xl"
-        />
-
-        <div className="relative mb-3 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1 text-[11px] font-medium tracking-[0.04em] text-soluk ring-1 ring-white/[0.07]">
-            <span aria-hidden className="size-1.5 rounded-full bg-ates shadow-[0_0_8px_rgba(236,90,58,0.9)]" />
+    <div className="grid grid-cols-1 border border-white/[0.1] bg-black lg:grid-cols-[1fr_340px]">
+      {/* Sol: Saf siyah yüzey üzerinde SVG Türkiye haritası */}
+      <div className="relative overflow-hidden border-b border-white/[0.1] bg-black p-5 sm:p-7 lg:border-r lg:border-b-0">
+        <div className="relative mb-4 flex items-center justify-between gap-2">
+          <span className="text-[10.5px] font-medium tracking-[0.2em] text-white/45 uppercase">
             {t('giris.yanginlar.haritaEtiket')}
           </span>
-          <span className="text-[12px] font-medium text-ikincil">{secili.baslik}</span>
+          <span className="text-[12px] font-medium tracking-[0.02em] text-white/80">{secili.baslik}</span>
         </div>
 
         <svg
@@ -210,8 +204,8 @@ export function TurkiyeYanginHaritasi() {
           })()}
         </svg>
 
-        {/* Hızlı seçim çipleri: mobil ve klavye kullanımını kolaylaştırır */}
-        <div className="relative mt-4 flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-4">
+        {/* Hızlı seçim şeridi */}
+        <div className="relative mt-5 flex flex-wrap gap-1.5 border-t border-white/[0.08] pt-5">
           {YANGINLAR_META.map((y) => {
             const aktif = y.ad === secili.ad
             return (
@@ -220,10 +214,10 @@ export function TurkiyeYanginHaritasi() {
                 type="button"
                 aria-pressed={aktif}
                 onClick={() => setSeciliAd(y.ad)}
-                className={`rounded-full px-3 py-1 text-[11.5px] font-medium transition-all ${
+                className={`border px-3 py-1 text-[11px] font-medium tracking-[0.02em] transition-colors ${
                   aktif
-                    ? 'bg-ates/18 text-ates-acik ring-1 ring-ates/40 shadow-[0_0_14px_rgba(236,90,58,0.18)]'
-                    : 'bg-white/[0.03] text-soluk ring-1 ring-white/[0.05] hover:bg-white/[0.07] hover:text-metin'
+                    ? 'border-white bg-white text-black'
+                    : 'border-white/[0.1] bg-black text-white/50 hover:border-white/30 hover:text-white'
                 }`}
               >
                 {y.baslik}
@@ -233,35 +227,25 @@ export function TurkiyeYanginHaritasi() {
         </div>
       </div>
 
-      {/* Sağ: Seçili yangın cam bilgi kartı */}
-      <aside className="relative flex flex-col justify-between overflow-hidden rounded-[24px] bg-gradient-to-b from-[#121110] to-[#080809] p-6 ring-1 ring-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-20 -right-16 size-44 rounded-full bg-ates/[0.10] blur-3xl"
-        />
-
-        <div className="relative">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-ates/12 px-3 py-1 text-[11px] font-medium tracking-[0.03em] text-ates-acik ring-1 ring-ates/25">
-            <span aria-hidden className="size-1.5 rounded-full bg-ates" />
-            {t('giris.yanginlar.etiket')}
-          </div>
-
-          <h3 className="mt-4 text-2xl font-light tracking-[-0.03em] text-metin sm:text-[26px]">
+      {/* Sağ: Seçili yangın keskin bilgi paneli */}
+      <aside className="flex flex-col justify-between bg-[#050505] p-6 sm:p-7">
+        <div>
+          <h3 className="font-baslik text-2xl font-semibold tracking-[-0.02em] text-white sm:text-[28px]">
             {secili.baslik}
           </h3>
 
-          <dl className="mt-5 space-y-3.5 border-t border-white/[0.07] pt-5 text-[13px]">
+          <dl className="mt-6 space-y-4 border-t border-white/[0.08] pt-6 text-[13px]">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-soluk">{t('giris.yanginlar.konum')}</dt>
-              <dd className="text-right font-medium text-metin">{secili.konum}</dd>
+              <dt className="text-white/45">{t('giris.yanginlar.konum')}</dt>
+              <dd className="text-right font-medium text-white/90">{secili.konum}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-soluk">{t('giris.yanginlar.tarih')}</dt>
-              <dd className="text-right font-medium text-metin">{secili.tarih}</dd>
+              <dt className="text-white/45">{t('giris.yanginlar.tarih')}</dt>
+              <dd className="text-right font-medium text-white/90">{secili.tarih}</dd>
             </div>
           </dl>
 
-          <p className="mt-5 rounded-2xl bg-white/[0.03] px-3.5 py-3 text-[12.5px] leading-relaxed text-ikincil ring-1 ring-white/[0.06]">
+          <p className="mt-6 border-l border-ates/70 pl-3.5 text-[12.5px] leading-relaxed text-white/55">
             {t('giris.yanginlar.dogrulamaNotu')}
           </p>
         </div>
@@ -269,10 +253,10 @@ export function TurkiyeYanginHaritasi() {
         <button
           type="button"
           onClick={() => gecmisSec(secili.ad)}
-          className="relative mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ates px-5 py-3 text-[13px] font-medium text-metin shadow-[0_0_28px_rgba(236,90,58,0.34)] transition-all hover:bg-ates-acik hover:shadow-[0_0_34px_rgba(242,138,94,0.45)]"
+          className="mt-8 inline-flex w-full items-center justify-center gap-2.5 bg-white px-5 py-3.5 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
         >
           <span>{t('giris.yanginlar.haritadaAc')}</span>
-          <IkonOk className="size-4" />
+          <IkonOk className="size-3.5" />
         </button>
       </aside>
     </div>
