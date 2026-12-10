@@ -23,8 +23,8 @@ const AG = 460 // arazi örgüsü (hücre)
 // Zemin, yangın karesinin ([0, 1]²) çevresine taşar; kenarlara doğru siyaha karışıp kaybolur
 const ALT = -1.6
 const ARALIK = 4.2
-const SONUM_IC = 0.56 // merkezden (uv, gürültüyle bozulmuş) bu uzaklıktan sonra dağılmaya başlar
-const SONUM_DIS = 1.32
+const SONUM_IC = -0.05 // merkezden (uv, gürültüyle bozulmuş) bu uzaklıktan sonra dağılmaya başlar
+const SONUM_DIS = 0.42
 const ICSEL = 1.5 // arazi için iç süper örnekleme
 const IHA_ICSEL = 2 // İHA için iç süper örnekleme
 const RELYEF = 0.74 // dünya biriminde en büyük yükseklik
@@ -329,12 +329,12 @@ function araziDokulari(): AraziDokulari {
       const k = j * N + i
       const u = ALT + ((i + 0.5) / N) * ARALIK
       const v = ALT + ((j + 0.5) / N) * ARALIK
-      // düzensiz dağılma: gürültüyle yırtılmış sınır, kenara doğru seyrelen adacıklar
+      // düzensiz dağılma: yalnızca arkaya (ufka) doğru, kapalı bir şekil oluşturmadan; yanlar ve ön
+      // kadraj dışına taşar. Büyük ölçekli gürültü sınırı çıkıntılara ve adacıklara böler.
       const uzak =
-        Math.hypot((u - 0.5) * 1.1, v - 0.5) +
-        0.32 * Math.max(0, u + v - 1.05) + // kameraya yakın taraf ekranda geniş: daha erken dağılsın
-        0.42 * (fbm(u * 2.2 + 11, v * 2.2, 83, 3) - 0.5) +
-        0.16 * (fbm(u * 7, v * 7, 87, 3) - 0.5)
+        (0.62 - (u + v)) * 0.6 +
+        0.8 * (fbm(u * 1.3 + 11, v * 1.3, 83, 3) - 0.5) +
+        0.3 * (fbm(u * 4.5, v * 4.5, 87, 3) - 0.5)
       const kus = yumusak(SONUM_IC, SONUM_DIS, uzak)
       const parca = fbm(u * 16, v * 16, 89, 3) * 0.7 + fbm(u * 46, v * 46, 97, 2) * 0.3
       const sonum = Math.pow(1 - kus, 1.4) * yumusak(kus * 0.95 - 0.06, kus * 0.95 + 0.06, parca)
@@ -791,7 +791,7 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       tuval.height = Math.round(Y * dpr)
       F = Math.min(G * 1.82, Y * 2.43)
       cx = G * 0.5
-      cy = Y * 0.55
+      cy = Y * 0.6
       sahneKur()
     }
 
