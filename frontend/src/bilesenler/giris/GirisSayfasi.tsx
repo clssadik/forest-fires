@@ -231,7 +231,7 @@ export function GirisSayfasi() {
 
       {/* 4. Editoryal Vitrin 01 — Yayılım Modeli ve 3 Aşamalı Veri Akışı */}
       <Bolum className="max-w-7xl border-t border-white/[0.08] py-12 sm:py-16">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.86fr_1.14fr] lg:gap-12">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14">
           <div>
             <h2 className="font-baslik text-[26px] leading-[1.12] font-semibold tracking-[-0.02em] sm:text-[32px] lg:text-[36px]">
               <span className="block text-white">{t('giris.vitrin.model.baslikAcik')}</span>
@@ -256,7 +256,7 @@ export function GirisSayfasi() {
             </div>
           </div>
 
-          <div className="relative mx-auto aspect-square w-full max-w-[660px] overflow-hidden bg-black">
+          <div className="relative mx-auto aspect-square w-full max-w-[508px] overflow-hidden bg-black">
             <VitrinVideo
               src="/videolar/model-vitrin.mp4"
               poster="/videolar/model-vitrin.webp"
