@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 /*
- * Giriş sayfasının sağ çerçevesi için yaşayan 2B yayılım sahnesi (yazısız).
- * Saf <canvas>: gece, yüksek irtifadan optik + termal görünüm.
- * Prosedürel sırt/vadi arazisi, mikro kabartma ve orman örtüsü dokusu;
- * eğim + rüzgâr + yakıtla anizotrop Dijkstra varış zamanı (TOA). Her karede:
- * baş/kanat/geri ateşe göre değişen alev cephesi, soğuyan yanık iç alan ve
- * közler, rüzgârla sürüklenen duman ve kıvılcımlar, ara sıra sıçrama odakları.
- * 18 sn'lik döngü, sonunda yumuşak sönüp yeniden başlar.
+ * Giriş sayfası hero görselinin kaynağı (önceden MP4 olarak kaydedilir).
+ * Prosedürel sırt/vadi arazisi; eğim + rüzgâr + yakıtla anizotrop Dijkstra varış
+ * zamanı (TOA). Her kare kartografik dille çizilir (eş yükselti eğrileri, taralı
+ * yanık alan, cephe çizgisi ve alev çentikleri, rüzgâr okları, duman, kıvılcım,
+ * sıçrama odakları), sonra her model hücresi tek, yumuşak kenarlı bir noktaya
+ * indirgenir. Gidip gelen bir sürgünün sağında aynı sahne termal ısı alanından
+ * (alev, soğuyan yanık, güneş almış yamaç) demir paletiyle gösterilir.
+ * 18 sn'lik döngü; sürgü ve rüzgâr okları döngüye kilitli, video dikişsiz döner.
  */
 
 // ---------- Sabitler ----------
@@ -735,78 +736,7 @@ function alevGorseli(enSicak: number) {
   c.putImageData(veri, 0, 0)
   return { tuval: t, taban: tx / G }
 }
-
-/** Ağaç tepesi dokusu: overlay ile karışan gri döşeme (128 nötr). */
-function tacDokusu() {
-  const T = 512
-  const H = 6
-  const kapsama = new Float32Array(T * T)
-  const isik = new Float32Array(T * T)
-  const kac = T / H
-  for (let cy = 0; cy < kac; cy++) {
-    for (let cx = 0; cx < kac; cx++) {
-      const px = (cx + karma(cx, cy, 301)) * H
-      const py = (cy + karma(cx, cy, 302)) * H
-      const r = 2.1 + 2.1 * karma(cx, cy, 303)
-      const R = Math.ceil(r)
-      for (let dy = -R; dy <= R; dy++) {
-        for (let dx = -R; dx <= R; dx++) {
-          const q = Math.hypot(dx, dy) / r
-          if (q >= 1) continue
-          const xx = (((Math.floor(px) + dx) % T) + T) % T
-          const yy = (((Math.floor(py) + dy) % T) + T) % T
-          const j = yy * T + xx
-          const kap = 1 - q * q
-          if (kap > kapsama[j]) {
-            kapsama[j] = kap
-            isik[j] = Math.max(-1, Math.min(1, -(dx + dy) / (1.6 * r)))
-          }
-        }
-      }
-    }
-  }
-  const t = tuvalYap(T, T)
-  const c = t.getContext('2d')!
-  const veri = c.createImageData(T, T)
-  for (let i = 0; i < T * T; i++) {
-    const k = kapsama[i]
-    const v = 128 - (1 - k) * 78 + k * isik[i] * 70
-    veri.data[i * 4] = v
-    veri.data[i * 4 + 1] = v
-    veri.data[i * 4 + 2] = v
-    veri.data[i * 4 + 3] = 255
-  }
-  c.putImageData(veri, 0, 0)
-  return t
-}
-
 // ---------- Parçacıklar ----------
-
-interface Akis {
-  x: number
-  y: number
-  omur: number
-  yas: number
-  iz: number[]
-}
-
-function akisDogur(p: Akis | null, rnd: () => number, ilk: boolean): Akis {
-  const a = p ?? { x: 0, y: 0, omur: 0, yas: 0, iz: [] }
-  if (ilk || rnd() < 0.55) {
-    a.x = rnd() * AG
-    a.y = rnd() * AY
-  } else if (rnd() < 0.5) {
-    a.x = -4
-    a.y = rnd() * AY
-  } else {
-    a.x = rnd() * AG
-    a.y = AY + 4
-  }
-  a.omur = 3 + rnd() * 3.5
-  a.yas = ilk ? rnd() * a.omur : 0
-  a.iz.length = 0
-  return a
-}
 
 interface Duman {
   x: number
@@ -855,6 +785,59 @@ function mulberry(tohum: number) {
   }
 }
 
+// ---------- Noktalı kartografik görünüm ----------
+
+/** Termal demir paleti: soğuk mor → macenta → turuncu → akkor beyaz. */
+const DEMIR = (() => {
+  const duraklar: [number, number, number, number][] = [
+    [0, 0, 0, 10],
+    [0.16, 26, 6, 78],
+    [0.36, 112, 14, 138],
+    [0.54, 205, 44, 78],
+    [0.7, 244, 112, 26],
+    [0.85, 255, 196, 66],
+    [1, 255, 252, 232],
+  ]
+  const t = new Uint8Array(256 * 3)
+  for (let i = 0; i < 256; i++) {
+    const v = i / 255
+    let j = 0
+    while (j < duraklar.length - 2 && v > duraklar[j + 1][0]) j++
+    const a = duraklar[j]
+    const b = duraklar[j + 1]
+    const f = (v - a[0]) / (b[0] - a[0])
+    for (let c = 0; c < 3; c++) t[i * 3 + c] = a[c + 1] + (b[c + 1] - a[c + 1]) * f
+  }
+  return t
+})()
+
+const NOKTA_SEVIYE = 12
+
+/** Hücre içinde ortalanmış, kenarı yumuşatılmış nokta çekirdekleri (yarıçap parlaklıkla büyür). */
+function noktaCekirdekleri(P: number) {
+  const cekirdekler: Float32Array[] = []
+  const ornek = 5
+  for (let l = 0; l < NOKTA_SEVIYE; l++) {
+    const r = P * (0.17 + (0.17 * l) / (NOKTA_SEVIYE - 1))
+    const k = new Float32Array(P * P)
+    for (let y = 0; y < P; y++) {
+      for (let x = 0; x < P; x++) {
+        let kap = 0
+        for (let sy = 0; sy < ornek; sy++) {
+          for (let sx = 0; sx < ornek; sx++) {
+            const dx = x + (sx + 0.5) / ornek - P / 2
+            const dy = y + (sy + 0.5) / ornek - P / 2
+            if (dx * dx + dy * dy < r * r) kap++
+          }
+        }
+        k[y * P + x] = kap / (ornek * ornek)
+      }
+    }
+    cekirdekler.push(k)
+  }
+  return cekirdekler
+}
+
 // ---------- Bileşen ----------
 
 export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean } = {}) {
@@ -867,15 +850,9 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     const ctx = tuval.getContext('2d')
     if (!ctx) return
 
-    const azalt = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const model = modelKur()
     const rnd = mulberry(20260722)
 
-    // Ekran dışı katmanlar
-    const zemin = tuvalYap(1, 1)
-    const ortuTuval = tuvalYap(1, 1)
-    const golgeTuval = tuvalYap(AG, AY)
-    const maskeTuval = tuvalYap(AG, AY)
     const komurTuval = tuvalYap(AG, AY)
     const atesTuval = tuvalYap(AG, AY)
     const hale1 = tuvalYap(120, 75)
@@ -890,146 +867,161 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     const parlama = parlamaGorseli()
     const alevBas = alevGorseli(1)
     const alevKanat = alevGorseli(0.55)
-    const tac = tacDokusu()
 
-    // Gece kabartması (ay ışığı serinliğinde) ve orman maskesi (bir kez)
+    // Kabartma ve orman örtüsü (model ızgarasında, bir kez)
+    const golgeTuval = tuvalYap(AG, AY)
+    const ormanTuval = tuvalYap(AG, AY)
     {
       const g = golgeTuval.getContext('2d')!
-      const veri = g.createImageData(AG, AY)
-      const m = maskeTuval.getContext('2d')!
-      const mv = m.createImageData(AG, AY)
+      const gv = g.createImageData(AG, AY)
+      const o = ormanTuval.getContext('2d')!
+      const ov = o.createImageData(AG, AY)
       for (let i = 0; i < N; i++) {
-        const s = model.golge[i]
-        const z = model.yukseklik[i]
-        const v = 4 + 30 * Math.pow(s, 1.5) + 9 * z
-        veri.data[i * 4] = v * 1.02
-        veri.data[i * 4 + 1] = v
-        veri.data[i * 4 + 2] = v * 1.04
-        veri.data[i * 4 + 3] = 255
-        mv.data[i * 4] = 46
-        mv.data[i * 4 + 1] = 74
-        mv.data[i * 4 + 2] = 44
-        mv.data[i * 4 + 3] = 255 * yumusak(0.3, 0.85, model.yakit[i])
+        const v = 4 + 34 * Math.pow(model.golge[i], 1.5) + 10 * model.yukseklik[i]
+        gv.data[i * 4] = v
+        gv.data[i * 4 + 1] = v * 1.01
+        gv.data[i * 4 + 2] = v * 1.05
+        gv.data[i * 4 + 3] = 255
+        ov.data[i * 4] = 70
+        ov.data[i * 4 + 1] = 112
+        ov.data[i * 4 + 2] = 78
+        ov.data[i * 4 + 3] = 255 * yumusak(0.35, 0.95, model.yakit[i])
       }
-      g.putImageData(veri, 0, 0)
-      m.putImageData(mv, 0, 0)
+      g.putImageData(gv, 0, 0)
+      o.putImageData(ov, 0, 0)
     }
 
-    let G = 0 // css genişlik
-    let Y = 0
-    let dpr = 1
-    let s = 1 // ince hücre → css px
+    // Boyutlar: P cihaz pikseli aralıklı nokta ızgarası; harita her hücreye 2 × 2 piksel düşecek çözünürlükte çizilir
+    let DG = 1
+    let DY = 1
+    let P = 4
+    let HG = 1
+    let HY = 1
+    let s = 1
     let ox = 0
     let oy = 0
+    let cekirdekler: Float32Array[] = []
+    let cikti: ImageData | null = null
+    let hucreIndeks = new Int32Array(0)
+    const harita = tuvalYap(1, 1)
+    const hc = harita.getContext('2d')!
+    const taban = tuvalYap(1, 1)
+    const korKatman = tuvalYap(1, 1)
+    const ara = tuvalYap(1, 1)
+    const arac = ara.getContext('2d')!
+    const kucuk = tuvalYap(1, 1)
+    const kucukCtx = kucuk.getContext('2d', { willReadFrequently: true })!
 
-    const zeminKur = () => {
-      zemin.width = tuval.width
-      zemin.height = tuval.height
-      const z = zemin.getContext('2d')!
-      z.setTransform(dpr, 0, 0, dpr, 0, 0)
-      z.fillStyle = '#040405'
-      z.fillRect(0, 0, G, Y)
+    const katmanlariKur = () => {
+      const k = 0.75 // çizgi kalınlıkları nokta hücresine göre (hücre başına 2 harita pikseli)
+
+      taban.width = HG
+      taban.height = HY
+      const z = taban.getContext('2d')!
+      z.fillStyle = '#0b0c0e'
+      z.fillRect(0, 0, HG, HY)
       z.imageSmoothingEnabled = true
       z.imageSmoothingQuality = 'high'
+      z.globalAlpha = 0.42
       z.drawImage(golgeTuval, ox, oy, AG * s, AY * s)
-
-      // orman örtüsü: ağaç tepesi dokusu yalnız yakıtlı yamaçlarda
-      ortuTuval.width = tuval.width
-      ortuTuval.height = tuval.height
-      const o = ortuTuval.getContext('2d')!
-      o.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const desen = o.createPattern(tac, 'repeat')
-      if (desen) {
-        desen.setTransform(new DOMMatrix().scale(0.5))
-        o.fillStyle = desen
-        o.fillRect(0, 0, G, Y)
-        o.globalCompositeOperation = 'destination-in'
-        o.imageSmoothingEnabled = true
-        o.drawImage(maskeTuval, ox, oy, AG * s, AY * s)
-        z.setTransform(1, 0, 0, 1, 0, 0)
-        z.globalCompositeOperation = 'overlay'
-        z.globalAlpha = 0.45
-        z.drawImage(ortuTuval, 0, 0)
-        z.setTransform(dpr, 0, 0, dpr, 0, 0)
-      }
-      z.globalCompositeOperation = 'source-over'
+      z.globalAlpha = 0.1
+      z.drawImage(ormanTuval, ox, oy, AG * s, AY * s)
       z.globalAlpha = 1
-
-      // eş yükselti eğrileri
       z.lineJoin = 'round'
       z.lineCap = 'round'
       for (const ana of [false, true]) {
         z.beginPath()
         for (const e of model.egriler) if (e.ana === ana) egriYolu(z, e.egri, s, ox, oy)
-        z.strokeStyle = ana ? 'rgba(236,236,240,0.17)' : 'rgba(236,236,240,0.065)'
-        z.lineWidth = ana ? 0.9 : Math.max(0.5, 1 / dpr)
+        z.strokeStyle = ana ? 'rgba(225,230,238,0.34)' : 'rgba(225,230,238,0.14)'
+        z.lineWidth = (ana ? 1.5 : 0.9) * k
         z.stroke()
       }
-
-      // koordinat ızgarası (1 km) ve kenar çentikleri
       const km = (1000 / (HUCRE_M / 2)) * s
-      z.strokeStyle = 'rgba(255,255,255,0.03)'
-      z.lineWidth = 1 / dpr
+      z.strokeStyle = 'rgba(255,255,255,0.3)'
+      z.lineWidth = 1 * k
       z.beginPath()
-      for (let x = ox % km; x < G; x += km) {
-        const px = Math.round(x * dpr) / dpr + 0.5 / dpr
-        z.moveTo(px, 0)
-        z.lineTo(px, Y)
-      }
-      for (let y = oy % km; y < Y; y += km) {
-        const py = Math.round(y * dpr) / dpr + 0.5 / dpr
-        z.moveTo(0, py)
-        z.lineTo(G, py)
-      }
-      z.stroke()
-      z.strokeStyle = 'rgba(255,255,255,0.28)'
-      z.beginPath()
-      for (let x = ox % (km / 5); x < G; x += km / 5) {
-        const k = Math.abs(((x - (ox % km)) / km) % 1)
-        const u = k < 0.01 || k > 0.99 ? 6 : 3
-        z.moveTo(x, 0)
-        z.lineTo(x, u)
-        z.moveTo(x, Y)
-        z.lineTo(x, Y - u)
-      }
-      for (let y = oy % (km / 5); y < Y; y += km / 5) {
-        const k = Math.abs(((y - (oy % km)) / km) % 1)
-        const u = k < 0.01 || k > 0.99 ? 6 : 3
-        z.moveTo(0, y)
-        z.lineTo(u, y)
-        z.moveTo(G, y)
-        z.lineTo(G - u, y)
+      for (let x = ox + km / 2; x < HG; x += km) {
+        for (let y = oy + km / 2; y < HY; y += km) {
+          z.moveTo(x - 6 * k, y)
+          z.lineTo(x + 6 * k, y)
+          z.moveTo(x, y - 6 * k)
+          z.lineTo(x, y + 6 * k)
+        }
       }
       z.stroke()
 
-      // kenar kararması
-      const vin = z.createRadialGradient(G / 2, Y / 2, Math.min(G, Y) * 0.35, G / 2, Y / 2, Math.hypot(G, Y) * 0.6)
-      vin.addColorStop(0, 'rgba(0,0,0,0)')
-      vin.addColorStop(1, 'rgba(0,0,0,0.55)')
-      z.fillStyle = vin
-      z.fillRect(0, 0, G, Y)
+      // yanık alan: kızıl tarama ve kızıl eş yükselti eğrileri (kömür maskesiyle kesilir)
+      korKatman.width = HG
+      korKatman.height = HY
+      const kk = korKatman.getContext('2d')!
+      kk.strokeStyle = 'rgba(236,90,58,0.24)'
+      kk.lineWidth = 1.2 * k
+      kk.beginPath()
+      const adim = 9 * k
+      for (let d = -HY; d < HG; d += adim) {
+        kk.moveTo(d, HY)
+        kk.lineTo(d + HY, 0)
+      }
+      kk.stroke()
+      kk.lineJoin = 'round'
+      for (const ana of [false, true]) {
+        kk.beginPath()
+        for (const e of model.egriler) if (e.ana === ana) egriYolu(kk, e.egri, s, ox, oy)
+        kk.strokeStyle = ana ? 'rgba(242,138,94,0.88)' : 'rgba(236,90,58,0.6)'
+        kk.lineWidth = (ana ? 1.6 : 1) * k
+        kk.stroke()
+      }
+      ara.width = HG
+      ara.height = HY
     }
 
     const boyutla = () => {
-      const r = tuval.getBoundingClientRect()
-      G = Math.max(1, r.width)
-      Y = Math.max(1, r.height)
-      dpr = Math.min(window.devicePixelRatio || 1, 2.5)
-      tuval.width = Math.round(G * dpr)
-      tuval.height = Math.round(Y * dpr)
-      s = Math.max(G / AG, Y / AY)
-      ox = (G - AG * s) / 2
-      oy = (Y - AY * s) / 2
-      zeminKur()
+      if (kayitModu) {
+        const r = tuval.getBoundingClientRect()
+        const dpr = window.devicePixelRatio || 1
+        DG = Math.round(r.width * dpr)
+        DY = Math.round(r.height * dpr)
+        P = Math.max(3, Math.round(2 * dpr))
+      } else {
+        const r = tuval.getBoundingClientRect()
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+        DG = Math.max(1, Math.round(r.width * dpr))
+        DY = Math.max(1, Math.round(r.height * dpr))
+        P = Math.max(3, Math.round(2 * dpr))
+      }
+      tuval.width = DG
+      tuval.height = DY
+      const CG = Math.floor(DG / P)
+      const CY = Math.floor(DY / P)
+      HG = CG * 2
+      HY = CY * 2
+      harita.width = HG
+      harita.height = HY
+      kucuk.width = CG
+      kucuk.height = CY
+      s = Math.max(HG / AG, HY / AY)
+      ox = (HG - AG * s) / 2
+      oy = (HY - AY * s) / 2
+      cekirdekler = noktaCekirdekleri(P)
+      cikti = ctx.createImageData(DG, DY)
+      hucreIndeks = new Int32Array(CG * CY)
+      for (let cy = 0; cy < CY; cy++) {
+        for (let cx = 0; cx < CG; cx++) {
+          const fx = Math.floor((cx * 2 + 1 - ox) / s)
+          const fy = Math.floor((cy * 2 + 1 - oy) / s)
+          hucreIndeks[cy * CG + cx] = fx >= 0 && fy >= 0 && fx < AG && fy < AY ? fy * AG + fx : -1
+        }
+      }
+      katmanlariKur()
     }
 
     // ---------- Ateş rasterı ----------
 
-    const basSira = new Int32Array(BAS_KAPASITE) // şiddetli baş ateşi hücreleri
+    const basSira = new Int32Array(BAS_KAPASITE)
     let basSay = 0
-    const icSira = new Int32Array(IC_KAPASITE) // tüten taze yanık
+    const icSira = new Int32Array(IC_KAPASITE)
     let icSay = 0
-    const kanatSira = new Int32Array(KANAT_KAPASITE) // kanat ve geri ateşi hücreleri
+    const kanatSira = new Int32Array(KANAT_KAPASITE)
     let kanatSay = 0
 
     const rasterGuncelle = (saat: number, atesAlfa: number, an: number) => {
@@ -1039,8 +1031,6 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       basSay = 0
       icSay = 0
       kanatSay = 0
-
-      // iki kayan türbülans katmanı: biri rüzgârla akar, biri yana kıvrılır
       const k1x = -RUZGAR.x * an * 11
       const k1y = -RUZGAR.y * an * 11
       const k2x = -RUZGAR.x * an * 4 + RUZGAR.y * an * 6 + 97
@@ -1084,12 +1074,10 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
             (doku[r2b + c2] * (1 - f2x) + doku[r2b + c2b] * f2x) * f2y
           const n0 = doku[r0 + ((x + 151) & 255)]
 
-          // cephenin gerisindeki uzaklık (ince hücre); baş ateşinde dilli ve kaynayan kenar
           const dYal = fark * hz
           const d = dYal + (n1 - 0.5) * (1.2 + 8 * sd)
           const D = 1.4 + 11 * sd
 
-          // Kömür: taze yanık koyu kızıl-kahve, soğudukça mat kül-siyah
           const dk = dYal + (n0 - 0.5) * 1.6
           if (dk > -0.4) {
             const kapsama = Math.min(1, (dk + 0.4) / Math.min(D, 2.6))
@@ -1103,14 +1091,12 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
             kd[o + 3] = 0
           }
 
-          // Termal ışıma
           let T = 0
           if (d >= 0 && d < D) {
             const u = d / D
             const sekil = u < 0.14 ? u / 0.14 : Math.pow(1 - (u - 0.14) / 0.86, 1.5)
             T = Math.min(1, (0.3 + 0.82 * sd) * sekil * (0.55 + 0.9 * n2))
             if (sd < 0.55) {
-              // kanat ve geri ateşi: kesik kesik için için yanan kenar
               const kir = yumusak(0.4, 0.6, n0 * 0.65 + n1 * 0.35)
               T *= kir + (1 - kir) * (sd / 0.55)
             }
@@ -1119,11 +1105,9 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
               if (basSay < BAS_KAPASITE) basSira[basSay++] = i
             } else if (sekil > 0.5 && T > 0.12 && kanatSay < KANAT_KAPASITE) kanatSira[kanatSay++] = i
           } else if (d < 0) {
-            // önden ısınma: yalnız baş ateşinin önünde silik kızıl
-            const P = 0.6 + 4.5 * sd
-            if (d > -P) T = 0.22 * sd * (1 + d / P) * (0.5 + n1)
+            const P0 = 0.6 + 4.5 * sd
+            if (d > -P0) T = 0.22 * sd * (1 + d / P0) * (0.5 + n1)
           } else {
-            // yanık iç: soğuyan zemin ve dağınık közler
             const gecen = Math.max(0, fark - D / hz)
             T = 0.16 * Math.exp(-gecen / 0.35) * (0.55 + 0.45 * n0) * yk
             const kr = kor[i]
@@ -1148,7 +1132,6 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       komurCtx.putImageData(komurVeri, 0, 0)
       atesCtx.putImageData(atesVeri, 0, 0)
 
-      // ışık saçılması: iki kademe küçültme; geniş olan araziyi kızıla boyar
       hale1Ctx.clearRect(0, 0, 120, 75)
       hale1Ctx.imageSmoothingQuality = 'high'
       hale1Ctx.drawImage(atesTuval, 0, 0, 120, 75)
@@ -1162,25 +1145,6 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     }
 
     // ---------- Parçacıklar ----------
-
-    const akislar: Akis[] = []
-    for (let i = 0; i < 64; i++) akislar.push(akisDogur(null, rnd, true))
-    const akisGuncelle = (dt: number, an: number) => {
-      for (const a of akislar) {
-        a.yas += dt
-        const sap = (degerGurultusu(a.x * 0.012, a.y * 0.012 + an * 0.06, 5) - 0.5) * 1.1
-        const c = Math.cos(sap)
-        const sn = Math.sin(sap)
-        const vx = RUZGAR.x * c - RUZGAR.y * sn
-        const vy = RUZGAR.x * sn + RUZGAR.y * c
-        const hz = 62 + 22 * degerGurultusu(a.x * 0.02, a.y * 0.02, 9)
-        a.x += vx * hz * dt
-        a.y += vy * hz * dt
-        a.iz.push(a.x, a.y)
-        if (a.iz.length > 44) a.iz.splice(0, 2)
-        if (a.yas > a.omur || a.x > AG + 30 || a.y < -30) akisDogur(a, rnd, false)
-      }
-    }
 
     const dumanlar: Duman[] = []
     const kivilcimlar: Kivilcim[] = []
@@ -1248,7 +1212,6 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
 
     const parcacikGuncelle = (dt: number, an: number, saat: number, atesAlfa: number) => {
       const { toa, yakit, sicrama } = model
-      akisGuncelle(dt, an)
       if (atesAlfa > 0.05) {
         const yog = Math.min(1, basSay / 900)
         dumanBirikim += dt * (basSay ? 5 + 24 * yog : 0) * atesAlfa + dt * (icSay ? 4 : 0) * atesAlfa
@@ -1264,7 +1227,6 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
           kivilcimBirikim -= 1
           if (kivilcimlar.length < 280 && basSay) kivilcimDogur(basSira[Math.floor(rnd() * basSay)], null)
         }
-        // ana sıçrama odağından hemen önce rüzgârla taşınan iri kıvılcımlar
         if (saat > sicrama.saat - 1.3 && saat < sicrama.saat + 0.1 && basSay) {
           hedefBirikim += dt * 3
           while (hedefBirikim >= 1) {
@@ -1337,32 +1299,38 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       }
     }
 
-    // ---------- Kare çizimi ----------
+    // ---------- Harita karesi (kartografik dil, ara çözünürlükte) ----------
 
-    const ciz = (saat: number, atesAlfa: number, an: number) => {
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.globalAlpha = 1
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.drawImage(zemin, 0, 0)
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.imageSmoothingEnabled = true
-      ctx.imageSmoothingQuality = 'high'
-      const W = AG * s
-      const H = AY * s
+    const haritaCiz = (saat: number, atesAlfa: number, an: number) => {
+      const k = 0.75
+      const faz = (an / DONGU_SN) * Math.PI * 2 // döngüye kilitli: video dikişsiz döner
+      const X = (fx: number) => ox + fx * s
+      const Y = (fy: number) => oy + fy * s
+      hc.setTransform(1, 0, 0, 1, 0, 0)
+      hc.globalAlpha = 1
+      hc.globalCompositeOperation = 'source-over'
+      hc.imageSmoothingEnabled = true
+      hc.imageSmoothingQuality = 'high'
+      hc.drawImage(taban, 0, 0)
 
-      // 1) Yanık zemin (örtü dokusunu düz, mat bir kömüre çevirir)
-      ctx.drawImage(komurTuval, ox, oy, W, H)
+      // yanık alan
+      arac.globalCompositeOperation = 'source-over'
+      arac.clearRect(0, 0, HG, HY)
+      arac.drawImage(korKatman, 0, 0)
+      arac.globalCompositeOperation = 'destination-in'
+      arac.imageSmoothingEnabled = true
+      arac.drawImage(komurTuval, ox, oy, AG * s, AY * s)
+      arac.globalCompositeOperation = 'source-over'
+      hc.drawImage(ara, 0, 0)
 
-      // 2) Ateş ışığı: geniş kızıl saçılma → yakın hale → alev ve közler
-      ctx.globalCompositeOperation = 'lighter'
-      ctx.globalAlpha = 0.55
-      ctx.drawImage(hale2, ox, oy, W, H)
-      ctx.globalAlpha = 0.45
-      ctx.drawImage(hale1, ox, oy, W, H)
-      ctx.globalAlpha = 1
-      ctx.drawImage(atesTuval, ox, oy, W, H)
-
-      // Alev dilleri: rüzgâra yatan, titreşen dil demetleri (hücre başına sabit seçim, titreme fazı)
+      // ateş ışığı ve alev dilleri
+      hc.globalCompositeOperation = 'lighter'
+      hc.globalAlpha = 0.4
+      hc.drawImage(hale2, ox, oy, AG * s, AY * s)
+      hc.globalAlpha = 0.35
+      hc.drawImage(hale1, ox, oy, AG * s, AY * s)
+      hc.globalAlpha = 0.9
+      hc.drawImage(atesTuval, ox, oy, AG * s, AY * s)
       const alevDili = (sira: Int32Array, say: number, hedef: number, bas: boolean) => {
         if (!say) return
         const sec = Math.min(1, hedef / say) * Math.PI * 2
@@ -1378,131 +1346,294 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
           const uzun = (bas ? 2.5 + 10 * sd * (0.35 + 0.9 * h2) : 1 + 3 * sd * h2) * s * (0.6 + 0.8 * tit)
           const gen = uzun * (0.32 + 0.3 * h1)
           const aci = RUZGAR_ACI + 0.45 * Math.sin(an * 2.3 + f * 5) * (0.5 + h2) + (h1 - 0.5) * 1.3
-          const x = ox + ((i % AG) + 0.5) * s
-          const y = oy + (((i / AG) | 0) + 0.5) * s
           const c = Math.cos(aci)
           const sn = Math.sin(aci)
-          ctx.setTransform(c * dpr, sn * dpr, -sn * dpr, c * dpr, x * dpr, y * dpr)
-          ctx.globalAlpha = Math.min(1, (bas ? 0.55 + 0.45 * tit : 0.3 + 0.4 * tit) * atesAlfa)
-          ctx.drawImage(gorsel.tuval, -uzun * gorsel.taban, -gen / 2, uzun, gen)
+          hc.setTransform(c, sn, -sn, c, X((i % AG) + 0.5), Y(((i / AG) | 0) + 0.5))
+          hc.globalAlpha = Math.min(1, (bas ? 0.55 + 0.45 * tit : 0.3 + 0.4 * tit) * atesAlfa)
+          hc.drawImage(gorsel.tuval, -uzun * gorsel.taban, -gen / 2, uzun, gen)
         }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      }
-      // baş ateşinin altında geniş, nefes alan ışık havuzu
-      if (basSay) {
-        const sec = Math.min(1, 70 / basSay) * Math.PI * 2
-        for (let j = 0; j < basSay; j++) {
-          const i = basSira[j]
-          const f = model.faz[i]
-          if (f > sec) continue
-          const r = (6 + 10 * model.siddet[i]) * s * (0.85 + 0.15 * Math.sin(an * 1.7 + f))
-          ctx.globalAlpha = 0.16 * atesAlfa
-          ctx.drawImage(parlama, ox + ((i % AG) + 0.5) * s - r, oy + (((i / AG) | 0) + 0.5) * s - r, r * 2, r * 2)
-        }
+        hc.setTransform(1, 0, 0, 1, 0, 0)
       }
       alevDili(kanatSira, kanatSay, 70, false)
       alevDili(basSira, basSay, 520, true)
-      ctx.globalAlpha = 1
+      hc.globalAlpha = 1
+      hc.globalCompositeOperation = 'source-over'
 
-      // Rüzgâr akış çizgileri
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      ctx.lineWidth = 0.8
-      for (const a of akislar) {
-        const n = a.iz.length
-        if (n < 6) continue
-        const omurOran = a.yas / a.omur
-        const sol = Math.min(1, omurOran * 5, (1 - omurOran) * 4)
-        if (sol <= 0) continue
-        const x0 = ox + a.iz[0] * s
-        const y0 = oy + a.iz[1] * s
-        const x1 = ox + a.iz[n - 2] * s
-        const y1 = oy + a.iz[n - 1] * s
-        const gr = ctx.createLinearGradient(x0, y0, x1, y1)
-        gr.addColorStop(0, 'rgba(230,232,238,0)')
-        gr.addColorStop(1, `rgba(230,232,238,${0.26 * sol})`)
-        ctx.strokeStyle = gr
-        ctx.beginPath()
-        ctx.moveTo(x0, y0)
-        for (let i = 2; i < n; i += 2) ctx.lineTo(ox + a.iz[i] * s, oy + a.iz[i + 1] * s)
-        ctx.stroke()
+      // geçmiş saat çizgileri (her 3 saatte bir)
+      hc.globalAlpha = atesAlfa
+      hc.lineJoin = 'round'
+      hc.lineCap = 'round'
+      hc.strokeStyle = 'rgba(242,138,94,0.55)'
+      hc.lineWidth = 1.1 * k
+      hc.beginPath()
+      for (let h = 3; h < saat - 0.5; h += 3) {
+        for (const e of esDegerEgrileri(model.toaKaba, YG, YY, h)) if (e.length >= 8) egriYolu(hc, e, s, ox, oy, 2, 1)
       }
+      hc.stroke()
 
-      // Tahmini varış çizgileri (+6, +12, +18 sa; yazısız)
-      ctx.globalAlpha = atesAlfa
-      ctx.lineWidth = 0.8
-      ;[6, 12, 18].forEach((ek, j) => {
-        ctx.strokeStyle = `rgba(255,214,150,${[0.42, 0.28, 0.18][j]})`
-        ctx.setLineDash(j === 0 ? [4, 3] : j === 1 ? [2, 4] : [1, 4])
-        ctx.lineDashOffset = -an * 6
-        ctx.beginPath()
-        for (const e of esDegerEgrileri(model.toaKaba, YG, YY, saat + ek)) {
-          if (e.length >= 12) egriYolu(ctx, e, s, ox, oy, 2, 1)
+      // gelecek tahmini: kesikli
+      hc.setLineDash([6 * k, 6 * k])
+      hc.lineDashOffset = -((an * 8) % 12) * k
+      hc.strokeStyle = 'rgba(255,214,150,0.36)'
+      hc.beginPath()
+      for (const e of esDegerEgrileri(model.toaKaba, YG, YY, saat + 6)) if (e.length >= 12) egriYolu(hc, e, s, ox, oy, 2, 1)
+      hc.stroke()
+      hc.setLineDash([])
+
+      // cephe ve alev çentikleri
+      const cephe = esDegerEgrileri(model.toaKaba, YG, YY, saat)
+      hc.shadowColor = 'rgba(255,140,60,0.9)'
+      hc.shadowBlur = 14 * k
+      hc.strokeStyle = 'rgb(255,214,140)'
+      hc.lineWidth = 2.6 * k
+      hc.beginPath()
+      for (const e of cephe) if (e.length >= 6) egriYolu(hc, e, s, ox, oy, 2, 1)
+      hc.stroke()
+      hc.shadowBlur = 0
+      hc.lineWidth = 1.6 * k
+      for (const e of cephe) {
+        if (e.length < 10) continue
+        for (let i = 2; i < e.length - 2; i += 6) {
+          const fx = e[i] * 2 + 1
+          const fy = e[i + 1] * 2 + 1
+          let tx = e[i + 2] - e[i - 2]
+          let ty = e[i + 3] - e[i - 1]
+          const l = Math.hypot(tx, ty) || 1
+          tx /= l
+          ty /= l
+          let nx = -ty
+          let ny = tx
+          const qx = Math.min(YG - 1, Math.max(0, Math.round(e[i] + nx * 1.5)))
+          const qy = Math.min(YY - 1, Math.max(0, Math.round(e[i + 1] + ny * 1.5)))
+          if (model.toaKaba[qy * YG + qx] < saat) {
+            nx = -nx
+            ny = -ny
+          }
+          const fi = Math.min(AY - 1, Math.max(0, fy | 0)) * AG + Math.min(AG - 1, Math.max(0, fx | 0))
+          const sd = model.siddet[fi]
+          const tit = 0.7 + 0.3 * Math.sin(an * 9 + i)
+          const L = (2 + 9 * sd) * s * tit
+          hc.strokeStyle = sicaklikRengi(0.55 + 0.45 * sd)
+          hc.beginPath()
+          hc.moveTo(X(fx), Y(fy))
+          hc.lineTo(X(fx) + nx * L, Y(fy) + ny * L)
+          hc.stroke()
         }
-        ctx.stroke()
-      })
-      ctx.setLineDash([])
-      ctx.globalAlpha = 1
+      }
+      hc.globalAlpha = 1
 
-      // 3) Duman: gri gövde, alevlerin üstünde sıcak alt ışık
-      ctx.globalCompositeOperation = 'source-over'
+      // rüzgâr okları (döngüye kilitli sapma)
+      hc.strokeStyle = 'rgba(220,225,235,0.34)'
+      hc.lineWidth = 1.2 * k
+      hc.beginPath()
+      const aralik = 36 * s
+      let satir = 0
+      for (let y = oy + aralik / 2; y < HY; y += aralik, satir++) {
+        for (let x = ox + aralik / 2 + (satir % 2) * (aralik / 2); x < HG; x += aralik) {
+          const u = (x - ox) / s
+          const v = (y - oy) / s
+          const sap = (degerGurultusu(u * 0.011 + 0.35 * Math.cos(faz), v * 0.011 + 0.35 * Math.sin(faz), 5) - 0.5) * 1.1
+          const c = Math.cos(sap)
+          const sn = Math.sin(sap)
+          const vx = RUZGAR.x * c - RUZGAR.y * sn
+          const vy = RUZGAR.x * sn + RUZGAR.y * c
+          const L = 7.5 * s
+          const ux = x + vx * L
+          const uy = y + vy * L
+          const uc = 2.6 * s
+          const ug = 1.5 * s
+          hc.moveTo(x - vx * L, y - vy * L)
+          hc.lineTo(ux, uy)
+          hc.moveTo(ux, uy)
+          hc.lineTo(ux - vx * uc - vy * ug, uy - vy * uc + vx * ug)
+          hc.moveTo(ux, uy)
+          hc.lineTo(ux - vx * uc + vy * ug, uy - vy * uc - vx * ug)
+        }
+      }
+      hc.stroke()
+
+      // duman: yumuşak bulutlar (nokta ızgarasında benekli dokuya dönüşür)
       for (const d of dumanlar) {
         const oran = d.yas / d.omur
-        const zarf = yumusak(0.02, 0.3, oran) * Math.pow(1 - oran, 1.3)
-        const a = zarf * d.yog * atesAlfa
+        const a = yumusak(0.02, 0.3, oran) * Math.pow(1 - oran, 1.3) * d.yog * atesAlfa
         if (a < 0.004) continue
         const r = d.boy * s
-        ctx.globalAlpha = a
-        ctx.drawImage(duman.gri[d.tur], ox + d.x * s - r, oy + d.y * s - r, r * 2, r * 2)
+        hc.globalAlpha = Math.min(1, a * 0.5)
+        hc.drawImage(duman.gri[d.tur], X(d.x) - r, Y(d.y) - r, r * 2, r * 2)
       }
-      ctx.globalCompositeOperation = 'lighter'
+      hc.globalCompositeOperation = 'lighter'
       for (const d of dumanlar) {
         const oran = d.yas / d.omur
-        const a = yumusak(0, 0.12, oran) * d.sicak * Math.exp(-d.yas / 0.9) * 0.5 * atesAlfa
+        const a = yumusak(0, 0.12, oran) * d.sicak * Math.exp(-d.yas / 0.9) * 0.22 * atesAlfa
         if (a < 0.004) continue
         const r = d.boy * s * 0.85
-        ctx.globalAlpha = a
-        ctx.drawImage(duman.sicak[d.tur], ox + d.x * s - r, oy + d.y * s - r, r * 2, r * 2)
+        hc.globalAlpha = a
+        hc.drawImage(duman.sicak[d.tur], X(d.x) - r, Y(d.y) - r, r * 2, r * 2)
       }
 
-      // 4) Sıçrama odakları: kısa ömürlü, titreşen küçük yangınlar
+      // sıçrama odakları: ışık ve halka işareti
       for (const o of odaklar) {
         const zarf = Math.min(1, o.yas / 0.35) * Math.pow(Math.max(0, 1 - o.yas / o.omur), 0.8)
         const tit = 0.7 + 0.3 * Math.sin(an * 17 + o.faz) * Math.sin(an * 6.1 + o.faz * 2)
-        const r = o.boy * s * (0.7 + 0.5 * Math.min(1, o.yas / o.omur * 2))
-        ctx.globalAlpha = Math.min(1, zarf * tit * atesAlfa)
-        ctx.drawImage(parlama, ox + o.x * s - r, oy + o.y * s - r, r * 2, r * 2)
+        const r = o.boy * s * (0.7 + 0.5 * Math.min(1, (o.yas / o.omur) * 2))
+        hc.globalAlpha = Math.min(1, zarf * tit * atesAlfa)
+        hc.drawImage(parlama, X(o.x) - r, Y(o.y) - r, r * 2, r * 2)
+      }
+      hc.globalCompositeOperation = 'source-over'
+      hc.strokeStyle = 'rgba(255,150,90,0.9)'
+      hc.lineWidth = 1.4 * k
+      for (const o of odaklar) {
+        hc.globalAlpha = Math.min(1, (o.yas / 0.35) * atesAlfa)
+        hc.beginPath()
+        hc.arc(X(o.x), Y(o.y), (2.2 + 1.1 * Math.sin(an * 6 + o.faz)) * s, 0, Math.PI * 2)
+        hc.stroke()
       }
 
-      // 5) Kıvılcımlar: hareket bulanıklığıyla kısa izler
-      ctx.lineCap = 'round'
-      for (const k of kivilcimlar) {
-        const oran = k.yas / k.omur
-        const a = Math.pow(1 - oran, 1.1) * (0.65 + 0.35 * Math.sin(an * 24 + k.faz)) * atesAlfa
+      // kıvılcımlar
+      hc.globalCompositeOperation = 'lighter'
+      for (const kv of kivilcimlar) {
+        const oran = kv.yas / kv.omur
+        const a = Math.pow(1 - oran, 1.1) * (0.65 + 0.35 * Math.sin(an * 24 + kv.faz)) * atesAlfa
         if (a < 0.02) continue
-        const x = ox + k.x * s
-        const y = oy + k.y * s
         const iz = 0.05 * s
-        ctx.globalAlpha = a
-        ctx.strokeStyle = sicaklikRengi(k.sicaklik * (1 - 0.55 * oran))
-        ctx.lineWidth = k.boy * Math.max(1, s * 0.7)
-        ctx.beginPath()
-        ctx.moveTo(x - k.vx * iz, y - k.vy * iz)
-        ctx.lineTo(x, y)
-        ctx.stroke()
+        hc.globalAlpha = a
+        hc.strokeStyle = sicaklikRengi(kv.sicaklik * (1 - 0.55 * oran))
+        hc.lineWidth = kv.boy * Math.max(1, s * 0.7)
+        hc.beginPath()
+        hc.moveTo(X(kv.x) - kv.vx * iz, Y(kv.y) - kv.vy * iz)
+        hc.lineTo(X(kv.x), Y(kv.y))
+        hc.stroke()
       }
-      ctx.globalAlpha = 1
-      ctx.globalCompositeOperation = 'source-over'
+      hc.globalCompositeOperation = 'source-over'
+
+      // tutuşma noktası
+      const ix = X(KOKEN.x * 2 + 1)
+      const iy = Y(KOKEN.y * 2 + 1)
+      hc.globalAlpha = 1
+      hc.strokeStyle = 'rgba(255,255,255,0.85)'
+      hc.lineWidth = 1.4 * k
+      hc.beginPath()
+      hc.arc(ix, iy, 3.4 * s, 0, Math.PI * 2)
+      hc.stroke()
+      hc.fillStyle = '#fff'
+      hc.beginPath()
+      hc.arc(ix, iy, 1.1 * s, 0, Math.PI * 2)
+      hc.fill()
     }
 
-    // Döngü
+    // ---------- Kare: harita → nokta ızgarası, sürgünün sağında termal ----------
+
+    const ciz = (saat: number, atesAlfa: number, an: number) => {
+      if (!cikti) return
+      haritaCiz(saat, atesAlfa, an)
+      const CG = kucuk.width
+      const CY = kucuk.height
+      kucukCtx.clearRect(0, 0, CG, CY)
+      kucukCtx.imageSmoothingEnabled = true
+      kucukCtx.imageSmoothingQuality = 'high'
+      kucukCtx.drawImage(harita, 0, 0, CG, CY)
+      const p = kucukCtx.getImageData(0, 0, CG, CY).data
+      const ad = atesVeri.data
+      const { toa, yakit, golge } = model
+      const o8 = cikti.data
+      o8.fill(0)
+      for (let i = 3; i < o8.length; i += 4) o8[i] = 255
+
+      const ayir = Math.round(CG * (0.56 + 0.28 * Math.sin((an / DONGU_SN) * Math.PI * 2)))
+      for (let cy = 0; cy < CY; cy++) {
+        for (let cx = 0; cx < CG; cx++) {
+          const c = cy * CG + cx
+          const o = c * 4
+          const L = (0.3 * p[o] + 0.59 * p[o + 1] + 0.11 * p[o + 2]) / 255
+          let r: number
+          let g: number
+          let b: number
+          let parlak: number
+          if (cx >= ayir) {
+            // termal: aktif alev, soğuyan yanık, güneş almış yamaç + harita çizgileri
+            const fi = hucreIndeks[c]
+            let isi = 0.08
+            if (fi >= 0) {
+              const alev = ad[fi * 4 + 3] / 255
+              const fark = saat - toa[fi]
+              const kalan = fark > 0 ? 0.4 * Math.exp(-fark / 4) * Math.min(1, yakit[fi]) * atesAlfa : 0
+              isi = Math.max(alev, kalan) + 0.07 + 0.12 * golge[fi]
+            }
+            const v = Math.min(1, isi + 1.25 * L)
+            const k = ((v * 255) | 0) * 3
+            r = DEMIR[k]
+            g = DEMIR[k + 1]
+            b = DEMIR[k + 2]
+            parlak = v
+          } else {
+            r = Math.min(255, p[o] * 2.25 + 5)
+            g = Math.min(255, p[o + 1] * 2.25 + 5)
+            b = Math.min(255, p[o + 2] * 2.25 + 7)
+            parlak = Math.min(1, L * 2.25)
+          }
+          const cek = cekirdekler[Math.min(NOKTA_SEVIYE - 1, (Math.sqrt(parlak) * 1.15 * (NOKTA_SEVIYE - 1)) | 0)]
+          const x0 = cx * P
+          const y0 = cy * P
+          for (let yy = 0; yy < P; yy++) {
+            let q = ((y0 + yy) * DG + x0) * 4
+            const sat = yy * P
+            for (let xx = 0; xx < P; xx++, q += 4) {
+              const kap = cek[sat + xx]
+              if (kap === 0) continue
+              o8[q] = r * kap
+              o8[q + 1] = g * kap
+              o8[q + 2] = b * kap
+            }
+          }
+        }
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.globalAlpha = 1
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.putImageData(cikti, 0, 0)
+
+      // ışık saçılması: noktaların üstünde yumuşak akkor parıltı
+      const sc = DG / HG
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = 0.2
+      ctx.drawImage(hale2, ox * sc, oy * sc, AG * s * sc, AY * s * sc)
+      ctx.globalAlpha = 0.12
+      ctx.drawImage(hale1, ox * sc, oy * sc, AG * s * sc, AY * s * sc)
+      ctx.globalAlpha = 1
+      ctx.globalCompositeOperation = 'source-over'
+
+      // sürgü çizgisi
+      const sx = ayir * P - 0.5
+      const gr = ctx.createLinearGradient(0, 0, 0, DY)
+      gr.addColorStop(0, 'rgba(255,255,255,0)')
+      gr.addColorStop(0.5, 'rgba(255,255,255,0.78)')
+      gr.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = gr
+      ctx.fillRect(sx - P / 4, 0, Math.max(1, P / 2), DY)
+    }
+
     const dongu = (an: number) => {
       const p = (an % DONGU_SN) / DONGU_SN
       const ilerleme = Math.min(1, p / YAYILIM_PAYI)
       const saat = SON_SAAT * Math.pow(ilerleme, 1.08)
       const atesAlfa = p < 0.025 ? p / 0.025 : p > 0.9 ? Math.max(0, 1 - (p - 0.9) / 0.1) : 1
       return { saat, atesAlfa }
+    }
+
+    const temizle = () => {
+      dumanlar.length = 0
+      kivilcimlar.length = 0
+      odaklar.length = 0
+    }
+
+    const adimAt = (an: number, dt: number) => {
+      const { saat, atesAlfa } = dongu(an)
+      rasterGuncelle(saat, atesAlfa, an)
+      parcacikGuncelle(dt, an, saat, atesAlfa)
+      if (atesAlfa === 0) temizle()
+      ciz(saat, atesAlfa, an)
     }
 
     boyutla()
@@ -1516,25 +1647,19 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
         tuval,
         adim(dt: number) {
           an += dt
-          const { saat, atesAlfa } = dongu(an)
-          rasterGuncelle(saat, atesAlfa, an)
-          parcacikGuncelle(dt, an, saat, atesAlfa)
-          if (atesAlfa === 0) {
-            dumanlar.length = 0
-            kivilcimlar.length = 0
-            odaklar.length = 0
-          }
-          ciz(saat, atesAlfa, an)
+          adimAt(an, dt)
         },
         poster() {
-          dumanlar.length = 0
-          kivilcimlar.length = 0
-          odaklar.length = 0
-          const saat = SON_SAAT * 0.6
-          rasterGuncelle(saat, 1, 0)
-          for (let i = 0; i < 300; i++) parcacikGuncelle(1 / 60, i / 60, saat, 1)
-          rasterGuncelle(saat, 1, 5)
-          ciz(saat, 1, 5)
+          temizle()
+          // ~%60 yayılım; duman ve kıvılcımlar ön koşturulur
+          const hedef = DONGU_SN * YAYILIM_PAYI * 0.62
+          for (let t = hedef - 5; t < hedef; t += 1 / 60) {
+            const { saat, atesAlfa } = dongu(t)
+            rasterGuncelle(saat, atesAlfa, t)
+            parcacikGuncelle(1 / 60, t, saat, atesAlfa)
+          }
+          const { saat, atesAlfa } = dongu(hedef)
+          ciz(saat, atesAlfa, hedef)
         },
       }
       return () => {
@@ -1542,76 +1667,23 @@ export function HeroYayilimSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       }
     }
 
-    if (azalt) {
-      // Durağan kare: ~%60 yayılım; duman ve kıvılcımlar ön koşturulur
-      const saat = SON_SAAT * 0.6
-      rasterGuncelle(saat, 1, 0)
-      for (let i = 0; i < 300; i++) parcacikGuncelle(1 / 60, i / 60, saat, 1)
-      rasterGuncelle(saat, 1, 5)
-      ciz(SON_SAAT * 0.6, 1, 5)
-      const ro = new ResizeObserver(() => {
-        boyutla()
-        ciz(SON_SAAT * 0.6, 1, 5)
-      })
-      ro.observe(tuval)
-      return () => ro.disconnect()
-    }
-
+    // Canlı önizleme (yalnız geliştirme; sayfada önceden kaydedilmiş video oynar)
     let kare = 0
-    let gorunur = true
     let onceki = 0
     let an = 0
-    let calisiyor = false
-
     const adim = (simdi: number) => {
       const dt = onceki ? Math.min(0.05, (simdi - onceki) / 1000) : 1 / 60
       onceki = simdi
       an += dt
-      const { saat, atesAlfa } = dongu(an)
-      rasterGuncelle(saat, atesAlfa, an)
-      parcacikGuncelle(dt, an, saat, atesAlfa)
-      if (atesAlfa === 0) {
-        dumanlar.length = 0
-        kivilcimlar.length = 0
-        odaklar.length = 0
-      }
-      ciz(saat, atesAlfa, an)
+      adimAt(an, dt)
       kare = requestAnimationFrame(adim)
     }
-    const baslat = () => {
-      if (calisiyor || !gorunur || document.hidden) return
-      calisiyor = true
-      onceki = 0
-      kare = requestAnimationFrame(adim)
-    }
-    const durdur = () => {
-      calisiyor = false
-      cancelAnimationFrame(kare)
-    }
-    const io = new IntersectionObserver((g) => {
-      gorunur = g[0]?.isIntersecting ?? true
-      if (gorunur) baslat()
-      else durdur()
-    })
-    io.observe(tuval)
-    const gorunurluk = () => (document.hidden ? durdur() : baslat())
-    document.addEventListener('visibilitychange', gorunurluk)
-    baslat()
-
-    const ro = new ResizeObserver(() => {
-      boyutla()
-      if (!calisiyor) {
-        const { saat, atesAlfa } = dongu(an)
-        rasterGuncelle(saat, atesAlfa, an)
-        ciz(saat, atesAlfa, an)
-      }
-    })
+    kare = requestAnimationFrame(adim)
+    const ro = new ResizeObserver(() => boyutla())
     ro.observe(tuval)
     return () => {
-      durdur()
-      io.disconnect()
+      cancelAnimationFrame(kare)
       ro.disconnect()
-      document.removeEventListener('visibilitychange', gorunurluk)
     }
   }, [kayitModu])
 

@@ -4,7 +4,7 @@
  * deterministik (kare atlamadan) MP4 + WebP poster olarak kaydeder.
  *
  * Kullanım (Vite dev sunucusu http://localhost:5173 üzerinde çalışırken):
- *   node frontend/scripts/sahneleri-kaydet.mjs
+ *   node frontend/scripts/sahneleri-kaydet.mjs [hero|model|iha ...]
  */
 
 import { spawn } from 'node:child_process'
@@ -22,6 +22,8 @@ const FPS = 30
 
 const SAHNELER = [
   { ad: 'hero', dosya: 'hero-yayilim', w: 960, h: 600, dpr: 2, sure: 18, gecis: 0, crf: 15 },
+  // küçük ekranlar için: nokta ızgarası küçültülünce girişim deseni (moiré) oluşmasın diye ayrı çözünürlük
+  { ad: 'hero', dosya: 'hero-yayilim-kucuk', w: 640, h: 400, dpr: 1.5, sure: 18, gecis: 0, crf: 16 },
   { ad: 'model', dosya: 'model-vitrin', w: 720, h: 540, dpr: 2, sure: 16, gecis: 0, crf: 15 },
   { ad: 'iha', dosya: 'iha-vitrin', w: 720, h: 540, dpr: 2, sure: 16, gecis: 1, crf: 15 },
 ]
@@ -213,7 +215,10 @@ async function main() {
   try {
     const cdp = await cdpBaglan(wsUrl)
     await cdp.gonder('Page.enable')
-    for (const sahne of SAHNELER) {
+    const secim = process.argv.slice(2)
+    const sahneler = secim.length ? SAHNELER.filter((s) => secim.includes(s.ad)) : SAHNELER
+    if (!sahneler.length) throw new Error(`Bilinmeyen sahne: ${secim.join(', ')}`)
+    for (const sahne of sahneler) {
       await sahneKaydet(cdp, sahne)
     }
     cdp.ws.close()
