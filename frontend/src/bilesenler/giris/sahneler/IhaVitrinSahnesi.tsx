@@ -17,13 +17,17 @@ import { useEffect, useRef } from 'react'
 
 // ---------- Sabitler ----------
 
-const DONGU_SN = 16
-const DOKU = 640 // yükseklik ve ışık dokusu çözünürlüğü
-const AG = 200 // arazi örgüsü (hücre)
+const DONGU_SN = 24
+const DOKU = 1200 // yükseklik ve ışık dokusu çözünürlüğü
+const AG = 380 // arazi örgüsü (hücre)
+// Zemin, yangın karesinin ([0, 1]²) çevresine taşar; kenarlara doğru siyaha karışıp kaybolur
+const ALT = -1
+const ARALIK = 3
+const SONUM_IC = 0.62 // merkezden (uv) bu uzaklıktan sonra kararmaya başlar
+const SONUM_DIS = 1.45
 const ICSEL = 1.5 // arazi için iç süper örnekleme
 const IHA_ICSEL = 2 // İHA için iç süper örnekleme
 const RELYEF = 0.74 // dünya biriminde en büyük yükseklik
-const TABAN = -0.34 // blok tabanı (dünya y)
 const BASAMAK = 40 // katman sayısı
 const KOR_SAYISI = 45
 
@@ -280,8 +284,8 @@ function araziDokulari(): AraziDokulari {
   const h = new Float32Array(N * N)
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
-      const u = (i + 0.5) / N
-      const v = (j + 0.5) / N
+      const u = ALT + ((i + 0.5) / N) * ARALIK
+      const v = ALT + ((j + 0.5) / N) * ARALIK
       h[j * N + i] = katmanli(hamYukseklik(u, v), u, v) * RELYEF
     }
 
@@ -310,7 +314,7 @@ function araziDokulari(): AraziDokulari {
   const hb = bulanik(bulanik(h, 7), 7)
   const hk = bulanik(h, 2)
 
-  const ds = 2 / N
+  const ds = (2 * ARALIK) / N
   const lxz = Math.hypot(ISIK[0], ISIK[2])
   const adimU = ISIK[0] / lxz
   const adimV = ISIK[2] / lxz
@@ -321,8 +325,9 @@ function araziDokulari(): AraziDokulari {
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const k = j * N + i
-      const u = (i + 0.5) / N
-      const v = (j + 0.5) / N
+      const u = ALT + ((i + 0.5) / N) * ARALIK
+      const v = ALT + ((j + 0.5) / N) * ARALIK
+      const sonum = 1 - yumusak(SONUM_IC, SONUM_DIS, Math.hypot((u - 0.5) * 1.1, v - 0.5))
       const iL = Math.max(0, i - 1)
       const iR = Math.min(N - 1, i + 1)
       const jU = Math.max(0, j - 1)
@@ -353,12 +358,12 @@ function araziDokulari(): AraziDokulari {
         0.1 * doruk * (0.3 + 0.7 * golge) +
         0.05 * kenar * golge
       g = Math.pow(g / (0.9 + g), 1 / 1.45) * 0.62
-      isik[k] = g
+      isik[k] = g * sonum
 
       const { d } = vadiyeUzaklik(u, v)
       const { oran } = vadiyeUzaklik(u, v)
       const boy = yumusak(ATES_BAS - 0.04, ATES_BAS + 0.04, oran) * (1 - yumusak(ATES_SON - 0.04, ATES_SON + 0.06, oran))
-      kor[k] = (0.7 * Math.exp(-d / 0.008) + 0.28 * Math.exp(-d / 0.03) + 0.08 * Math.exp(-d / 0.1)) * (0.35 + 0.65 * ao) * boy
+      kor[k] = (0.7 * Math.exp(-d / 0.008) + 0.28 * Math.exp(-d / 0.03) + 0.08 * Math.exp(-d / 0.1)) * (0.35 + 0.65 * ao) * boy * sonum
     }
   return { yukseklik: h, isik, kor }
 }
@@ -536,7 +541,7 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
     const isikAtes = parlamaGorseli(255, 120, 45)
     const isikSari = parlamaGorseli(255, 196, 120)
 
-    const zemin = tuvalYap(1, 1) // arka plan + blok gölgesi
+    const zemin = tuvalYap(1, 1) // arka plan
     const araziTuval = tuvalYap(1, 1) // aydınlık arazi
     const korTuval = tuvalYap(1, 1) // araziye vuran ateş ışığı
     const ihaTuval = tuvalYap(1, 1)
@@ -573,7 +578,8 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
         z: d,
       }
     }
-    const yer = (u: number, v: number) => ornekle(dokular.yukseklik, DOKU, u, v)
+    const dokuOku = (d: Float32Array, u: number, v: number) => ornekle(d, DOKU, (u - ALT) / ARALIK, (v - ALT) / ARALIK)
+    const yer = (u: number, v: number) => dokuOku(dokular.yukseklik, u, v)
 
     // ateş hattı (dünya) ve görünürlüğü
     interface AtesNoktasi {
@@ -596,27 +602,8 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       }
       const z = zemin.getContext('2d')!
       z.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const arka = z.createRadialGradient(G * 0.5, Y * 0.5, 0, G * 0.5, Y * 0.55, Math.hypot(G, Y) * 0.62)
-      arka.addColorStop(0, '#141414')
-      arka.addColorStop(0.55, '#0a0a0a')
-      arka.addColorStop(1, '#020202')
-      z.fillStyle = arka
+      z.fillStyle = '#000'
       z.fillRect(0, 0, G, Y)
-      // blok gölgesi
-      const kose = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([x, zz]) => izdus(x * 1.02, TABAN, zz * 1.02))
-      z.save()
-      z.filter = `blur(${Math.round(G * 0.03)}px)`
-      z.fillStyle = 'rgba(0,0,0,0.85)'
-      z.beginPath()
-      kose.forEach((p, i) => (i ? z.lineTo(p.x + G * 0.015, p.y + Y * 0.03) : z.moveTo(p.x + G * 0.015, p.y + Y * 0.03)))
-      z.closePath()
-      z.fill()
-      z.restore()
 
       // ---- arazi rasterleme ----
       dw = Math.round(tuval.width * ICSEL)
@@ -632,15 +619,14 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       const pz = new Float32Array(V * V)
       for (let j = 0; j < V; j++)
         for (let i = 0; i < V; i++) {
-          const u = i / AG
-          const v = j / AG
+          const u = ALT + (i / AG) * ARALIK
+          const v = ALT + (j / AG) * ARALIK
           const p = izdus(u * 2 - 1, yer(u, v), v * 2 - 1)
           const k = j * V + i
           px[k] = p.x * olc
           py[k] = p.y * olc
           pz[k] = p.z
         }
-      const N = DOKU
       for (let j = 0; j < AG; j++)
         for (let i = 0; i < AG; i++) {
           const a = j * V + i
@@ -651,80 +637,24 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
             [a, b, c],
             [a, c, d],
           ]) {
-            const u0 = (p0 % V) / AG
-            const v0 = Math.floor(p0 / V) / AG
-            const u1 = (p1 % V) / AG
-            const v1 = Math.floor(p1 / V) / AG
-            const u2 = (p2 % V) / AG
-            const v2 = Math.floor(p2 / V) / AG
+            const u0 = ALT + ((p0 % V) / AG) * ARALIK
+            const v0 = ALT + (Math.floor(p0 / V) / AG) * ARALIK
+            const u1 = ALT + ((p1 % V) / AG) * ARALIK
+            const v1 = ALT + (Math.floor(p1 / V) / AG) * ARALIK
+            const u2 = ALT + ((p2 % V) / AG) * ARALIK
+            const v2 = ALT + (Math.floor(p2 / V) / AG) * ARALIK
             ucgen(dw, dh, px[p0], py[p0], px[p1], py[p1], px[p2], py[p2], (q, w0, w1, w2) => {
               const zz = w0 * pz[p0] + w1 * pz[p1] + w2 * pz[p2]
               if (zz >= derinlik[q]) return
               derinlik[q] = zz
               const u = w0 * u0 + w1 * u1 + w2 * u2
               const v = w0 * v0 + w1 * v1 + w2 * v2
-              gri[q] = ornekle(dokular.isik, N, u, v)
-              korB[q] = ornekle(dokular.kor, N, u, v)
+              gri[q] = dokuOku(dokular.isik, u, v)
+              korB[q] = dokuOku(dokular.kor, u, v)
             })
           }
         }
 
-      // görünen iki yan yüz: x = +1 (sağ yüz) ve z = +1 (sol yüz)
-      const yanYuz = (sabitX: boolean) => {
-        const n: V3 = sabitX ? [1, 0, 0] : [0, 0, 1]
-        const aydin = 0.05 + 0.22 * Math.max(0, nokta(n, ISIK)) + (sabitX ? 0 : 0.035)
-        const ADIM = AG
-        const ust0: { x: number; y: number; z: number }[] = []
-        const alt0: { x: number; y: number; z: number }[] = []
-        const yUst: number[] = []
-        const sDeg: number[] = []
-        for (let s = 0; s <= ADIM; s++) {
-          const t = s / ADIM
-          const u = sabitX ? 1 : t
-          const v = sabitX ? t : 1
-          const hy = yer(Math.min(u, 0.9995), Math.min(v, 0.9995))
-          const wx = u * 2 - 1
-          const wz = v * 2 - 1
-          ust0.push(izdus(wx, hy, wz))
-          alt0.push(izdus(wx, TABAN, wz))
-          yUst.push(hy)
-          sDeg.push(t)
-        }
-        for (let s = 0; s < ADIM; s++) {
-          const A = ust0[s]
-          const B = ust0[s + 1]
-          const C = alt0[s + 1]
-          const D = alt0[s]
-          const ya = yUst[s]
-          const yb = yUst[s + 1]
-          const tris: [typeof A, number, number, typeof A, number, number, typeof A, number, number][] = [
-            [A, ya, sDeg[s], B, yb, sDeg[s + 1], C, TABAN, sDeg[s + 1]],
-            [A, ya, sDeg[s], C, TABAN, sDeg[s + 1], D, TABAN, sDeg[s]],
-          ]
-          for (const [P0, y0, s0, P1, y1, s1, P2, y2, s2] of tris) {
-            const ust0y = ya
-            const ust1y = yb
-            ucgen(dw, dh, P0.x * olc, P0.y * olc, P1.x * olc, P1.y * olc, P2.x * olc, P2.y * olc, (q, w0, w1, w2) => {
-              const zz = w0 * P0.z + w1 * P1.z + w2 * P2.z
-              if (zz >= derinlik[q]) return
-              derinlik[q] = zz
-              const wy = w0 * y0 + w1 * y1 + w2 * y2
-              const ss = w0 * s0 + w1 * s1 + w2 * s2
-              const tepeY = ust0y + (ust1y - ust0y) * Math.max(0, Math.min(1, (ss - sDeg[s]) * ADIM))
-              const katman =
-                0.82 +
-                0.22 * fbm(ss * 7 + (sabitX ? 0 : 50), wy * 34, 5, 3) +
-                0.1 * Math.sin(wy * 190 + 4 * fbm(ss * 5, wy * 6, 9, 2))
-              const derin = 0.55 + 0.45 * Math.max(0, Math.min(1, (wy - TABAN) / (tepeY - TABAN)))
-              const kenarIsik = 0.16 * Math.exp(-Math.max(0, tepeY - wy) / 0.008)
-              gri[q] = Math.max(0, aydin * katman * derin + kenarIsik * (sabitX ? 0.6 : 1))
-              korB[q] = 0
-            })
-          }
-        }
-      }
-      yanYuz(true)
-      yanYuz(false)
 
       // tuvallere aktar
       for (const t of [araziTuval, korTuval]) {
@@ -780,9 +710,9 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       dpr = Math.min(window.devicePixelRatio || 1, 2.5)
       tuval.width = Math.round(G * dpr)
       tuval.height = Math.round(Y * dpr)
-      F = Math.min(G * 1.9, Y * 2.53)
+      F = Math.min(G * 1.82, Y * 2.43)
       cx = G * 0.5
-      cy = Y * 0.63
+      cy = Y * 0.64
       sahneKur()
     }
 
@@ -792,11 +722,18 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
     let ihaDer = new Float32Array(1)
 
     const ihaPoz = (teta: number) => {
-      const konum: V3 = [-0.12 + 0.06 * Math.sin(teta), 1.42 + 0.03 * Math.sin(teta * 2), -0.3 + 0.05 * Math.cos(teta)]
-      const yaw = 1.3 + 0.07 * Math.sin(teta + 0.6) // ileri yön açısı (dünya xz)
-      const yalpa = -0.12 + 0.07 * Math.sin(teta) // yuvarlanma
+      // arazinin üstünde, ateşi iki kez kesen eğik bir tur
+      const RX = 0.62
+      const RZ = 0.5
+      const konum: V3 = [
+        0.16 + Math.cos(teta) * RX,
+        1.28 + 0.05 * Math.sin(teta * 2 + 0.4),
+        0.08 + Math.sin(teta) * RZ,
+      ]
+      const yaw = Math.atan2(Math.cos(teta) * RZ, -Math.sin(teta) * RX) // ileri yön (teğet)
+      const yalpa = 0.26 + 0.05 * Math.sin(teta * 2) // dönüşün içine yatış
       const yunus = 0.03 * Math.cos(teta * 2)
-      const ol = 0.78
+      const ol = 0.6
       // yerel eksenler
       const fx: V3 = [Math.cos(yaw) * Math.cos(yunus), Math.sin(yunus), Math.sin(yaw) * Math.cos(yunus)]
       let rz: V3 = norm(capraz(fx, [0, 1, 0]))
@@ -964,14 +901,26 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
     const taramaCiz = (teta: number, poz: ReturnType<typeof ihaPoz>) => {
       const tepe = poz.donustur(0.14, -0.085, 0)
       const ap = izdus(tepe[0], tepe[1], tepe[2])
-      // hedef: ateş hattı boyunca gidip gelen nokta
-      const oran = 0.5 + 0.3 * Math.sin(teta - 0.9)
-      const hi = Math.min(ates.length - 1, Math.max(0, Math.round(oran * (ates.length - 1))))
-      const h = ates[hi]
+      // hedef: İHA'nın önünde ve iç yanında gezinen yer noktası; tur boyunca alan sürekli değişir
       const ileriXZ = norm([poz.fx[0], 0, poz.fx[2]])
       const sagXZ: V3 = [-ileriXZ[2], 0, ileriXZ[0]]
-      const YA = 0.26
-      const YB = 0.17
+      const one = 0.34 + 0.08 * Math.sin(teta * 3)
+      const yana = 0.16 * Math.sin(teta * 2 + 1.1)
+      const hx = tepe[0] + ileriXZ[0] * one + sagXZ[0] * yana
+      const hz = tepe[2] + ileriXZ[2] * one + sagXZ[2] * yana
+      const h = { x: hx, y: yer((hx + 1) / 2, (hz + 1) / 2), z: hz }
+      // taranan alana en yakın ateş noktası (cepheyi parlatmak için)
+      let hi = -1e4
+      let enYakin = 0.22
+      for (let i = 0; i < ates.length; i += 2) {
+        const d = Math.hypot(ates[i].x - hx, ates[i].z - hz)
+        if (d < enYakin) {
+          enYakin = d
+          hi = i
+        }
+      }
+      const YA = 0.24 + 0.05 * Math.sin(teta * 2)
+      const YB = 0.16 + 0.03 * Math.cos(teta * 3)
       const koseler: [number, number][] = [
         [-1, -1],
         [1, -1],
@@ -988,8 +937,8 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
           const b = b1 + (b2 - b1) * t
           const wx = h.x + ileriXZ[0] * a * YA + sagXZ[0] * b * YB
           const wz = h.z + ileriXZ[2] * a * YA + sagXZ[2] * b * YB
-          const u = Math.max(0, Math.min(0.9995, (wx + 1) / 2))
-          const v = Math.max(0, Math.min(0.9995, (wz + 1) / 2))
+          const u = (wx + 1) / 2
+          const v = (wz + 1) / 2
           pts.push(izdus(wx, yer(u, v) + 0.004, wz))
         }
         return pts
@@ -1157,15 +1106,16 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
 
       // kenar kararması
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const vin = ctx.createRadialGradient(G / 2, Y * 0.52, Math.min(G, Y) * 0.42, G / 2, Y / 2, Math.hypot(G, Y) * 0.62)
+      const vin = ctx.createRadialGradient(G / 2, Y * 0.5, Math.min(G, Y) * 0.3, G / 2, Y * 0.5, Math.hypot(G, Y) * 0.52)
       vin.addColorStop(0, 'rgba(0,0,0,0)')
-      vin.addColorStop(1, 'rgba(0,0,0,0.5)')
+      vin.addColorStop(0.6, 'rgba(0,0,0,0.55)')
+      vin.addColorStop(1, 'rgba(0,0,0,1)')
       ctx.fillStyle = vin
       ctx.fillRect(0, 0, G, Y)
     }
 
-    // Durağan kare: tarama piramidi ateşin ortasında
-    const SAKIN_AN = DONGU_SN * 0.3
+    // Durağan kare: tarama piramidi ateşin üstünde
+    const SAKIN_AN = 0.5
 
     boyutla()
 

@@ -271,7 +271,7 @@ export function GirisSayfasi() {
       <Bolum className="max-w-7xl border-t border-white/[0.08] py-12 sm:py-16">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <div className="order-2 lg:order-1">
-            <div className="relative aspect-[4/3] w-full overflow-hidden border border-white/[0.1] bg-black">
+            <div className="relative aspect-[4/3] w-full overflow-hidden bg-black">
               <VitrinVideo
                 src="/videolar/iha-vitrin.mp4"
                 poster="/videolar/iha-vitrin.webp"
