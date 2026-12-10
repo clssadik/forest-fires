@@ -201,7 +201,7 @@ export function GirisSayfasi() {
       </section>
 
       {/* 2. Açık veri kaynakları şeridi */}
-      <div className="mx-auto w-full max-w-7xl px-5 pb-8 sm:px-8 sm:pb-10">
+      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
         <motion.div
           initial={azalt ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
