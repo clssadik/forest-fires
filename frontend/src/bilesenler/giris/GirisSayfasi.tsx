@@ -233,9 +233,9 @@ export function GirisSayfasi() {
 
       {/* 4. Editoryal Vitrin 01 — Yayılım Modeli ve 3 Aşamalı Veri Akışı */}
       <Bolum className="max-w-7xl border-t border-white/[0.08] py-12 sm:py-16">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_1.05fr] lg:items-stretch lg:gap-16">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14">
           <div>
-            <h2 className="font-baslik text-[26px] leading-[1.12] font-semibold tracking-[-0.02em] sm:text-[30px] lg:text-[32px]">
+            <h2 className="font-baslik text-[26px] leading-[1.12] font-semibold tracking-[-0.02em] sm:text-[32px] lg:text-[36px]">
               <span className="block text-white">{t('giris.vitrin.model.baslikAcik')}</span>
               <span className="block text-white/30">{t('giris.vitrin.model.baslikSoluk')}</span>
             </h2>
@@ -245,7 +245,7 @@ export function GirisSayfasi() {
             </p>
 
             {/* İnce çizgili 3 aşamalı akış listesi */}
-            <div className="mt-8 divide-y divide-white/[0.08] border-y border-white/[0.08]">
+            <div className="mt-7 divide-y divide-white/[0.08] border-y border-white/[0.08]">
               {akisAdimlari.map((adim) => (
                 <div key={adim.sira} className="grid grid-cols-[28px_1fr] gap-3 py-4">
                   <span className="text-[12px] font-medium tracking-[0.14em] text-white/50">{adim.sira}</span>
@@ -256,25 +256,14 @@ export function GirisSayfasi() {
                 </div>
               ))}
             </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              <button
-                type="button"
-                onClick={() => sayfaSec('model')}
-                className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
-              >
-                <span>{t('giris.parcalar.model.baglanti')}</span>
-                <IkonOk className="size-3.5" />
-              </button>
-            </div>
           </div>
 
-          <div className="relative aspect-[4/3] w-full overflow-hidden bg-black lg:aspect-auto lg:h-full">
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-black">
             <VitrinVideo
               src="/videolar/model-vitrin.mp4"
               poster="/videolar/model-vitrin.webp"
               etiket="Hücresel otomat olasılıksal yayılım modeli görselleştirmesi"
-              className="block h-full w-full object-cover"
+              className="block h-full w-full object-contain"
             />
           </div>
         </div>
