@@ -49,6 +49,7 @@ Görsellere gerçekten ihtiyacınız yoksa videoyu yeniden izlemeyin; inceleme d
 
 ## Kurallar
 
+- **Her anlamlı işlemden sonra anlamlı commit atın (zorunlu):** Çalışan ve testleri/derlemesi geçen her mantıksal iş parçası (özellik, düzeltme, iyileştirme, deney altyapısı) tamamlandığında, bir sonraki işe geçmeden önce değişikliği mantıklı parçalara bölerek açıklayıcı İngilizce commit mesajıyla commit'leyin. Birden fazla bağımsız değişikliği tek commit'te yığmayın; yarım/bozuk durumları commit'lemeyin. Push yalnızca kullanıcı isteyince yapılır.
 - FireTrace bir **ilham** kaynağı; kurgu verili bir konsept demo. Projenin değeri gerçek veri, gerçek model ve doğrulamadadır. Resources (uçak/araç) modu kapsam dışıdır.
 - **Her çalışma oturumunun sonunda** `docs/05-yol-haritasi.md` dosyasını, dosyanın sonundaki "Güncelleme kuralları"na göre güncelleyin: biten görevler, durum tablosu, sonuçlar, değişiklik günlüğü.
 - Takvimi ve ilerleme hızını kullanıcı yönetir. Hafta, tarih veya takvim sormayın.
