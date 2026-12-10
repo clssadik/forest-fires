@@ -198,13 +198,12 @@ export function GirisSayfasi() {
           initial={azalt ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: azalt ? 0 : 0.6, delay: azalt ? 0 : 0.14, ease: GECIS }}
-          className="relative border border-white/[0.08] bg-gradient-to-b from-[#0b0b0c] to-[#030304] px-6 py-8 sm:px-10 sm:py-10"
+          className="relative px-6 py-8 sm:px-10 sm:py-10"
         >
-          <span
-            aria-hidden
-            className="pointer-events-none absolute -top-px inset-x-[15%] h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
-          />
-          <div className="flex flex-col items-center gap-6 text-center">
+          <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d0d0f] to-[#030304] [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)]" />
+          <span aria-hidden className="pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+          <span aria-hidden className="pointer-events-none absolute bottom-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
+          <div className="relative flex flex-col items-center gap-6 text-center">
             <p className="text-[11px] font-medium tracking-[0.28em] text-white/45 uppercase">
               {t('giris.veriSeridi.etiket')}
             </p>
