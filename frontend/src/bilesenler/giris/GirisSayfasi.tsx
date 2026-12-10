@@ -145,7 +145,7 @@ export function GirisSayfasi() {
 
       {/* 1. Hero — sıkı oranlı 2 sütunlu sahne: solda net değer önerisi, sağda teknik çerçeveli topoğrafik maket */}
       <section className="relative overflow-hidden bg-black">
-        <div className="mx-auto flex w-full max-w-7xl flex-col px-5 pt-10 pb-12 sm:px-8 sm:pt-12 sm:pb-14 lg:pt-14 lg:pb-14">
+        <div className="mx-auto flex w-full max-w-7xl flex-col px-5 pt-10 pb-8 sm:px-8 sm:pt-12 sm:pb-10 lg:pt-14 lg:pb-10">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
             {/* Sol: Somut başlık, ne yapılabileceğini anlatan açıklama ve iki doğrudan eylem */}
             <motion.div
@@ -244,7 +244,7 @@ export function GirisSayfasi() {
 
       {/* 2. Açık veri kaynakları şeridi */}
       <div className="border-y border-white/[0.08] bg-black">
-        <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-5 px-5 py-8 sm:px-8 sm:py-10">
+        <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-5 px-5 py-6 sm:px-8 sm:py-7">
           <p className="text-[10px] font-medium tracking-[0.26em] text-white/35 uppercase">
             {t('giris.veriSeridi.etiket')}
           </p>
@@ -262,7 +262,7 @@ export function GirisSayfasi() {
       </div>
 
       {/* 3. Dev iki tonlu editoryal manifesto */}
-      <Bolum className="max-w-7xl py-24 sm:py-32">
+      <Bolum className="max-w-7xl py-12 sm:py-16">
         <div className="mx-auto max-w-5xl text-center">
           <p className="font-baslik text-[24px] leading-[1.24] font-medium tracking-[-0.015em] sm:text-[36px] lg:text-[44px]">
             <span className="text-white">{t('giris.sorunYanit.manifestoAcik')} </span>
@@ -272,7 +272,7 @@ export function GirisSayfasi() {
       </Bolum>
 
       {/* 4. Editoryal Vitrin 01 — Yayılım Modeli ve 3 Aşamalı Veri Akışı */}
-      <Bolum className="max-w-7xl border-t border-white/[0.08] py-20 sm:py-28">
+      <Bolum className="max-w-7xl border-t border-white/[0.08] py-12 sm:py-16">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
           <div>
             <h2 className="font-baslik text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] sm:text-[44px]">
@@ -328,7 +328,7 @@ export function GirisSayfasi() {
       </Bolum>
 
       {/* 5. Editoryal Vitrin 02 — Uydu Algılama ve Otonom İHA Keşfi */}
-      <Bolum className="max-w-7xl border-t border-white/[0.08] py-20 sm:py-28">
+      <Bolum className="max-w-7xl border-t border-white/[0.08] py-12 sm:py-16">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <div className="order-2 lg:order-1">
             <div className="relative aspect-[4/3] w-full overflow-hidden border border-white/[0.1] bg-black">
@@ -385,7 +385,7 @@ export function GirisSayfasi() {
       </Bolum>
 
       {/* 6. 10 Gerçek Yangın — Türkiye Haritası */}
-      <Bolum className="max-w-7xl border-t border-white/[0.08] py-20 sm:py-28">
+      <Bolum className="max-w-7xl border-t border-white/[0.08] py-12 sm:py-16">
         <div className="max-w-2xl">
           <h2 className="font-baslik text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] text-white sm:text-[44px]">
             {t('giris.yanginlar.baslik')}
@@ -393,13 +393,13 @@ export function GirisSayfasi() {
           <p className="mt-4 text-[14.5px] leading-[1.7] text-white/55">{t('giris.yanginlar.aciklama')}</p>
         </div>
 
-        <div className="mt-12">
+        <div className="mt-8">
           <TurkiyeYanginHaritasi />
         </div>
       </Bolum>
 
       {/* 7. Minimal Kapanış Çağrısı + Akademik Künye */}
-      <Bolum className="max-w-7xl border-t border-white/[0.08] pt-20 pb-14 sm:pt-28 sm:pb-16">
+      <Bolum className="max-w-7xl border-t border-white/[0.08] pt-12 pb-10 sm:pt-16 sm:pb-12">
         <div className="grid grid-cols-1 items-end gap-10 lg:grid-cols-[1fr_auto]">
           <div className="max-w-2xl">
             <h2 className="font-baslik text-[34px] leading-[1.06] font-semibold tracking-[-0.02em] text-white sm:text-[48px]">
@@ -429,7 +429,7 @@ export function GirisSayfasi() {
           </div>
         </div>
 
-        <footer className="mt-20 flex flex-col gap-6 border-t border-white/[0.08] pt-8 text-[12px] text-white/45 sm:flex-row sm:items-end sm:justify-between">
+        <footer className="mt-12 flex flex-col gap-6 border-t border-white/[0.08] pt-8 text-[12px] text-white/45 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1.5">
             <p className="font-medium text-white/85">{t('giris.kunye.proje')}</p>
             <p>{t('giris.kunye.kisiler')}</p>
