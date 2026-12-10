@@ -242,10 +242,10 @@
     },
     "sorunYanit": {
       "etiket": "Sorun ve yanıt",
-      "manifestoAcik": "Bir orman yangını saat saat nereye yayılır?",
+      "manifestoAcik": "Rüzgâr, eğim ve kuru bitki örtüsü bir orman yangınının yönünü saatler içinde değiştirebilir.",
       "manifestoVurgu": "",
       "manifestoDevam": "",
-      "manifestoSoluk": "Gerçek arazi ve hava verisiyle tahmin eder, uyduyla doğrular.",
+      "manifestoSoluk": "Bu platform uydu tespitlerini, arazi yapısını ve saatlik hava verisini birleştirerek yayılımı haritada saat saat öngörür ve sonuçları geçmiş yangınlarla karşılaştırır.",
       "sorunBaslik": "Sahadaki belirsizlik",
       "sorunMetin": "Değişken rüzgâr, engebeli topografya ve farklı yakıt türleri bir araya geldiğinde yangının hangi sırta tırmanacağını gözle kestirmek zordur.",
       "yanitBaslik": "Veriye dayalı 3D öngörü",
