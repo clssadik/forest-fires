@@ -222,37 +222,30 @@
       "istatistikler": {
         "yangin": {
           "deger": "10",
-          "birim": "yangın",
-          "etiket": "Sentinel-2 ile doğrulanmış gerçek Türkiye arşivi"
+          "etiket": "Gerçek Türkiye yangını",
+          "alt": "Manavgat, Marmaris, Çanakkale ve İzmir dâhil Sentinel-2 ile doğrulanmış arşiv"
         },
         "veri": {
-          "deger": "30",
-          "birim": "m",
-          "etiket": "Yükseklik, örtü ve saatlik rüzgâr için ortak arazi ızgarası"
+          "deger": "30 m",
+          "etiket": "Ortak arazi ızgarası",
+          "alt": "Copernicus yükseklik, eğim, bitki örtüsü ve saatlik rüzgâr aynı hücrede"
         },
         "etken": {
-          "deger": "20",
-          "birim": "koşum",
-          "etiket": "Her yangında varış zamanı ve güven bandı veren olasılıksal topluluk"
+          "deger": "20×",
+          "etiket": "Olasılıksal koşum",
+          "alt": "Her yangında varış zamanı, güven bandı ve gerçek yanmış alan hata haritası"
         }
       }
     },
     "veriSeridi": {
-      "etiket": "Açık veri kaynakları",
-      "roller": {
-        "firms": "Tutuşma",
-        "dem": "Yükseklik",
-        "worldcover": "Bitki örtüsü",
-        "hava": "Rüzgâr ve nem",
-        "sentinel": "Yanmış alan"
-      }
+      "etiket": "Açık veri kaynakları"
     },
     "sorunYanit": {
       "etiket": "Sorun ve yanıt",
-      "manifestoAcik": "Bir orman yangını saat saat nereye yayılır?",
+      "manifestoAcik": "Rüzgâr, dik yamaç ve kuru yakıt yangının hızını ve yönünü saatler içinde kökten değiştirir;",
       "manifestoVurgu": "",
       "manifestoDevam": "",
-      "manifestoSoluk": "Haritada gösterir, isabetini gerçek yangınlarla ölçer.",
+      "manifestoSoluk": "bu sistem o fiziği 30 metrelik gerçek arazide hücresel otomatla hesaplar ve her tahmini yangın sonrası Sentinel-2 uydu yanmış alanıyla yüzleştirir.",
       "sorunBaslik": "Sahadaki belirsizlik",
       "sorunMetin": "Değişken rüzgâr, engebeli topografya ve farklı yakıt türleri bir araya geldiğinde yangının hangi sırta tırmanacağını gözle kestirmek zordur.",
       "yanitBaslik": "Veriye dayalı 3D öngörü",

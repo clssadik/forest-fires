@@ -9,11 +9,11 @@ const GITHUB_ADRESI = 'https://github.com/clssadik/forest-fires'
 const GECIS = [0.22, 1, 0.36, 1] as const
 
 const VERI_KAYNAKLARI = [
-  { ad: 'NASA FIRMS', rol: 'firms' },
-  { ad: 'Copernicus DEM', rol: 'dem' },
-  { ad: 'ESA WorldCover', rol: 'worldcover' },
-  { ad: 'ERA5 / Open-Meteo', rol: 'hava' },
-  { ad: 'Sentinel-2', rol: 'sentinel' },
+  { ad: 'NASA FIRMS', stil: 'font-semibold tracking-[0.14em]' },
+  { ad: 'Copernicus DEM', stil: 'font-medium tracking-[0.01em]' },
+  { ad: 'ESA WorldCover', stil: 'font-medium tracking-[0.03em]' },
+  { ad: 'ERA5 / Open-Meteo', stil: 'font-normal tracking-[0.01em]' },
+  { ad: 'Sentinel-2', stil: 'font-semibold tracking-[0.08em]' },
 ] as const
 
 /** Giriş sayfasına özel keskin, sade editoryal üst navigasyon çubuğu. */
@@ -103,12 +103,23 @@ export function GirisSayfasi() {
   const sayfaSec = useSayfa((d) => d.sayfaSec)
   const azalt = useReducedMotion()
 
-  const istatistikler = (['yangin', 'veri', 'etken'] as const).map((anahtar, i) => ({
-    sira: String(i + 1).padStart(2, '0'),
-    deger: t(`giris.hero.istatistikler.${anahtar}.deger`),
-    birim: t(`giris.hero.istatistikler.${anahtar}.birim`),
-    etiket: t(`giris.hero.istatistikler.${anahtar}.etiket`),
-  }))
+  const istatistikler = [
+    {
+      deger: t('giris.hero.istatistikler.yangin.deger'),
+      etiket: t('giris.hero.istatistikler.yangin.etiket'),
+      alt: t('giris.hero.istatistikler.yangin.alt'),
+    },
+    {
+      deger: t('giris.hero.istatistikler.veri.deger'),
+      etiket: t('giris.hero.istatistikler.veri.etiket'),
+      alt: t('giris.hero.istatistikler.veri.alt'),
+    },
+    {
+      deger: t('giris.hero.istatistikler.etken.deger'),
+      etiket: t('giris.hero.istatistikler.etken.etiket'),
+      alt: t('giris.hero.istatistikler.etken.alt'),
+    },
+  ]
 
   const akisAdimlari = [
     {
@@ -205,75 +216,57 @@ export function GirisSayfasi() {
             </motion.div>
           </div>
 
+          {/* Alt: Tam ortalanmış, dengeli 3 sütunlu kapsam şeridi */}
+          <motion.div
+            initial={azalt ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: azalt ? 0 : 0.6, delay: azalt ? 0 : 0.16, ease: GECIS }}
+            className="mt-10 grid grid-cols-1 divide-y divide-white/[0.08] border border-white/[0.08] bg-[#040405] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:mt-12"
+          >
+            {istatistikler.map((kart) => (
+              <div key={kart.etiket} className="flex flex-col items-center px-6 py-6 text-center">
+                <p className="font-baslik text-[32px] leading-none font-semibold tracking-[-0.02em] text-white sm:text-[38px]">
+                  {kart.deger}
+                </p>
+                <p className="mt-3 text-[12.5px] font-medium text-white/85">{kart.etiket}</p>
+                <p className="mt-1 max-w-[260px] text-[11.5px] leading-relaxed text-white/45">{kart.alt}</p>
+              </div>
+            ))}
+          </motion.div>
         </div>
       </section>
 
-      {/* 2. Teknik künye: numaralı ölçü şeridi ve açık veri kaynakları, tek çizgi ritminde */}
-      <section className="border-y border-white/[0.08] bg-black">
-        <motion.div
-          initial={azalt ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: azalt ? 0 : 0.6, delay: azalt ? 0 : 0.16, ease: GECIS }}
-          className="mx-auto grid w-full max-w-7xl grid-cols-1 divide-y divide-white/[0.08] px-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-8"
-        >
-          {istatistikler.map((olcu) => (
-            <div key={olcu.sira} className="py-8 sm:px-7 sm:py-10 sm:first:pl-0 sm:last:pr-0 lg:px-6">
-              <div className="flex items-center gap-2.5 text-[10.5px] font-medium tracking-[0.18em] text-white/35">
-                <span>{olcu.sira}</span>
-                <span aria-hidden className="h-px w-5 bg-ates" />
-              </div>
-              <p className="mt-6 flex items-baseline gap-2 sm:mt-8">
-                <span className="font-baslik text-[52px] leading-none font-semibold tracking-[-0.03em] text-white tabular-nums lg:text-[64px]">
-                  {olcu.deger}
-                </span>
-                <span className="text-[15px] font-medium tracking-[0.01em] text-white/40 lg:text-[17px]">
-                  {olcu.birim}
-                </span>
-              </p>
-              <p className="mt-4 max-w-[280px] text-[13px] leading-[1.6] text-white/55">{olcu.etiket}</p>
-            </div>
-          ))}
-        </motion.div>
-
-        <div className="border-t border-white/[0.08]">
-          <div className="mx-auto grid w-full max-w-7xl grid-cols-2 px-5 sm:px-8 lg:grid-cols-6">
-            <p className="col-span-2 flex items-center gap-2 pt-6 pb-2 text-[10px] font-medium tracking-[0.22em] text-white/35 uppercase lg:col-span-1 lg:py-6">
-              <span aria-hidden className="size-1.5 bg-ates" />
-              {t('giris.veriSeridi.etiket')}
-            </p>
+      {/* 2. Açık veri kaynakları şeridi */}
+      <div className="border-y border-white/[0.08] bg-black">
+        <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-5 px-5 py-8 sm:px-8 sm:py-10">
+          <p className="text-[10px] font-medium tracking-[0.26em] text-white/35 uppercase">
+            {t('giris.veriSeridi.etiket')}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-9 gap-y-3 sm:gap-x-14">
             {VERI_KAYNAKLARI.map((kaynak) => (
-              <div
+              <span
                 key={kaynak.ad}
-                className="group border-t border-white/[0.08] py-4 pr-3 lg:border-t-0 lg:border-l lg:px-6 lg:py-6"
+                className={`text-[13px] text-white/45 transition-colors hover:text-white sm:text-[14.5px] ${kaynak.stil}`}
               >
-                <p className="text-[10px] font-medium tracking-[0.18em] text-white/30 uppercase">
-                  {t(`giris.veriSeridi.roller.${kaynak.rol}`)}
-                </p>
-                <p className="mt-1.5 text-[13.5px] font-medium tracking-[0.01em] text-white/75 transition-colors group-hover:text-white">
-                  {kaynak.ad}
-                </p>
-              </div>
+                {kaynak.ad}
+              </span>
             ))}
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* 3. Manifesto: veri şeridinin 6 sütunlu ızgarasına oturan sola hizalı iki tonlu cümle */}
-      <Bolum className="max-w-7xl">
-        <div className="grid grid-cols-1 gap-5 py-12 sm:py-16 lg:grid-cols-6 lg:gap-0">
-          <p className="flex items-center gap-2 text-[10px] font-medium tracking-[0.22em] text-white/35 uppercase lg:items-start lg:pt-3">
-            <span aria-hidden className="size-1.5 bg-ates" />
-            {t('giris.sorunYanit.etiket')}
-          </p>
-          <p className="font-baslik text-[26px] leading-[1.18] font-medium tracking-[-0.02em] sm:text-[34px] lg:col-span-5 lg:pl-6 lg:text-[40px]">
-            <span className="block text-white">{t('giris.sorunYanit.manifestoAcik')}</span>
-            <span className="block text-white/40">{t('giris.sorunYanit.manifestoSoluk')}</span>
+      {/* 3. Dev iki tonlu editoryal manifesto */}
+      <Bolum className="max-w-7xl py-24 sm:py-32">
+        <div className="mx-auto max-w-5xl text-center">
+          <p className="font-baslik text-[24px] leading-[1.24] font-medium tracking-[-0.015em] sm:text-[36px] lg:text-[44px]">
+            <span className="text-white">{t('giris.sorunYanit.manifestoAcik')} </span>
+            <span className="text-white/38">{t('giris.sorunYanit.manifestoSoluk')}</span>
           </p>
         </div>
       </Bolum>
 
       {/* 4. Editoryal Vitrin 01 — Yayılım Modeli ve 3 Aşamalı Veri Akışı */}
-      <Bolum className="max-w-7xl border-t border-white/[0.08] pt-14 pb-20 sm:pt-20 sm:pb-28">
+      <Bolum className="max-w-7xl border-t border-white/[0.08] py-20 sm:py-28">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
           <div>
             <h2 className="font-baslik text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] sm:text-[44px]">
