@@ -408,7 +408,7 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     const katOrta = tuvalYap(1, 1)
     const katUst = tuvalYap(1, 1)
     const hucreTuval = tuvalYap(N, N)
-    const haleTuval = tuvalYap(N / 4, N / 4)
+    const haleTuval = tuvalYap(N / 2, N / 2)
     const hucreCtx = hucreTuval.getContext('2d')!
     const haleCtx = haleTuval.getContext('2d')!
     const hucreVeri = hucreCtx.createImageData(N, N)
@@ -445,7 +445,7 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     const kosePayraklari = (c: CanvasRenderingContext2D, z: number, alfa: number) => {
       const L = 0.05
       c.strokeStyle = `rgba(255,255,255,${alfa})`
-      c.lineWidth = 1
+      c.lineWidth = 1.1
       c.beginPath()
       for (const [u, v, du, dv] of [
         [0, 0, 1, 1],
@@ -530,7 +530,7 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
           const isik = Math.max(0, (-du * lx - dv * ly + lz) / n)
           const cell = j * N + i
           const gol = model.gol[cell]
-          let t = 10 + 62 * Math.pow(isik, 1.6) + 18 * model.hucreZ[cell]
+          let t = 12 + 72 * Math.pow(isik, 1.5) + 22 * model.hucreZ[cell]
           if (model.yakit[cell] <= 0 && gol < 0.5) t += 10 * model.benek[cell] // kayalık
           t = t * (1 - gol) + 5 * gol
           c.beginPath()
@@ -565,8 +565,8 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
             else c.lineTo(x, y)
           }
         }
-        c.strokeStyle = ana ? 'rgba(236,238,244,0.26)' : 'rgba(236,238,244,0.1)'
-        c.lineWidth = ana ? 0.75 : 0.5
+        c.strokeStyle = ana ? 'rgba(236,238,244,0.34)' : 'rgba(236,238,244,0.14)'
+        c.lineWidth = ana ? 0.85 : 0.55
         c.stroke()
       }
 
@@ -590,8 +590,8 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
         gr.addColorStop(1, kenar === 'u' ? '#09090b' : '#060608')
         c.fillStyle = gr
         c.fill()
-        c.strokeStyle = 'rgba(255,255,255,0.22)'
-        c.lineWidth = 0.7
+        c.strokeStyle = 'rgba(255,255,255,0.28)'
+        c.lineWidth = 0.85
         c.stroke()
       }
       etek('u')
@@ -604,8 +604,8 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       c.lineTo(px(1, 0), py(1, 0, z0 - KAL))
       c.moveTo(px(0, 1), py(0, 1, zk(0, N)))
       c.lineTo(px(0, 1), py(0, 1, z0 - KAL))
-      c.strokeStyle = 'rgba(255,255,255,0.32)'
-      c.lineWidth = 0.8
+      c.strokeStyle = 'rgba(255,255,255,0.42)'
+      c.lineWidth = 0.95
       c.stroke()
 
       // arkadaki taban çizgileri (kesikli, görünmez kenar ipucu)
@@ -640,8 +640,8 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
         }
       }
       elmas(c, z)
-      c.strokeStyle = 'rgba(255,255,255,0.3)'
-      c.lineWidth = 0.8
+      c.strokeStyle = 'rgba(255,255,255,0.4)'
+      c.lineWidth = 0.9
       c.stroke()
       camKenari(c, z, 2.2, 0.5)
       kosePayraklari(c, z, 0.5)
@@ -663,13 +663,13 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
           c.moveTo(px(0, k / N), py(0, k / N, z))
           c.lineTo(px(1, k / N), py(1, k / N, z))
         }
-        c.strokeStyle = ana ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.06)'
-        c.lineWidth = ana ? 0.7 : 0.5
+        c.strokeStyle = ana ? 'rgba(255,255,255,0.17)' : 'rgba(255,255,255,0.08)'
+        c.lineWidth = ana ? 0.75 : 0.55
         c.stroke()
       }
       elmas(c, z)
-      c.strokeStyle = 'rgba(255,255,255,0.4)'
-      c.lineWidth = 0.9
+      c.strokeStyle = 'rgba(255,255,255,0.5)'
+      c.lineWidth = 1.0
       c.stroke()
       camKenari(c, z, 2.6, 0.65)
       kosePayraklari(c, z, 0.7)
@@ -679,9 +679,9 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       const c = katHazirla(katArka)
       c.fillStyle = '#000'
       c.fillRect(0, 0, G, Y)
-      const g = c.createRadialGradient(G * 0.5, Y * 0.42, 0, G * 0.5, Y * 0.42, Math.hypot(G, Y) * 0.55)
-      g.addColorStop(0, 'rgba(22,22,26,0.9)')
-      g.addColorStop(0.55, 'rgba(8,8,10,0.6)')
+      const g = c.createRadialGradient(G * 0.5, Y * 0.45, 0, G * 0.5, Y * 0.45, Math.min(G, Y) * 0.48)
+      g.addColorStop(0, 'rgba(18,18,22,0.85)')
+      g.addColorStop(0.55, 'rgba(6,6,8,0.45)')
       g.addColorStop(1, 'rgba(0,0,0,0)')
       c.fillStyle = g
       c.fillRect(0, 0, G, Y)
@@ -694,10 +694,10 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       dpr = Math.min(window.devicePixelRatio || 1, 2.5)
       tuval.width = Math.round(G * dpr)
       tuval.height = Math.round(Y * dpr)
-      A = Math.min(G * 0.42, Y * 0.34)
-      R = Y * 0.085
+      A = Math.min(G * 0.46, Y * 0.44)
+      R = Y * 0.095
       KAL = Y * 0.024
-      S = A * 0.52
+      S = A * 0.5
       cx = G / 2
       // yığının dikey ortası: üst elmasın tepesi ile taban bloğunun altı
       const ust = -A * 0.5 - S
@@ -949,8 +949,8 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
 
     const ruzgarCiz = (z: number, an: number, alfa: number) => {
       // vektör okları
-      ctx.lineWidth = 0.7
-      ctx.strokeStyle = `rgba(236,238,244,${0.4 * alfa})`
+      ctx.lineWidth = 0.85
+      ctx.strokeStyle = `rgba(236,238,244,${0.48 * alfa})`
       ctx.beginPath()
       const L = 0.045
       for (let j = 0; j < 7; j++) {
@@ -977,18 +977,18 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
 
       // akış çizgileri
       ctx.globalCompositeOperation = 'lighter'
-      ctx.lineWidth = 0.8
+      ctx.lineWidth = 0.9
       for (let k = 0; k < PARCACIK; k++) {
         const b = k * IZ
         const yasA = Math.min(1, pYas[k] / 0.6) * Math.min(1, (pOmur[k] - pYas[k]) / 0.8)
         if (yasA <= 0) continue
-        ctx.strokeStyle = `rgba(232,236,244,${0.5 * yasA * alfa})`
+        ctx.strokeStyle = `rgba(232,236,244,${0.55 * yasA * alfa})`
         ctx.beginPath()
         ctx.moveTo(px(pu[b], pv[b]), py(pu[b], pv[b], z))
         for (let q = 1; q < IZ; q++) ctx.lineTo(px(pu[b + q], pv[b + q]), py(pu[b + q], pv[b + q], z))
         ctx.stroke()
-        ctx.fillStyle = `rgba(255,255,255,${0.7 * yasA * alfa})`
-        ctx.fillRect(px(pu[b], pv[b]) - 0.7, py(pu[b], pv[b], z) - 0.7, 1.4, 1.4)
+        ctx.fillStyle = `rgba(255,255,255,${0.78 * yasA * alfa})`
+        ctx.fillRect(px(pu[b], pv[b]) - 0.8, py(pu[b], pv[b], z) - 0.8, 1.6, 1.6)
       }
       ctx.globalCompositeOperation = 'source-over'
     }
@@ -1029,14 +1029,14 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       ctx.globalAlpha = 0.12 * alfa
       ctx.drawImage(haleTuval, 0, 0, N, N)
       duzlemDonusumu(z, 1)
-      ctx.globalAlpha = 0.55 * alfa
-      ctx.drawImage(haleTuval, -2, -2, N + 4, N + 4)
+      ctx.globalAlpha = 0.28 * alfa
+      ctx.drawImage(haleTuval, -1.5, -1.5, N + 3, N + 3)
       ctx.restore()
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
       // hücreler: arkadan öne, olasılıkla yükselen prizmalar
       const E = A * 0.05
-      const ic = 0.1
+      const ic = 0.08
       ctx.globalAlpha = alfa
       for (let s = 0; s <= 2 * (N - 1); s++) {
         for (let i = Math.max(0, s - (N - 1)); i <= Math.min(N - 1, s); i++) {
@@ -1165,7 +1165,13 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
     }
 
     const ciz = (saat: number, alfa: number, an: number) => {
-      const [b0, b1, b2] = azalt ? [0, 0, 0] : ofsetler(an)
+      const [rb0, rb1, rb2] = azalt ? [0, 0, 0] : ofsetler(an)
+      const py0 = Math.round(-rb0 * dpr)
+      const py1 = Math.round(-rb1 * dpr)
+      const py2 = Math.round(-rb2 * dpr)
+      const b0 = -py0 / dpr
+      const b1 = -py1 / dpr
+      const b2 = -py2 / dpr
       const zA = zAltT() + b0
       const zO = zOrtaT() + b1
       const zU = zUstT() + b2
@@ -1173,16 +1179,16 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       ctx.globalCompositeOperation = 'source-over'
       ctx.globalAlpha = 1
       ctx.drawImage(katArka, 0, 0)
-      ctx.drawImage(katAlt, 0, -b0 * dpr)
+      ctx.drawImage(katAlt, 0, py0)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       fuzyonCiz(0, zA, zO, zU, an, 1)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.drawImage(katOrta, 0, -b1 * dpr)
+      ctx.drawImage(katOrta, 0, py1)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ruzgarCiz(zO, an, 1)
       fuzyonCiz(1, zA, zO, zU, an, 1)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.drawImage(katUst, 0, -b2 * dpr)
+      ctx.drawImage(katUst, 0, py2)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       if (alfa > 0) hucreCiz(zU, saat, an, alfa)
     }
