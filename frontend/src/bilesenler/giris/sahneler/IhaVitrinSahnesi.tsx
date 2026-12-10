@@ -187,7 +187,9 @@ function hamYukseklik(u: number, v: number) {
   const n = fbm(u * 3.3, v * 3.3, 7, 5)
   const r = 1 - Math.abs(2 * fbm(u * 5.1 + 3, v * 5.1, 19, 4) - 1)
   const r2 = 1 - Math.abs(2 * fbm(u * 15 + 9, v * 15, 23, 3) - 1)
-  let h = 0.22 + kutle + 0.32 * (n - 0.5) + 0.2 * r * r + 0.05 * r2 * r2 + 0.02 * (fbm(u * 45, v * 45, 29, 2) - 0.5)
+  const r3 = 1 - Math.abs(2 * fbm(u * 34 + 5, v * 34, 37, 3) - 1)
+  let h =
+    0.22 + kutle + 0.32 * (n - 0.5) + 0.2 * r * r + 0.07 * r2 * r2 + 0.035 * r3 * r3 + 0.022 * (fbm(u * 90, v * 90, 29, 2) - 0.5)
   const { d } = vadiyeUzaklik(u, v)
   h -= 0.2 * Math.exp(-((d / 0.08) ** 2)) + 0.16 * Math.exp(-((d / 0.24) ** 2))
   return 0.05 + Math.log(1 + Math.exp((h - 0.05) * 18)) / 18
@@ -199,7 +201,7 @@ function katmanli(h: number, u: number, v: number) {
   const k = Math.floor(x)
   const f = x - k
   const basamak = (k + (f < 0.7 ? f * 0.3 : 0.21 + ((f - 0.7) / 0.3) * 0.79)) / BASAMAK
-  return h * 0.45 + basamak * 0.55
+  return h * 0.78 + basamak * 0.22
 }
 
 // ---------- Rasterleyici ----------
@@ -365,13 +367,13 @@ function araziDokulari(): AraziDokulari {
         yuzey * (0.075 * ao * (0.55 + 0.45 * nn[1]) + 0.68 * ndl * golge * (0.7 + 0.3 * ao)) +
         0.1 * doruk * (0.3 + 0.7 * golge) +
         0.05 * kenar * golge
-      g = Math.pow(g / (0.9 + g), 1 / 1.45) * 0.62
+      g = Math.pow(g / (0.9 + g), 1 / 1.45) * 0.74
       isik[k] = g * sonum
 
       const { d } = vadiyeUzaklik(u, v)
       const { oran } = vadiyeUzaklik(u, v)
       const boy = yumusak(ATES_BAS - 0.04, ATES_BAS + 0.04, oran) * (1 - yumusak(ATES_SON - 0.04, ATES_SON + 0.06, oran))
-      kor[k] = (0.7 * Math.exp(-d / 0.008) + 0.28 * Math.exp(-d / 0.03) + 0.08 * Math.exp(-d / 0.1)) * (0.35 + 0.65 * ao) * boy * sonum
+      kor[k] = 0.1 * Math.exp(-d / 0.16) * (0.35 + 0.65 * ao) * boy * sonum
     }
   return { yukseklik: h, isik, kor }
 }
@@ -591,6 +593,11 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
 
     // ateş hattı (dünya) ve görünürlüğü
     interface AtesNoktasi {
+      u0: number // cephenin döngü başındaki konumu (uv)
+      v0: number
+      nu: number // ilerleme yönü (uv)
+      nv: number
+      hiz: number // cephe boyunca eşit olmayan hız: parmaklanma
       x: number
       y: number
       z: number
@@ -601,6 +608,63 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
     }
     let ates: AtesNoktasi[] = []
     const ATES_NOKTA = 260
+    const ATES_YOL = 0.3 // döngü boyunca cephenin kat ettiği yol (uv)
+    let atesOlc = 1
+
+    /** Cepheyi döngüdeki ilerlemeye göre konumlandır, z-tamponla görünürlüğü yenile. */
+    const atesGuncelle = (an: number) => {
+      const ilerleme = (an % DONGU_SN) / DONGU_SN
+      for (const p of ates) {
+        const yol = -0.02 + ATES_YOL * ilerleme * p.hiz
+        const u = p.u0 + p.nu * yol
+        const v = p.v0 + p.nv * yol
+        const wy = yer(u, v) + 0.006
+        const q = izdus(u * 2 - 1, wy, v * 2 - 1)
+        const qx = Math.round(q.x * atesOlc)
+        const qy = Math.round(q.y * atesOlc)
+        p.x = u * 2 - 1
+        p.y = wy
+        p.z = v * 2 - 1
+        p.sx = q.x
+        p.sy = q.y
+        p.gorunur = qx >= 0 && qy >= 0 && qx < dw && qy < dh && q.z <= derinlik[qy * dw + qx] + 0.03
+      }
+    }
+
+    /** Cephenin geride bıraktığı kararmış yanık ve soğuyan közler. */
+    const yanikCiz = (an: number) => {
+      const ilerleme = (an % DONGU_SN) / DONGU_SN
+      if (ilerleme < 0.01) return
+      const nokta = (p: AtesNoktasi, f: number) => {
+        const yol = -0.02 + ATES_YOL * ilerleme * p.hiz * f
+        const u = p.u0 + p.nu * yol
+        const v = p.v0 + p.nv * yol
+        return izdus(u * 2 - 1, yer(u, v) + 0.004, v * 2 - 1)
+      }
+      ctx.save()
+      ctx.beginPath()
+      for (let i = 0; i < ates.length; i += 2) {
+        const q = nokta(ates[i], 0)
+        if (i === 0) ctx.moveTo(q.x, q.y)
+        else ctx.lineTo(q.x, q.y)
+      }
+      for (let i = ates.length - 1; i >= 0; i -= 2) ctx.lineTo(ates[i].sx, ates[i].sy)
+      ctx.closePath()
+      ctx.fillStyle = 'rgba(0,0,0,0.42)'
+      ctx.fill()
+      ctx.globalCompositeOperation = 'lighter'
+      for (let k = 0; k < 160; k++) {
+        const p = ates[Math.floor(karma(k, 21, 3) * ates.length)]
+        const f = karma(k, 22, 5)
+        const q = nokta(p, f)
+        const soguma = Math.pow(f, 2.2) // cepheye yakın közler daha sıcak
+        const titre = 0.5 + 0.5 * Math.sin(an * (2 + 3 * karma(k, 23, 7)) + k)
+        const r = 1.2 + 1.6 * karma(k, 24, 9)
+        ctx.globalAlpha = 0.5 * soguma * titre
+        ctx.drawImage(isikAtes, q.x - r, q.y - r, r * 2, r * 2)
+      }
+      ctx.restore()
+    }
 
     const sahneKur = () => {
       // ---- arka plan ----
@@ -688,7 +752,8 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       araziTuval.getContext('2d')!.putImageData(ai, 0, 0)
       korTuval.getContext('2d')!.putImageData(ki, 0, 0)
 
-      // ateş hattı: vadi eğrisi üzerinde kıvrımlı noktalar, z-tamponla görünürlük
+      // ateş hattı: vadi eğrisi üzerinde kıvrımlı başlangıç; her karede yamaca doğru ilerler
+      atesOlc = olc
       ates = []
       for (let i = 0; i < ATES_NOKTA; i++) {
         const t = i / (ATES_NOKTA - 1)
@@ -699,16 +764,22 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
         const tv = v1 - v0
         const tl = Math.hypot(tu, tv) || 1
         const kivrim = 0.022 * (fbm(t * 6, 0.3, 71, 3) - 0.5) * 2 + 0.006 * (fbm(t * 30, 0.7, 73, 2) - 0.5) * 2
-        const u = u0 - (tv / tl) * kivrim
-        const v = v0 + (tu / tl) * kivrim
-        const wy = yer(u, v) + 0.006
-        const p = izdus(u * 2 - 1, wy, v * 2 - 1)
-        const qx = Math.round(p.x * olc)
-        const qy = Math.round(p.y * olc)
-        let gorunur = false
-        if (qx >= 0 && qy >= 0 && qx < dw && qy < dh) gorunur = p.z <= derinlik[qy * dw + qx] + 0.03
-        ates.push({ x: u * 2 - 1, y: wy, z: v * 2 - 1, oran: t, sx: p.x, sy: p.y, gorunur })
+        ates.push({
+          u0: u0 - (tv / tl) * kivrim,
+          v0: v0 + (tu / tl) * kivrim,
+          nu: -tv / tl,
+          nv: tu / tl,
+          hiz: 0.45 + 1.1 * fbm(t * 4 + 2, 0.5, 77, 3) + 0.25 * (fbm(t * 18, 0.2, 79, 2) - 0.5),
+          x: 0,
+          y: 0,
+          z: 0,
+          oran: t,
+          sx: 0,
+          sy: 0,
+          gorunur: false,
+        })
       }
+      atesGuncelle(0)
     }
 
     const boyutla = () => {
@@ -1107,6 +1178,8 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       ctx.globalCompositeOperation = 'source-over'
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
+      atesGuncelle(an)
+      yanikCiz(an)
       const poz = ihaPoz(teta)
       const hedef = taramaCiz(teta, poz)
       atesCiz(teta, hedef)
