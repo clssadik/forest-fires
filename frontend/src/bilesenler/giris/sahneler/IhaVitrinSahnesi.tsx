@@ -330,14 +330,20 @@ function araziDokulari(): AraziDokulari {
       const u = ALT + ((i + 0.5) / N) * ARALIK
       const v = ALT + ((j + 0.5) / N) * ARALIK
       // düzensiz dağılma: gürültüyle yırtılmış sınır, kenara doğru seyrelen adacıklar
+      // alan bükmesi: sınır tek bir kıvrım değil, dil dil uzanan kollar ve koylar
+      const bu = u + 0.62 * (fbm(u * 1.6 + 3, v * 1.6, 71, 3) - 0.5)
+      const bv = v + 0.62 * (fbm(u * 1.6, v * 1.6 + 7, 73, 3) - 0.5)
       const uzak =
-        Math.hypot((u - 0.5) * 1.1, v - 0.5) +
-        0.32 * Math.max(0, u + v - 1.05) + // kameraya yakın taraf ekranda geniş: daha erken dağılsın
-        0.42 * (fbm(u * 2.2 + 11, v * 2.2, 83, 3) - 0.5) +
-        0.16 * (fbm(u * 7, v * 7, 87, 3) - 0.5)
-      const kus = yumusak(SONUM_IC, SONUM_DIS, uzak)
-      const parca = fbm(u * 16, v * 16, 89, 3) * 0.7 + fbm(u * 46, v * 46, 97, 2) * 0.3
-      const sonum = Math.pow(1 - kus, 1.4) * yumusak(kus * 0.95 - 0.06, kus * 0.95 + 0.06, parca)
+        Math.hypot((bu - 0.5) * 1.1, bv - 0.5) +
+        0.3 * Math.max(0, u + v - 1.05) + // kameraya yakın taraf ekranda geniş: daha erken dağılsın
+        0.85 * (fbm(bu * 2.6 + 11, bv * 2.6, 83, 4) - 0.5) +
+        0.3 * (fbm(u * 8, v * 8, 87, 3) - 0.5)
+      const kus = yumusak(SONUM_IC - 0.2, SONUM_DIS + 0.3, uzak)
+      // farklı boylarda adacıklar: iri öbekler, küçük kırıntılar
+      const parca =
+        fbm(u * 9, v * 9, 89, 3) * 0.45 + fbm(u * 24, v * 24, 91, 3) * 0.35 + fbm(u * 60, v * 60, 97, 2) * 0.2
+      const esik = Math.pow(kus, 0.65) * 0.92
+      const sonum = Math.pow(1 - kus, 0.7) * yumusak(esik - 0.035, esik + 0.035, parca)
       const iL = Math.max(0, i - 1)
       const iR = Math.min(N - 1, i + 1)
       const jU = Math.max(0, j - 1)
