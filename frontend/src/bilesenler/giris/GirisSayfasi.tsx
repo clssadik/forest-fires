@@ -256,7 +256,7 @@ export function GirisSayfasi() {
             </div>
           </div>
 
-          <div className="relative aspect-[4/3] w-full overflow-hidden bg-black">
+          <div className="relative mx-auto aspect-square w-full max-w-[520px] overflow-hidden bg-black">
             <VitrinVideo
               src="/videolar/model-vitrin.mp4"
               poster="/videolar/model-vitrin.webp"

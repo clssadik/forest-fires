@@ -24,7 +24,7 @@ const SAHNELER = [
   { ad: 'hero', dosya: 'hero-yayilim', w: 960, h: 600, dpr: 2, sure: 18, gecis: 0, crf: 20 },
   // küçük ekranlar için: nokta ızgarası küçültülünce girişim deseni (moiré) oluşmasın diye ayrı çözünürlük
   { ad: 'hero', dosya: 'hero-yayilim-kucuk', w: 640, h: 400, dpr: 1.5, sure: 18, gecis: 0, crf: 20 },
-  { ad: 'model', dosya: 'model-vitrin', w: 960, h: 720, dpr: 2, sure: 16, gecis: 0, crf: 23 },
+  { ad: 'model', dosya: 'model-vitrin', w: 540, h: 540, dpr: 2, sure: 16, gecis: 0, crf: 21 },
   { ad: 'iha', dosya: 'iha-vitrin', w: 720, h: 540, dpr: 2, sure: 16, gecis: 1, crf: 15 },
 ]
 
@@ -169,8 +169,8 @@ async function sahneKaydet(cdp, sahne) {
     '-pix_fmt', 'yuv420p',
     '-profile:v', 'high',
     '-crf', String(crf),
-    '-preset', 'slow',
-    '-x264-params', 'aq-mode=3:aq-strength=1.0:deblock=-1,-1',
+    '-preset', 'veryslow',
+    '-x264-params', 'aq-mode=3:aq-strength=0.9:deblock=-1,-1',
     '-colorspace', 'bt709',
     '-color_primaries', 'bt709',
     '-color_trc', 'bt709',

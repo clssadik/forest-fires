@@ -694,10 +694,10 @@ export function ModelVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean 
       dpr = Math.min(window.devicePixelRatio || 1, 2.5)
       tuval.width = Math.round(G * dpr)
       tuval.height = Math.round(Y * dpr)
-      A = Math.min(G * 0.4, Y * 0.52)
-      R = Y * 0.09
-      KAL = Y * 0.022
-      S = Math.max(A * 0.17, (Y * 0.97 - A - KAL - R * 0.65) / 2)
+      A = Math.min(G * 0.42, Y * 0.34)
+      R = Y * 0.085
+      KAL = Y * 0.024
+      S = A * 0.52
       cx = G / 2
       // yığının dikey ortası: üst elmasın tepesi ile taban bloğunun altı
       const ust = -A * 0.5 - S
