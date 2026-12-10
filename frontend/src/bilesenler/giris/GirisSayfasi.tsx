@@ -103,24 +103,6 @@ export function GirisSayfasi() {
   const sayfaSec = useSayfa((d) => d.sayfaSec)
   const azalt = useReducedMotion()
 
-  const istatistikler = [
-    {
-      deger: t('giris.hero.istatistikler.yangin.deger'),
-      etiket: t('giris.hero.istatistikler.yangin.etiket'),
-      alt: t('giris.hero.istatistikler.yangin.alt'),
-    },
-    {
-      deger: t('giris.hero.istatistikler.veri.deger'),
-      etiket: t('giris.hero.istatistikler.veri.etiket'),
-      alt: t('giris.hero.istatistikler.veri.alt'),
-    },
-    {
-      deger: t('giris.hero.istatistikler.etken.deger'),
-      etiket: t('giris.hero.istatistikler.etken.etiket'),
-      alt: t('giris.hero.istatistikler.etken.alt'),
-    },
-  ]
-
   const akisAdimlari = [
     {
       sira: '01',
@@ -215,50 +197,37 @@ export function GirisSayfasi() {
               </div>
             </motion.div>
           </div>
-
-          {/* Alt: Tam ortalanmış, dengeli 3 sütunlu kapsam şeridi */}
-          <motion.div
-            initial={azalt ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: azalt ? 0 : 0.6, delay: azalt ? 0 : 0.16, ease: GECIS }}
-            className="relative mt-10 border border-white/[0.08] bg-gradient-to-b from-[#0b0b0c] to-[#030304] px-6 py-6 sm:px-8 sm:py-7 lg:mt-12"
-          >
-            <span
-              aria-hidden
-              className="pointer-events-none absolute -top-px inset-x-[15%] h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
-            />
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 sm:gap-8">
-              {istatistikler.map((kart) => (
-                <div key={kart.etiket} className="flex flex-col items-start text-left">
-                  <p className="font-baslik text-[30px] leading-none font-semibold tracking-[-0.02em] text-white sm:text-[34px]">
-                    {kart.deger}
-                  </p>
-                  <p className="mt-3 text-[13px] font-medium text-white/85">{kart.etiket}</p>
-                  <p className="mt-1 text-[11.5px] leading-relaxed text-white/45">{kart.alt}</p>
-                </div>
-              ))}
-            </div>
-          </motion.div>
         </div>
       </section>
 
       {/* 2. Açık veri kaynakları şeridi */}
-      <div className="border-y border-white/[0.08] bg-black">
-        <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-5 px-5 py-6 sm:px-8 sm:py-7">
-          <p className="text-[10px] font-medium tracking-[0.26em] text-white/35 uppercase">
-            {t('giris.veriSeridi.etiket')}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-9 gap-y-3 sm:gap-x-14">
-            {VERI_KAYNAKLARI.map((kaynak) => (
-              <span
-                key={kaynak.ad}
-                className={`text-[13px] text-white/45 transition-colors hover:text-white sm:text-[14.5px] ${kaynak.stil}`}
-              >
-                {kaynak.ad}
-              </span>
-            ))}
+      <div className="mx-auto w-full max-w-7xl px-5 pb-8 sm:px-8 sm:pb-10">
+        <motion.div
+          initial={azalt ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: azalt ? 0 : 0.6, delay: azalt ? 0 : 0.14, ease: GECIS }}
+          className="relative border border-white/[0.08] bg-gradient-to-b from-[#0b0b0c] to-[#030304] px-6 py-8 sm:px-10 sm:py-10"
+        >
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -top-px inset-x-[15%] h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
+          />
+          <div className="flex flex-col items-center gap-6 text-center">
+            <p className="text-[11px] font-medium tracking-[0.28em] text-white/45 uppercase">
+              {t('giris.veriSeridi.etiket')}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 sm:gap-x-14 lg:gap-x-16">
+              {VERI_KAYNAKLARI.map((kaynak) => (
+                <span
+                  key={kaynak.ad}
+                  className={`font-baslik text-[17px] text-white/75 transition-colors hover:text-white sm:text-[20px] lg:text-[22px] ${kaynak.stil}`}
+                >
+                  {kaynak.ad}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       {/* 3. Dev iki tonlu editoryal manifesto */}
