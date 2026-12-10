@@ -5,9 +5,9 @@ import { ModelVitrinSahnesi } from './ModelVitrinSahnesi'
 export type KayitSahneAdi = 'hero' | 'model' | 'iha'
 
 const BOYUTLAR: Record<KayitSahneAdi, { w: number; h: number }> = {
-  hero: { w: 1280, h: 800 },
-  model: { w: 960, h: 720 },
-  iha: { w: 960, h: 720 },
+  hero: { w: 960, h: 600 },
+  model: { w: 720, h: 540 },
+  iha: { w: 720, h: 540 },
 }
 
 /** Geliştirme ortamında canvas sahnelerini sabit çözünürlükte kare kare kaydetmek için izole yüzey. */

@@ -21,9 +21,9 @@ const CHROME =
 const FPS = 30
 
 const SAHNELER = [
-  { ad: 'hero', dosya: 'hero-yayilim', w: 1280, h: 800, sure: 18, gecis: 0, crf: 22 },
-  { ad: 'model', dosya: 'model-vitrin', w: 960, h: 720, sure: 16, gecis: 0, crf: 21 },
-  { ad: 'iha', dosya: 'iha-vitrin', w: 960, h: 720, sure: 16, gecis: 1, crf: 21 },
+  { ad: 'hero', dosya: 'hero-yayilim', w: 960, h: 600, dpr: 2, sure: 18, gecis: 0, crf: 15 },
+  { ad: 'model', dosya: 'model-vitrin', w: 720, h: 540, dpr: 2, sure: 16, gecis: 0, crf: 15 },
+  { ad: 'iha', dosya: 'iha-vitrin', w: 720, h: 540, dpr: 2, sure: 16, gecis: 1, crf: 15 },
 ]
 
 function chromeBaslat() {
@@ -111,7 +111,7 @@ async function sahneyiBekle(evalJs) {
 }
 
 async function sahneKaydet(cdp, sahne) {
-  const { ad, dosya, w, h, sure, gecis, crf } = sahne
+  const { ad, dosya, w, h, dpr, sure, gecis, crf } = sahne
   const url = `${TABAN_URL}/?sahne-kayit=${ad}`
   const mp4Yol = resolve(CIKTI_DIZIN, `${dosya}.mp4`)
   const posterYol = resolve(CIKTI_DIZIN, `${dosya}.webp`)
@@ -119,7 +119,7 @@ async function sahneKaydet(cdp, sahne) {
   await cdp.gonder('Emulation.setDeviceMetricsOverride', {
     width: w,
     height: h,
-    deviceScaleFactor: 1,
+    deviceScaleFactor: dpr,
     mobile: false,
   })
 
@@ -128,7 +128,7 @@ async function sahneKaydet(cdp, sahne) {
   await sahneyiBekle(cdp.evalJs)
   const posterDataUrl = await cdp.evalJs(`(() => {
     window.__sahneKayit.poster()
-    return window.__sahneKayit.tuval.toDataURL('image/webp', 0.92)
+    return window.__sahneKayit.tuval.toDataURL('image/webp', 0.96)
   })()`)
   await writeFile(posterYol, Buffer.from(posterDataUrl.split(',')[1], 'base64'))
   console.log(`✓ Poster kaydedildi: ${dosya}.webp`)
@@ -156,8 +156,10 @@ async function sahneKaydet(cdp, sahne) {
       `[b_head]trim=start=0:end=${gecis},setpts=PTS-STARTPTS[h0];` +
       `[b_rest]trim=start=${gecis}:end=${sure},setpts=PTS-STARTPTS[rest];` +
       `[fade_in][h0]xfade=transition=fade:duration=${gecis}:offset=0[blended];` +
-      `[blended][rest]concat=n=2:v=1:a=0[v]`
+      `[blended][rest]concat=n=2:v=1:a=0,scale=out_color_matrix=bt709:out_range=tv[v]`
     ffmpegArgs.push('-filter_complex', f, '-map', '[v]')
+  } else {
+    ffmpegArgs.push('-vf', 'scale=out_color_matrix=bt709:out_range=tv')
   }
 
   ffmpegArgs.push(
@@ -166,6 +168,11 @@ async function sahneKaydet(cdp, sahne) {
     '-profile:v', 'high',
     '-crf', String(crf),
     '-preset', 'slow',
+    '-x264-params', 'aq-mode=3:aq-strength=1.0:deblock=-1,-1',
+    '-colorspace', 'bt709',
+    '-color_primaries', 'bt709',
+    '-color_trc', 'bt709',
+    '-color_range', 'tv',
     '-movflags', '+faststart',
     '-an',
     mp4Yol,
