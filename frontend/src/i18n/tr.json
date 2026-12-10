@@ -222,23 +222,30 @@
       "istatistikler": {
         "yangin": {
           "deger": "10",
-          "etiket": "Gerçek Türkiye yangını",
-          "alt": "Manavgat, Marmaris, Çanakkale ve İzmir dâhil Sentinel-2 ile doğrulanmış arşiv"
+          "birim": "yangın",
+          "etiket": "Sentinel-2 ile doğrulanmış gerçek Türkiye arşivi"
         },
         "veri": {
-          "deger": "30 m",
-          "etiket": "Ortak arazi ızgarası",
-          "alt": "Copernicus yükseklik, eğim, bitki örtüsü ve saatlik rüzgâr aynı hücrede"
+          "deger": "30",
+          "birim": "m",
+          "etiket": "Yükseklik, örtü ve saatlik rüzgâr için ortak arazi ızgarası"
         },
         "etken": {
-          "deger": "20×",
-          "etiket": "Olasılıksal koşum",
-          "alt": "Her yangında varış zamanı, güven bandı ve gerçek yanmış alan hata haritası"
+          "deger": "20",
+          "birim": "koşum",
+          "etiket": "Her yangında varış zamanı ve güven bandı veren olasılıksal topluluk"
         }
       }
     },
     "veriSeridi": {
-      "etiket": "Açık veri kaynakları"
+      "etiket": "Açık veri kaynakları",
+      "roller": {
+        "firms": "Tutuşma",
+        "dem": "Yükseklik",
+        "worldcover": "Bitki örtüsü",
+        "hava": "Rüzgâr ve nem",
+        "sentinel": "Yanmış alan"
+      }
     },
     "sorunYanit": {
       "etiket": "Sorun ve yanıt",
