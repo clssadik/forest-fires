@@ -23,13 +23,13 @@ const AG = 460 // arazi örgüsü (hücre)
 // Zemin, yangın karesinin ([0, 1]²) çevresine taşar; kenarlara doğru siyaha karışıp kaybolur
 const ALT = -1.6
 const ARALIK = 4.2
-const SONUM_IC = -0.05 // merkezden (uv, gürültüyle bozulmuş) bu uzaklıktan sonra dağılmaya başlar
-const SONUM_DIS = 0.42
+const SONUM_IC = 0.56 // merkezden (uv, gürültüyle bozulmuş) bu uzaklıktan sonra dağılmaya başlar
+const SONUM_DIS = 1.32
 const ICSEL = 1.5 // arazi için iç süper örnekleme
 const IHA_ICSEL = 2 // İHA için iç süper örnekleme
 const RELYEF = 0.74 // dünya biriminde en büyük yükseklik
 const BASAMAK = 40 // katman sayısı
-const KOR_SAYISI = 45
+const KIVILCIM_ADAY = 900
 
 // Vadinin (ve ateşin) izlediği eğri, (u, v) ∈ [0, 1]²; u → dünya x, v → dünya z
 const VADI: [number, number][] = [
@@ -329,12 +329,12 @@ function araziDokulari(): AraziDokulari {
       const k = j * N + i
       const u = ALT + ((i + 0.5) / N) * ARALIK
       const v = ALT + ((j + 0.5) / N) * ARALIK
-      // düzensiz dağılma: yalnızca arkaya (ufka) doğru, kapalı bir şekil oluşturmadan; yanlar ve ön
-      // kadraj dışına taşar. Büyük ölçekli gürültü sınırı çıkıntılara ve adacıklara böler.
+      // düzensiz dağılma: gürültüyle yırtılmış sınır, kenara doğru seyrelen adacıklar
       const uzak =
-        (0.62 - (u + v)) * 0.6 +
-        0.8 * (fbm(u * 1.3 + 11, v * 1.3, 83, 3) - 0.5) +
-        0.3 * (fbm(u * 4.5, v * 4.5, 87, 3) - 0.5)
+        Math.hypot((u - 0.5) * 1.1, v - 0.5) +
+        0.32 * Math.max(0, u + v - 1.05) + // kameraya yakın taraf ekranda geniş: daha erken dağılsın
+        0.42 * (fbm(u * 2.2 + 11, v * 2.2, 83, 3) - 0.5) +
+        0.16 * (fbm(u * 7, v * 7, 87, 3) - 0.5)
       const kus = yumusak(SONUM_IC, SONUM_DIS, uzak)
       const parca = fbm(u * 16, v * 16, 89, 3) * 0.7 + fbm(u * 46, v * 46, 97, 2) * 0.3
       const sonum = Math.pow(1 - kus, 1.4) * yumusak(kus * 0.95 - 0.06, kus * 0.95 + 0.06, parca)
@@ -376,6 +376,134 @@ function araziDokulari(): AraziDokulari {
       kor[k] = 0.1 * Math.exp(-d / 0.16) * (0.35 + 0.65 * ao) * boy * sonum
     }
   return { yukseklik: h, isik, kor }
+}
+
+// ---------- Yayılım: varış zamanı alanı (bir kez) ----------
+
+const YT_N = 240 // varış zamanı ızgarası
+const YT_ALT = -0.25 // ızgaranın kapsadığı uv aralığı
+const YT_ARALIK = 1.5
+const CEPHE_EN = 0.02 // cephe bandının (normalleştirilmiş zaman) genişliği
+
+/**
+ * Eğim, rüzgâr ve yakıtla anizotrop Dijkstra varış zamanı; vadide birkaç noktadan tutuşur.
+ * Döngü sonunda (t = 1) yanmış alanın görünür arazinin anlamlı bir kısmını kaplaması için
+ * normalleştirilir. Yanmayan hücreler Infinity.
+ */
+function varisZamani(yukseklik: Float32Array): Float32Array {
+  const N = YT_N
+  const h = new Float32Array(N * N)
+  const yakit = new Float32Array(N * N)
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const u = YT_ALT + ((i + 0.5) / N) * YT_ARALIK
+      const v = YT_ALT + ((j + 0.5) / N) * YT_ARALIK
+      h[j * N + i] = ornekle(yukseklik, DOKU, (u - ALT) / ARALIK, (v - ALT) / ARALIK)
+      const f = 0.55 * fbm(u * 4, v * 4, 101, 3) + 0.45 * fbm(u * 16, v * 16, 103, 3)
+      yakit[j * N + i] = 0.02 + 2 * yumusak(0.43, 0.6, f)
+    }
+  const toa = new Float32Array(N * N).fill(Infinity)
+  // ikili yığın
+  const yIdx = new Int32Array(N * N * 8)
+  const yDeg = new Float32Array(N * N * 8)
+  let n = 0
+  const ekle = (k: number, d: number) => {
+    let i = n++
+    while (i > 0) {
+      const ust = (i - 1) >> 1
+      if (yDeg[ust] <= d) break
+      yIdx[i] = yIdx[ust]
+      yDeg[i] = yDeg[ust]
+      i = ust
+    }
+    yIdx[i] = k
+    yDeg[i] = d
+  }
+  const al = () => {
+    const k = yIdx[0]
+    const sonK = yIdx[--n]
+    const sonD = yDeg[n]
+    let i = 0
+    for (;;) {
+      let c = 2 * i + 1
+      if (c >= n) break
+      if (c + 1 < n && yDeg[c + 1] < yDeg[c]) c++
+      if (yDeg[c] >= sonD) break
+      yIdx[i] = yIdx[c]
+      yDeg[i] = yDeg[c]
+      i = c
+    }
+    yIdx[i] = sonK
+    yDeg[i] = sonD
+    return k
+  }
+  for (const oran of [0.5]) {
+    const [u, v] = vadiNoktasi(oran)
+    const i = Math.round(((u - YT_ALT) / YT_ARALIK) * N)
+    const j = Math.round(((v - YT_ALT) / YT_ARALIK) * N)
+    const k = j * N + i
+    toa[k] = 0
+    ekle(k, 0)
+  }
+  const ds = (2 * YT_ARALIK) / N // hücre (dünya)
+  const RU = -Math.SQRT1_2 // rüzgâr: uzak köşeye (yamaçtan yukarı)
+  const RV = -Math.SQRT1_2
+  const komsu = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+    [2, 1],
+    [1, 2],
+    [-2, 1],
+    [-1, 2],
+    [2, -1],
+    [1, -2],
+    [-2, -1],
+    [-1, -2],
+  ]
+  while (n > 0) {
+    const d0 = yDeg[0]
+    const k = al()
+    if (d0 > toa[k]) continue
+    const i = k % N
+    const j = (k / N) | 0
+    for (const [di, dj] of komsu) {
+      const ii = i + di
+      const jj = j + dj
+      if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue
+      const kk = jj * N + ii
+      const l = Math.hypot(di, dj)
+      const mesafe = l * ds
+      const egim = (h[kk] - h[k]) / mesafe
+      const ruz = (di * RU + dj * RV) / l
+      const hiz =
+        (0.22 + 3.4 * Math.pow(Math.max(0, ruz), 2)) *
+        Math.min(6, Math.max(0.2, Math.exp(3.2 * egim))) *
+        yakit[kk]
+      const t = toa[k] + mesafe / hiz
+      if (t < toa[kk]) {
+        toa[kk] = t
+        if (n < yDeg.length) ekle(kk, t)
+      }
+    }
+  }
+  // normalleştir: görünür çekirdekte (merkeze yakın) hücrelerin ~%40'ı döngü sonunda yanmış olsun
+  const ornek: number[] = []
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const u = YT_ALT + ((i + 0.5) / N) * YT_ARALIK
+      const v = YT_ALT + ((j + 0.5) / N) * YT_ARALIK
+      if (Math.hypot(u - 0.5, v - 0.5) < 0.55 && isFinite(toa[j * N + i])) ornek.push(toa[j * N + i])
+    }
+  ornek.sort((a, b) => a - b)
+  const olcek = ornek[Math.floor(ornek.length * 0.24)] || 1
+  for (let k = 0; k < N * N; k++) toa[k] /= olcek
+  return toa
 }
 
 // ---------- İHA örgüsü (yerel: x ileri, y yukarı, z sağ) ----------
@@ -590,83 +718,98 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
     }
     const dokuOku = (d: Float32Array, u: number, v: number) => ornekle(d, DOKU, (u - ALT) / ARALIK, (v - ALT) / ARALIK)
     const yer = (u: number, v: number) => dokuOku(dokular.yukseklik, u, v)
-
-    // ateş hattı (dünya) ve görünürlüğü
-    interface AtesNoktasi {
-      u0: number // cephenin döngü başındaki konumu (uv)
-      v0: number
-      nu: number // ilerleme yönü (uv)
-      nv: number
-      hiz: number // cephe boyunca eşit olmayan hız: parmaklanma
-      x: number
-      y: number
-      z: number
-      oran: number
-      sx: number
-      sy: number
-      gorunur: boolean
-    }
-    let ates: AtesNoktasi[] = []
-    const ATES_NOKTA = 260
-    const ATES_YOL = 0.3 // döngü boyunca cephenin kat ettiği yol (uv)
-    let atesOlc = 1
-
-    /** Cepheyi döngüdeki ilerlemeye göre konumlandır, z-tamponla görünürlüğü yenile. */
-    const atesGuncelle = (an: number) => {
-      const ilerleme = (an % DONGU_SN) / DONGU_SN
-      for (const p of ates) {
-        const yol = -0.02 + ATES_YOL * ilerleme * p.hiz
-        const u = p.u0 + p.nu * yol
-        const v = p.v0 + p.nv * yol
-        const wy = yer(u, v) + 0.006
-        const q = izdus(u * 2 - 1, wy, v * 2 - 1)
-        const qx = Math.round(q.x * atesOlc)
-        const qy = Math.round(q.y * atesOlc)
-        p.x = u * 2 - 1
-        p.y = wy
-        p.z = v * 2 - 1
-        p.sx = q.x
-        p.sy = q.y
-        p.gorunur = qx >= 0 && qy >= 0 && qx < dw && qy < dh && q.z <= derinlik[qy * dw + qx] + 0.03
-      }
+    const varis = varisZamani(dokular.yukseklik)
+    const toaOku = (u: number, v: number) => {
+      const x = ((u - YT_ALT) / YT_ARALIK) * YT_N - 0.5
+      const y = ((v - YT_ALT) / YT_ARALIK) * YT_N - 0.5
+      if (x < 0 || y < 0 || x >= YT_N - 1 || y >= YT_N - 1) return Infinity
+      const ix = Math.floor(x)
+      const iy = Math.floor(y)
+      const k = iy * YT_N + ix
+      const a = varis[k]
+      const b = varis[k + 1]
+      const c = varis[k + YT_N]
+      const d = varis[k + YT_N + 1]
+      if (!isFinite(a + b + c + d)) return Math.min(a, b, c, d) // kenar: en yakın sonlu değer yoksa yanmaz
+      const fx = x - ix
+      const fy = y - iy
+      return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
     }
 
-    /** Cephenin geride bıraktığı kararmış yanık ve soğuyan közler. */
-    const yanikCiz = (an: number) => {
-      const ilerleme = (an % DONGU_SN) / DONGU_SN
-      if (ilerleme < 0.01) return
-      const nokta = (p: AtesNoktasi, f: number) => {
-        const yol = -0.02 + ATES_YOL * ilerleme * p.hiz * f
-        const u = p.u0 + p.nu * yol
-        const v = p.v0 + p.nv * yol
-        return izdus(u * 2 - 1, yer(u, v) + 0.004, v * 2 - 1)
+    // yanacak pikseller (iç çözünürlükte) ve kıvılcım adayları
+    let yanIdx = new Uint32Array(0)
+    let yanToa = new Float32Array(0)
+    let yanTohum = new Float32Array(0)
+    let koyuVeri = new ImageData(1, 1)
+    let isikVeri = new ImageData(1, 1)
+    const koyuTuval = tuvalYap(1, 1)
+    const yanginTuval = tuvalYap(1, 1)
+    const kivilcimlar = Array.from({ length: KIVILCIM_ADAY }, (_, k) => {
+      const u = 0.5 + (karma(k, 41, 3) - 0.5) * 1.1
+      const v = 0.5 + (karma(k, 43, 5) - 0.5) * 1.1
+      return { u, v, toa: toaOku(u, v), tohum: karma(k, 47, 7) }
+    }).filter((k) => k.toa < 1.1)
+
+    /** Varış zamanına göre her karede: kararmış yanık, akkor cephe bandı ve sönen közler. */
+    const yanginCiz = (an: number) => {
+      const t = ((an % DONGU_SN) / DONGU_SN) * 1.0
+      const kv = koyuVeri.data
+      const iv = isikVeri.data
+      const w = CEPHE_EN
+      for (let n = 0; n < yanIdx.length; n++) {
+        const o = yanIdx[n] * 4
+        const d = t - yanToa[n]
+        if (d < -w) {
+          kv[o + 3] = 0
+          iv[o] = iv[o + 1] = iv[o + 2] = 0
+          continue
+        }
+        const tohum = yanTohum[n]
+        const titre = 0.7 + 0.3 * Math.sin(an * (5 + 4 * tohum) + tohum * 60)
+        let g = d < 0 ? Math.exp(-((d / (w * 0.3)) ** 2)) : Math.exp(-((d / w) ** 2)) + 0.22 * Math.exp(-d / (w * 3))
+        if (d > w * 2 && tohum > 0.975) g += 0.9 * Math.exp(-d / 0.22) * titre // sönen közler
+        g *= titre * (0.75 + 0.5 * yanTohum[(n * 7) % yanTohum.length])
+        iv[o] = 255 * Math.min(1, 1.5 * g)
+        iv[o + 1] = 255 * Math.min(1, 1.05 * g ** 1.5)
+        iv[o + 2] = 255 * Math.min(1, 0.55 * g ** 3)
+        kv[o + 3] = d > 0 ? 115 * yumusak(0, w * 2.5, d) : 0
       }
+      koyuTuval.getContext('2d')!.putImageData(koyuVeri, 0, 0)
+      yanginTuval.getContext('2d')!.putImageData(isikVeri, 0, 0)
       ctx.save()
-      ctx.beginPath()
-      for (let i = 0; i < ates.length; i += 2) {
-        const q = nokta(ates[i], 0)
-        if (i === 0) ctx.moveTo(q.x, q.y)
-        else ctx.lineTo(q.x, q.y)
-      }
-      for (let i = ates.length - 1; i >= 0; i -= 2) ctx.lineTo(ates[i].sx, ates[i].sy)
-      ctx.closePath()
-      ctx.fillStyle = 'rgba(0,0,0,0.42)'
-      ctx.fill()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(koyuTuval, 0, 0, tuval.width, tuval.height)
       ctx.globalCompositeOperation = 'lighter'
-      for (let k = 0; k < 160; k++) {
-        const p = ates[Math.floor(karma(k, 21, 3) * ates.length)]
-        const f = karma(k, 22, 5)
-        const q = nokta(p, f)
-        const soguma = Math.pow(f, 2.2) // cepheye yakın közler daha sıcak
-        const titre = 0.5 + 0.5 * Math.sin(an * (2 + 3 * karma(k, 23, 7)) + k)
-        const r = 1.2 + 1.6 * karma(k, 24, 9)
-        ctx.globalAlpha = 0.5 * soguma * titre
-        ctx.drawImage(isikAtes, q.x - r, q.y - r, r * 2, r * 2)
+      // geniş ışıma: araziye vuran ateş ışığı
+      ctx.filter = `blur(${Math.round(tuval.width * 0.008)}px)`
+      ctx.globalAlpha = 0.9
+      ctx.drawImage(yanginTuval, 0, 0, tuval.width, tuval.height)
+      ctx.filter = 'none'
+      ctx.globalAlpha = 1
+      ctx.drawImage(yanginTuval, 0, 0, tuval.width, tuval.height)
+      ctx.restore()
+
+      // cepheden yükselen kıvılcımlar
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      for (const k of kivilcimlar) {
+        const d = t - k.toa
+        if (d < 0 || d > 0.06) continue
+        const faz = d / 0.06
+        const wy = yer(k.u, k.v)
+        const s = izdus(k.u * 2 - 1 - faz * 0.05, wy + faz * (0.1 + 0.1 * k.tohum), k.v * 2 - 1 - faz * 0.05)
+        const r = 1 + 1.4 * k.tohum
+        ctx.globalAlpha = Math.sin(Math.PI * faz) * 0.8
+        ctx.drawImage(isikSari, s.x - r, s.y - r, r * 2, r * 2)
       }
       ctx.restore()
     }
 
     const sahneKur = () => {
+    // ateş hattı (dünya) ve görünürlüğü
+
       // ---- arka plan ----
       for (const t of [zemin]) {
         t.width = tuval.width
@@ -684,6 +827,7 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       derinlik = new Float32Array(dw * dh).fill(Infinity)
       const gri = new Float32Array(dw * dh)
       const korB = new Float32Array(dw * dh)
+      const toaB = new Float32Array(dw * dh).fill(Infinity)
 
       const V = AG + 1
       const px = new Float32Array(V * V)
@@ -723,6 +867,7 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
               const v = w0 * v0 + w1 * v1 + w2 * v2
               gri[q] = dokuOku(dokular.isik, u, v)
               korB[q] = dokuOku(dokular.kor, u, v)
+              toaB[q] = toaOku(u, v)
             })
           }
         }
@@ -752,34 +897,28 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       araziTuval.getContext('2d')!.putImageData(ai, 0, 0)
       korTuval.getContext('2d')!.putImageData(ki, 0, 0)
 
-      // ateş hattı: vadi eğrisi üzerinde kıvrımlı başlangıç; her karede yamaca doğru ilerler
-      atesOlc = olc
-      ates = []
-      for (let i = 0; i < ATES_NOKTA; i++) {
-        const t = i / (ATES_NOKTA - 1)
-        const oran = ATES_BAS + (ATES_SON - ATES_BAS) * t
-        const [u0, v0] = vadiNoktasi(oran)
-        const [u1, v1] = vadiNoktasi(Math.min(1, oran + 0.002))
-        const tu = u1 - u0
-        const tv = v1 - v0
-        const tl = Math.hypot(tu, tv) || 1
-        const kivrim = 0.022 * (fbm(t * 6, 0.3, 71, 3) - 0.5) * 2 + 0.006 * (fbm(t * 30, 0.7, 73, 2) - 0.5) * 2
-        ates.push({
-          u0: u0 - (tv / tl) * kivrim,
-          v0: v0 + (tu / tl) * kivrim,
-          nu: -tv / tl,
-          nv: tu / tl,
-          hiz: 0.45 + 1.1 * fbm(t * 4 + 2, 0.5, 77, 3) + 0.25 * (fbm(t * 18, 0.2, 79, 2) - 0.5),
-          x: 0,
-          y: 0,
-          z: 0,
-          oran: t,
-          sx: 0,
-          sy: 0,
-          gorunur: false,
-        })
+      // döngü içinde yanacak (ve görünen) pikseller
+      let say = 0
+      for (let q = 0; q < dw * dh; q++) if (toaB[q] < 1.05) say++
+      yanIdx = new Uint32Array(say)
+      yanToa = new Float32Array(say)
+      yanTohum = new Float32Array(say)
+      say = 0
+      for (let q = 0; q < dw * dh; q++)
+        if (toaB[q] < 1.05) {
+          yanIdx[say] = q
+          yanToa[say] = toaB[q]
+          yanTohum[say] = karma(q % dw, (q / dw) | 0, 53)
+          say++
+        }
+      for (const t of [koyuTuval, yanginTuval]) {
+        t.width = dw
+        t.height = dh
       }
-      atesGuncelle(0)
+      koyuVeri = new ImageData(dw, dh)
+      isikVeri = new ImageData(dw, dh)
+      for (let i = 0; i < isikVeri.data.length; i += 4) isikVeri.data[i + 3] = 255
+
     }
 
     const boyutla = () => {
@@ -791,7 +930,7 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       tuval.height = Math.round(Y * dpr)
       F = Math.min(G * 1.82, Y * 2.43)
       cx = G * 0.5
-      cy = Y * 0.6
+      cy = Y * 0.55
       sahneKur()
     }
 
@@ -988,16 +1127,6 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       const hx = tepe[0] + ileriXZ[0] * one + sagXZ[0] * yana
       const hz = tepe[2] + ileriXZ[2] * one + sagXZ[2] * yana
       const h = { x: hx, y: yer((hx + 1) / 2, (hz + 1) / 2), z: hz }
-      // taranan alana en yakın ateş noktası (cepheyi parlatmak için)
-      let hi = -1e4
-      let enYakin = 0.22
-      for (let i = 0; i < ates.length; i += 2) {
-        const d = Math.hypot(ates[i].x - hx, ates[i].z - hz)
-        if (d < enYakin) {
-          enYakin = d
-          hi = i
-        }
-      }
       const YA = 0.24 + 0.05 * Math.sin(teta * 2)
       const YB = 0.16 + 0.03 * Math.cos(teta * 3)
       const koseler: [number, number][] = [
@@ -1075,88 +1204,8 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
         ctx.stroke()
       }
       ctx.restore()
-      return hi
     }
 
-    // ---------- Ateş ----------
-
-    const atesCiz = (teta: number, hedef: number) => {
-      ctx.save()
-      ctx.globalCompositeOperation = 'lighter'
-      const yogunluk = (i: number) => {
-        const p = ates[i]
-        const kesik = yumusak(0.3, 0.55, fbm(p.oran * 14 + 3, 0.5, 91, 3) + 0.25 * (donguGurultusu(p.oran * 6, teta, 13) - 0.5))
-        const uc = yumusak(0, 0.06, p.oran) * (1 - 0.6 * yumusak(0.85, 1, p.oran))
-        const tara = Math.exp(-(((i - hedef) / 18) ** 2)) * 0.35
-        return Math.min(1.2, (0.15 + 0.85 * kesik) * uc * (0.75 + 0.35 * donguGurultusu(p.oran * 30, teta, 3, 0.8)) + tara)
-      }
-      // geniş hale
-      for (let i = 0; i < ates.length; i += 3) {
-        const p = ates[i]
-        if (!p.gorunur) continue
-        const k = yogunluk(i)
-        const r = G * (0.018 + 0.012 * k)
-        ctx.globalAlpha = 0.1 * k
-        ctx.drawImage(isikAtes, p.sx - r, p.sy - r, r * 2, r * 2)
-      }
-      ctx.globalAlpha = 1
-      // çizgi geçişleri: geniş turuncu → ince sarı-beyaz çekirdek
-      const gecisler = [
-        { w: 3.2, r: 255, g: 80, b: 25, a: 0.16 },
-        { w: 1.6, r: 255, g: 130, b: 45, a: 0.5 },
-        { w: 0.8, r: 255, g: 205, b: 140, a: 0.85 },
-      ]
-      ctx.lineCap = 'round'
-      for (const gc of gecisler) {
-        ctx.lineWidth = gc.w
-        for (let i = 0; i < ates.length - 1; i++) {
-          const p = ates[i]
-          const q = ates[i + 1]
-          if (!p.gorunur || !q.gorunur) continue
-          const k = yogunluk(i)
-          if (k < 0.08) continue
-          ctx.strokeStyle = `rgba(${gc.r},${gc.g},${gc.b},${Math.min(1, gc.a * k)})`
-          ctx.beginPath()
-          ctx.moveTo(p.sx, p.sy)
-          ctx.lineTo(q.sx, q.sy)
-          ctx.stroke()
-        }
-      }
-      // kısa alev dilleri
-      for (let i = 0; i < ates.length; i += 2) {
-        const p = ates[i]
-        if (!p.gorunur) continue
-        const k = yogunluk(i)
-        if (k < 0.35) continue
-        const boy = G * 0.008 * k * (0.4 + donguGurultusu(i * 0.37, teta * 3, 23, 0.9))
-        const gr = ctx.createLinearGradient(p.sx, p.sy, p.sx, p.sy - boy)
-        gr.addColorStop(0, `rgba(255,190,110,${0.5 * k})`)
-        gr.addColorStop(1, 'rgba(255,120,40,0)')
-        ctx.strokeStyle = gr
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.moveTo(p.sx, p.sy)
-        ctx.lineTo(p.sx + boy * 0.25, p.sy - boy)
-        ctx.stroke()
-      }
-      // közler: döngüye kilitli, belirlenimci
-      const gorunenler = ates.filter((p) => p.gorunur)
-      if (gorunenler.length) {
-        for (let k = 0; k < KOR_SAYISI; k++) {
-          const omur = DONGU_SN / (3 + (k % 4))
-          const faz = kesir((teta / (Math.PI * 2)) * (DONGU_SN / omur) + karma(k, 3, 5))
-          const p = gorunenler[Math.floor(karma(k, 7, 9) * gorunenler.length)]
-          const yuk = faz * (0.12 + 0.1 * karma(k, 1, 2))
-          const sur = faz * (0.05 + 0.05 * karma(k, 4, 2))
-          const s = izdus(p.x + sur, p.y + yuk, p.z - sur * 0.4 + 0.02 * Math.sin(faz * 9 + k))
-          const a = Math.sin(Math.PI * faz) * (0.35 + 0.65 * karma(k, 8, 8))
-          const r = 1 + 1.4 * karma(k, 2, 6)
-          ctx.globalAlpha = a * 0.7
-          ctx.drawImage(isikSari, s.x - r, s.y - r, r * 2, r * 2)
-        }
-      }
-      ctx.restore()
-    }
 
     // ---------- Kare ----------
 
@@ -1178,17 +1227,15 @@ export function IhaVitrinSahnesi({ kayitModu = false }: { kayitModu?: boolean } 
       ctx.globalCompositeOperation = 'source-over'
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-      atesGuncelle(an)
-      yanikCiz(an)
+      yanginCiz(an)
       const poz = ihaPoz(teta)
-      const hedef = taramaCiz(teta, poz)
-      atesCiz(teta, hedef)
+      taramaCiz(teta, poz)
       ihaCiz(teta, korGuc)
 
     }
 
     // Durağan kare: tarama piramidi ateşin üstünde
-    const SAKIN_AN = 0.5
+    const SAKIN_AN = DONGU_SN * 0.55
 
     boyutla()
 
