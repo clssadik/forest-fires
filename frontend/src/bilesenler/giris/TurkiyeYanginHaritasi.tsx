@@ -49,7 +49,7 @@ const YANGIN_NOKTALARI = YANGINLAR_META.map((y) => {
   return { ...y, x, y: yKonum }
 })
 
-/** Koyu cam SVG Türkiye haritası üzerinde 10 gerçek yangın noktası ve yanda olay bilgi kartı. */
+/** Sol: bölüm başlığı ve seçili yangın künyesi, sağ: SVG Türkiye haritası ve 10 hızlı seçim düğmesi. */
 export function TurkiyeYanginHaritasi() {
   const { t } = useTranslation()
   const gecmisSec = useSayfa((d) => d.gecmisSec)
@@ -59,14 +59,54 @@ export function TurkiyeYanginHaritasi() {
     YANGIN_NOKTALARI.find((y) => y.ad === seciliAd) ?? YANGIN_NOKTALARI[0]
 
   return (
-    <div className="grid grid-cols-1 border border-white/[0.1] bg-black lg:grid-cols-[1fr_340px]">
-      {/* Sol: Saf siyah yüzey üzerinde SVG Türkiye haritası */}
-      <div className="relative overflow-hidden border-b border-white/[0.1] bg-black p-5 sm:p-7 lg:border-r lg:border-b-0">
-        <div className="relative mb-4 flex items-center justify-between gap-2">
+    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
+      {/* Sol: başlık, açıklama ve seçili yangın künyesi */}
+      <div>
+        <h2 className="font-baslik text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-white sm:text-[36px] lg:text-[40px]">
+          {t('giris.yanginlar.baslik')}
+        </h2>
+        <p className="mt-4 text-[14.5px] leading-[1.75] text-white/75">{t('giris.yanginlar.aciklama')}</p>
+
+        <div className="mt-7 border-t border-white/[0.08] pt-6">
+          <p className="text-[10.5px] font-medium tracking-[0.2em] text-white/45 uppercase">
+            {t('giris.yanginlar.etiket')}
+          </p>
+          <h3 className="mt-3 font-baslik text-2xl font-semibold tracking-[-0.02em] text-white sm:text-[28px]">
+            {secili.baslik}
+          </h3>
+
+          <dl className="mt-5 divide-y divide-white/[0.08] border-y border-white/[0.08] text-[13px]">
+            <div className="flex items-baseline justify-between gap-3 py-3">
+              <dt className="text-white/45">{t('giris.yanginlar.konum')}</dt>
+              <dd className="text-right font-medium text-white/90">{secili.konum}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 py-3">
+              <dt className="text-white/45">{t('giris.yanginlar.tarih')}</dt>
+              <dd className="text-right font-medium text-white/90">{secili.tarih}</dd>
+            </div>
+          </dl>
+
+          <p className="mt-5 border-l border-ates/70 pl-3.5 text-[12.5px] leading-relaxed text-white/55">
+            {t('giris.yanginlar.dogrulamaNotu')}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => gecmisSec(secili.ad)}
+            className="mt-6 inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
+          >
+            <span>{t('giris.yanginlar.haritadaAc')}</span>
+            <IkonOk className="size-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Sağ: çerçeveli SVG Türkiye haritası ve hızlı seçim düğmeleri */}
+      <div className="relative overflow-hidden border border-white/[0.1] bg-black p-5 sm:p-7">
+        <div className="relative mb-4">
           <span className="text-[10.5px] font-medium tracking-[0.2em] text-white/45 uppercase">
             {t('giris.yanginlar.haritaEtiket')}
           </span>
-          <span className="text-[12px] font-medium tracking-[0.02em] text-white/80">{secili.baslik}</span>
         </div>
 
         <svg
@@ -226,39 +266,6 @@ export function TurkiyeYanginHaritasi() {
           })}
         </div>
       </div>
-
-      {/* Sağ: Seçili yangın keskin bilgi paneli */}
-      <aside className="flex flex-col justify-between bg-[#050505] p-6 sm:p-7">
-        <div>
-          <h3 className="font-baslik text-2xl font-semibold tracking-[-0.02em] text-white sm:text-[28px]">
-            {secili.baslik}
-          </h3>
-
-          <dl className="mt-6 space-y-4 border-t border-white/[0.08] pt-6 text-[13px]">
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">{t('giris.yanginlar.konum')}</dt>
-              <dd className="text-right font-medium text-white/90">{secili.konum}</dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-white/45">{t('giris.yanginlar.tarih')}</dt>
-              <dd className="text-right font-medium text-white/90">{secili.tarih}</dd>
-            </div>
-          </dl>
-
-          <p className="mt-6 border-l border-ates/70 pl-3.5 text-[12.5px] leading-relaxed text-white/55">
-            {t('giris.yanginlar.dogrulamaNotu')}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => gecmisSec(secili.ad)}
-          className="mt-8 inline-flex w-full items-center justify-center gap-2.5 bg-white px-5 py-3.5 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
-        >
-          <span>{t('giris.yanginlar.haritadaAc')}</span>
-          <IkonOk className="size-3.5" />
-        </button>
-      </aside>
     </div>
   )
 }

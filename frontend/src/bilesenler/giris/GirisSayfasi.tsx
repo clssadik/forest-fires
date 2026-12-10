@@ -348,16 +348,7 @@ export function GirisSayfasi() {
 
       {/* 6. 10 Gerçek Yangın — Türkiye Haritası */}
       <Bolum className="max-w-7xl border-t border-white/[0.08] py-12 sm:py-16">
-        <div className="max-w-2xl">
-          <h2 className="font-baslik text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] text-white sm:text-[44px]">
-            {t('giris.yanginlar.baslik')}
-          </h2>
-          <p className="mt-4 text-[14.5px] leading-[1.7] text-white/55">{t('giris.yanginlar.aciklama')}</p>
-        </div>
-
-        <div className="mt-8">
-          <TurkiyeYanginHaritasi />
-        </div>
+        <TurkiyeYanginHaritasi />
       </Bolum>
 
       {/* 7. Minimal Kapanış Çağrısı + Akademik Künye */}
