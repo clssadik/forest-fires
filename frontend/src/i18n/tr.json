@@ -205,8 +205,8 @@
       "baslikUst": "Türkiye orman yangınlarını",
       "baslikAlt": "3D arazide simüle edin.",
       "aciklama": "Manavgat'tan Marmaris'e 10 gerçek yangını 3D haritada saat saat izleyip model tahminini Sentinel-2 yanmış alanıyla karşılaştırın. İsterseniz Türkiye'de seçtiğiniz herhangi bir noktada anlık hava verisiyle canlı yayılım simülasyonu çalıştırın.",
-      "haritayiAc": "10 Yangını 3D'de İzle",
-      "canliCalistir": "Canlı Simülasyon Çalıştır",
+      "haritayiAc": "Geçmiş yangınları izle",
+      "canliCalistir": "Canlı simülasyon başlat",
       "modeliIncele": "Fizik Modelini İncele",
       "sahne": {
         "etiket": "Noktalı topoğrafik haritada yangın yayılımı ve termal görünüm"
