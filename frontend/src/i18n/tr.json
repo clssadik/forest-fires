@@ -304,9 +304,9 @@
       "arsivIndeks": "03 — GERÇEK YANGIN ARŞİVİ"
     },
     "yanginlar": {
-      "baslik": "On gerçek yangında doğrulanmış sonuçlar",
-      "baslikAcik": "On gerçek yangında",
-      "baslikSoluk": "doğrulanmış sonuçlar.",
+      "baslik": "Gerçek yangınları 3D haritada inceleyin.",
+      "baslikAcik": "Gerçek yangınları",
+      "baslikSoluk": "3D haritada inceleyin.",
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "aciklama": "Haritada herhangi bir noktayı seçerek geçmiş yangının toplam yanmış alanını, süresini ve uydu görüntüleriyle alan örtüşmesini görebilirsiniz.",
       "konum": "Konum",
