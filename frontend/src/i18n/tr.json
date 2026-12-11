@@ -205,8 +205,8 @@
       "baslikUst": "Türkiye orman yangınlarını",
       "baslikAlt": "3D arazide simüle edin.",
       "aciklama": "Manavgat'tan Marmaris'e 10 gerçek yangını 3D haritada saat saat izleyip model tahminini Sentinel-2 yanmış alanıyla karşılaştırın. İsterseniz Türkiye'de seçtiğiniz herhangi bir noktada anlık hava verisiyle canlı yayılım simülasyonu çalıştırın.",
-      "haritayiAc": "Geçmiş yangınları izle",
-      "canliCalistir": "Canlı simülasyon başlat",
+      "haritayiAc": "Geçmiş Yangınları İzle",
+      "canliCalistir": "Canlı Simülasyon Başlat",
       "modeliIncele": "Fizik Modelini İncele",
       "sahne": {
         "etiket": "Noktalı topoğrafik haritada yangın yayılımı ve termal görünüm"
@@ -262,13 +262,13 @@
         "baslik": "Uydudan anlık yangın tespiti",
         "alt": "NASA FIRMS",
         "aciklama": "Uydular Türkiye genelindeki aktif ısı noktalarını düzenli olarak tespit eder. Canlı simülasyon modunda son tespitlerden birini doğrudan harita üzerinden seçip yayılım simülasyonunu başlatabilirsiniz.",
-        "baglanti": "Canlı tespitleri gör"
+        "baglanti": "Canlı Tespitleri Gör"
       },
       "model": {
         "baslik": "Yayılım modeli",
         "alt": "Hücresel otomat",
         "aciklama": "Yangının başladığı noktadan yola çıkarak arazi eğimini, bitki örtüsünü ve saatlik rüzgâr ile nem verilerini bir araya getiriyoruz. Simülasyonu 20 kez çalıştırıp alevin her bölgeye kaçıncı saatte ulaşabileceğini ve o alanın yanma olasılığını haritada gösteriyoruz.",
-        "baglanti": "Fizik modelini incele"
+        "baglanti": "Fizik Modelini İncele"
       },
       "harita": {
         "baslik": "3D web haritası",
@@ -308,8 +308,8 @@
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "konum": "Konum",
       "tarih": "Tutuşma tarihi",
-      "haritadaAc": "3D haritada aç",
-      "modeliIncele": "Modeli incele",
+      "haritadaAc": "3D Haritada Aç",
+      "modeliIncele": "Modeli İncele",
       "hektar": "yanmış hektar",
       "saat": "saat",
       "ortusme": "model örtüşmesi"
