@@ -329,140 +329,223 @@
     }
   },
   "model": {
-    "acilis": {
-      "etiket": "Yayılım modeli",
-      "baslik": "Gerçek arazi ve saatlik hava verisiyle çalışan olasılıksal yayılım modeli",
-      "tekCumle": "Model, tutuşma noktasından başlayarak yangının arazi üzerinde hangi yöne ve hangi zaman sırasıyla ilerleyebileceğini hesaplar.",
-      "paragraf": "Bölgeye ait yükseklik, eğim, bitki örtüsü, eski yanık izleri ve saatlik hava koşulları ortak bir coğrafi ızgarada birleştirilir. Çoklu çalıştırmalarla yalnızca tek bir sınır çizgisi değil, her noktanın tahmini varış zamanı ve yanma olasılığı üretilir.",
-      "gorselEtiket": "Marmaris 2022 · Varış zamanı"
-    },
-    "ciktilar": {
-      "etiket": "Model çıktıları",
-      "baslik": "Tek bir simülasyondan üç temel görünüm",
-      "aciklama": "Aynı hesaplama çıktısı, zamanlamayı, belirsizliği ve geçmiş olaylarda uydu görüntüsüyle karşılaştırmayı birlikte sunar.",
-      "varis": {
-        "baslik": "Varış zamanı",
-        "aciklama": "Yangın cephesinin arazideki her noktaya tahmini olarak ne zaman ulaşacağını renk skalası ve eşzaman çizgileriyle gösterir.",
-        "etiket": "Marmaris 2022 · Varış zamanı"
-      },
-      "guven": {
-        "baslik": "Güven bandı ve olasılık",
-        "aciklama": "Farklı rastgele gerçekleşmelerin birleşimiyle hangi alanların yüksek olasılıkla etkileneceğini, hangi kenarların hava ve kıvılcım belirsizliği taşıdığını ayırır.",
-        "etiket": "Marmaris 2022 · Güven bandı"
-      },
-      "hata": {
-        "baslik": "Gerçekle karşılaştırma",
-        "aciklama": "Geçmiş yangınlarda modelin tahmin ettiği alan, yangın sonrası Sentinel-2 yanmış alanıyla üst üste konarak örtüşen, fazla ve kaçırılan bölgeler incelenir.",
-        "etiket": "Marmaris 2022 · Sentinel-2 karşılaştırması"
+    "hero": {
+      "indeks": "00 — FİZİKSEL YAYILIM MODELİ",
+      "baslikAcik": "Tek bir çizgi yerine",
+      "baslikSoluk": "olasılıksal yangın fiziği.",
+      "aciklama": "Bir orman yangınında rüzgâr esintisi, vadi eğimi ve kıvılcım sıçraması cepheyi dakikalar içinde bambaşka bir sırta taşıyabilir. Deterministik tek bir sınır çizgisi bu belirsizliği gizler. FIRE, 30 metrelik ortak arazi ızgarasında sürekli-zamanlı hücresel otomatı 20 bağımsız stokastik senaryoyla paralel çalıştırarak hem tahmini varış saatini hem de yanma olasılığını birlikte hesaplar.",
+      "metrikler": {
+        "hucre": {
+          "deger": "30 m",
+          "etiket": "Ortak hücre boyutu",
+          "alt": "Yükseklik, yakıt ve hava tek ızgarada (0,09 ha)"
+        },
+        "senaryo": {
+          "deger": "20×",
+          "etiket": "Stokastik koşum",
+          "alt": "Numba JIT ile paralel olasılık bandı üretimi"
+        },
+        "yangin": {
+          "deger": "10",
+          "etiket": "Doğrulanmış yangın",
+          "alt": "Sentinel-2 dNBR ile 95.333 ha gerçek yanık arşivi"
+        },
+        "sure": {
+          "deger": "6–10 sn",
+          "etiket": "Canlı uçtan uca tahmin",
+          "alt": "Uzak veri çekimi ve 20 senaryo hesabı dâhil"
+        }
       }
     },
-    "kullanim": {
-      "etiket": "Kullanım ve kapsam",
-      "baslik": "Ne işe yarar, hangi ortamlarda etkilidir?",
-      "alanlarBaslik": "Kullanım alanları",
-      "alanlar": {
-        "oncelik": {
-          "baslik": "Müdahale önceliği",
-          "aciklama": "Hızlı ilerleyen baş cephe ile yavaş kalan kanatları ayırarak ekiplerin hangi hatta yoğunlaşacağını görünür kılar."
-        },
-        "yerlesim": {
-          "baslik": "Tehlikedeki yerleşim ve yollar",
-          "aciklama": "Yangının ilerleme ekseninde kalan köy, yerleşim sınırı ve ulaşım koridorlarını önceden işaretlemeye yardımcı olur."
-        },
-        "tahliye": {
-          "baslik": "Tahliye zamanlaması",
-          "aciklama": "Varış zamanı katmanı sayesinde risk altındaki bölgeler için öncelik sırası ve zaman penceresi değerlendirilir."
-        },
-        "gecmis": {
-          "baslik": "Geçmiş olay analizi",
-          "aciklama": "10 gerçek yangında rüzgâr dönüşlerinin, eğimin ve eski yanık izlerinin yayılıma etkisini 3B sahnede geriye dönük inceleyin.",
-          "baglanti": "Geçmiş olayları aç"
-        },
-        "canli": {
-          "baslik": "Anlık hava ile canlı öngörü",
-          "aciklama": "Türkiye haritasında seçilen bir nokta için güncel rüzgâr, sıcaklık ve nem tahminiyle kısa vadeli yayılım senaryosu üretir.",
-          "baglanti": "Canlı simülasyona git"
-        },
-        "iha": {
-          "baslik": "İHA keşif planlaması",
-          "aciklama": "Aktif cephe ve belirsizlik bandı boyunca otonom hava aracı gözlem rotalarının oluşturulması üzerinde çalışılıyor."
-        }
-      },
-      "ortamBaslik": "Etkili olduğu ortamlar",
-      "ortamAciklama": "Model, Akdeniz ve Ege kuşağının karakteristik bitki örtüsü ve yaz koşulları göz önünde bulundurularak kurgulandı.",
-      "ortamMaddeleri": [
-        "Akdeniz ve Ege'nin kızılçam ormanları ve yoğun makilik alanları",
-        "Belirgin rüzgâr yönü altında hızla genişleyen orta ve büyük yangınlar",
-        "Eğim, sırt ve vadi geçişlerinin yayılım yönünü belirlediği engebeli araziler"
-      ]
-    },
     "fuzyon": {
-      "etiket": "Veri füzyonu",
-      "baslik": "Dört açık veri katmanı ortak bir ızgarada birleşir",
-      "aciklama": "Her veri kaynağı kendi ham çözünürlüğünden aynı coğrafi ızgaraya yansıtılır; böylece her hücre aynı anda yükseltisini, yakıt sınıfını, hava koşullarını ve yanık geçmişini taşır.",
-      "gorselEtiket": "Manavgat 2021 · Bitki örtüsü",
-      "diyagramBaslik": "Ortak coğrafi ızgara",
+      "indeks": "01 — VERİ FÜZYONU",
+      "baslikAcik": "Dört açık uydu ve hava katmanı",
+      "baslikSoluk": "tek bir 30 metrelik ızgarada hizalanır.",
+      "aciklama": "Ham yer gözlem verileri farklı projeksiyon ve çözünürlüklerde gelir. FIRE, her katmanı seçilen bölgenin yerel UTM koordinat sistemindeki 30 metrelik ortak kafese aktarır. Böylece [satır, sütun] indeksi aynı anda o noktanın rakımını, yakıt sınıfını, saatlik rüzgâr vektörünü ve geçmiş yanık izini verir.",
+      "diyagram": {
+        "ciktiBaslik": "30 m × 30 m HÜCRE TENSÖRÜ",
+        "ciktiAlt": "Rakım · Yakıt · Rüzgâr · Nem · Yanık İzi"
+      },
       "katmanlar": {
-        "dem": {
-          "ad": "Copernicus DEM",
-          "rol": "Yükseklik, eğim ve bakı"
+        "firms": {
+          "ad": "NASA FIRMS",
+          "cozunurluk": "375 m – 1 km · Termal",
+          "rol": "VIIRS ve MODIS aktif ısı anomalilerinden tutuşma konumu, başlangıç saati ve doğrulama için cephe varış zamanı türetilir."
         },
-        "ortu": {
-          "ad": "ESA WorldCover",
-          "rol": "Orman, maki, kuru ot, tarım ve yanmaz alanlar"
+        "dem": {
+          "ad": "Copernicus GLO-30 DEM",
+          "cozunurluk": "30 m · Yükseklik",
+          "rol": "Her hücrenin rakımından 8 komşu yönündeki yerel arazi eğimi hesaplanır; sırt ve vadi geçişleri doğrudan yayılım hızına girer."
+        },
+        "worldcover": {
+          "ad": "ESA WorldCover 2020",
+          "cozunurluk": "10 m — 30 m · Örtü",
+          "rol": "10 metrelik arazi örtüsü çoğunluk kuralıyla 5 yakıt sınıfına indirgenir: kızılçam, maki, kuru ot, tarım ve yanmaz engeller."
         },
         "hava": {
-          "ad": "Saatlik hava (ERA5 / Open-Meteo)",
-          "rol": "Zamanla değişen rüzgâr yönü, hızı, sıcaklık ve nem"
-        },
-        "sentinel": {
-          "ad": "Sentinel-2",
-          "rol": "Yangın öncesi eski yanık izi ve sonrası doğrulama"
+          "ad": "ERA5 / Open-Meteo",
+          "cozunurluk": "Saatlik · ~25 km",
+          "rol": "Rüzgâr hızı, yönü, 2 m sıcaklık ve bağıl nem hem uzayda hem zamanda bilineer aradeğerlemeyle her tutuşan hücreye indirilir."
         }
       }
     },
     "fizik": {
-      "etiket": "Kavramsal çalışma prensibi",
-      "baslik": "Yangın hücreden hücreye nasıl ilerler?",
-      "aciklama": "Modelin davranışını belirleyen altı fiziksel ve çevresel etkeni seçerek inceleyin.",
-      "sekmeler": {
-        "yayilma": {
-          "ad": "Komşuya yayılma",
-          "baslik": "Hücreden komşu hücrelere geçiş",
-          "aciklama": "Harita yanabilir ve yanmaz hücrelerden oluşan bir ızgaradır. Tutuşan her hücre, aktif kaldığı süre içinde çevresindeki yanabilir komşularını tutuşturmaya çalışır; bir hücrenin ilk tutuştuğu an onun varış zamanıdır."
+      "indeks": "02 — YAYILIM FİZİĞİ",
+      "baslikAcik": "Alev, 8 komşuya",
+      "baslikSoluk": "yönlü fiziksel hızla yayılır.",
+      "aciklama": "Model, sabit zaman adımları yerine sürekli-zamanlı bir olay kuyruğu kullanır. Tutuşan her hücre, 8 komşusuna (4 dik, 4 köşegen) Alexandridis biçimindeki geçiş çarpanıyla üstel bekleme süresi atar. 120 dakikalık yanma penceresi dolmadan komşuya ulaşan en erken aday, o hücrenin varış zamanı (TOA) olur.",
+      "diyagram": {
+        "merkez": "Yanan hücre (t₀)",
+        "ruzgar": "Rüzgâr vektörü (V)",
+        "yokus": "Yokuş yukarı (+θs)",
+        "engel": "Yanmaz engel (su / kaya)",
+        "sicrama": "Kıvılcım sıçraması (≤ 1 km)"
+      },
+      "formuller": {
+        "gecis": {
+          "etiket": "GEÇİŞ ÇARPANI",
+          "ifade": "p = pₕ · Y_yakıt · d_iz · p_w · p_s · η_M",
+          "aciklama": "Temel olasılık (0,58), yakıt yoğunluğu, eski Sentinel-2 yanık izi, rüzgâr, eğim ve nem sönümünün çarpımı komşuya geçiş hızını belirler."
         },
         "ruzgar": {
-          "ad": "Rüzgâr",
-          "baslik": "Rüzgâr yönünde hızlanan, ters yönde yavaşlayan cephe",
-          "aciklama": "Saatlik hava alanından okunan rüzgâr yönü ve şiddeti her geçişi doğrudan etkiler. Alev rüzgârın estiği yönde hızla uzarken rüzgârın tersine doğru belirgin biçimde yavaşlar; bu nedenle yayılım simetrik bir daire yerine rüzgâr ekseninde uzayan bir biçim alır."
+          "etiket": "RÜZGÂR ANİZOTROPİSİ",
+          "ifade": "p_w = exp(0,080 · V) · exp(0,110 · V · (cos θ − 1))",
+          "aciklama": "Rüzgârla aynı yönde (cos θ = 1) cephe üstel biçimde uzar; rüzgâr tersinde (cos θ = −1) güçlü biçimde baskılanır."
         },
         "egim": {
-          "ad": "Eğim",
-          "baslik": "Yokuş yukarı tırmanırken artan yayılma hızı",
-          "aciklama": "Yükseklik modelinden her komşu geçişi için arazi eğimi hesaplanır. Yokuş yukarı ilerleyen ateş üstteki bitki örtüsünü önceden ısıtıp kuruttuğu için hızlanır; yokuş aşağı inerken yayılma hızı düşer."
-        },
-        "yakit": {
-          "ad": "Yakıt ve eski yanık izi",
-          "baslik": "Bitki örtüsüne ve geçmiş yangınlara göre değişen yoğunluk",
-          "aciklama": "Kızılçam ormanı, maki, kuru yaz otu ve tarım alanları farklı yayılma hızlarına sahiptir; su, kaya ve yerleşim gibi yüzeyler yanmaz kabul edilir. Yangın öncesi Sentinel-2 görüntüsünde yakıtı azalmış eski yanık izleri saptandığında, o bölgedeki yayılma doğal olarak yavaşlar."
+          "etiket": "EĞİM VE BEKLEME",
+          "ifade": "p_s = exp(0,022 · θ_s)   ·   E[Δt] = d / (0,165 · p)",
+          "aciklama": "Yokuş yukarı açıda (θ_s > 0) alev üstteki yakıtı önceden ısıtıp hızlanır. Köşegen komşular √2 kat uzak olduğundan bekleme süresi de √2 ile ölçeklenir."
         },
         "nem": {
-          "ad": "Nem ve söndürme",
-          "baslik": "Yakıt nemi sönümü ve yavaş kenarların tutulması",
-          "aciklama": "Sıcaklık ve bağıl nemden ölü ince yakıtın nemi hesaplanır; yakıt nemlendikçe yayılma yavaşlar ve nem eşiğinin üstünde durur. İlerleyen saatlerde yavaş ilerleyen yan kenarlar ve nemli gece geçişleri yumuşak bir olasılıkla söndürme tarafından tutulurken, hızlı baş cephe ilerlemesini sürdürür."
+          "etiket": "YAKIT NEMİ SÖNÜMÜ",
+          "ifade": "η_M = 1 − 2,59r + 5,11r² − 3,52r³   (r = M / 0,17)",
+          "aciklama": "Sıcaklık ve bağıl nemden Simard denge nemi (M) hesaplanır. Ölü ince yakıt nemi %17 sönme eşiğine ulaştığında yayılım kendiliğinden durur."
+        }
+      },
+      "yakitBaslik": "Yakıt sınıfları ve göreli hız çarpanları",
+      "yakitlar": {
+        "orman": {
+          "ad": "Kızılçam / Orman",
+          "deger": "1,40×"
         },
-        "kivilcim": {
-          "ad": "Kıvılcım sıçraması",
-          "baslik": "Güçlü rüzgârla cephe önüne taşınan yeni odaklar",
-          "aciklama": "Rüzgâr güçlendiğinde yanan orman hücreleri, rüzgâr yönünde ilerideki yanabilir alanlara kıvılcım fırlatabilir. Ana cephenin önüne düşen bu kıvılcımlar yeni tutuşma noktaları başlatarak yangının dar engelleri aşmasına neden olur."
+        "maki": {
+          "ad": "Maki / Çalılık",
+          "deger": "1,00×"
+        },
+        "ot": {
+          "ad": "Kuru yaz otu",
+          "deger": "0,90×"
+        },
+        "tarim": {
+          "ad": "Tarım / Seyrek",
+          "deger": "0,42×"
+        },
+        "yanmaz": {
+          "ad": "Su, kaya, yerleşim",
+          "deger": "0,00×"
+        }
+      }
+    },
+    "topluluk": {
+      "indeks": "03 — OLASILIKSAL TOPLULUK",
+      "baslikAcik": "Tek tahmin yanılır,",
+      "baslikSoluk": "20 senaryo riski katmanlaştırır.",
+      "aciklama": "Hücreden hücreye geçiş süreleri, 6. saatten sonraki yavaş kenar tutma olasılığı ve rüzgâr altı kıvılcım sıçramaları doğası gereği rastlantısaldır. Aynı arazi ve hava girdisiyle 20 bağımsız stokastik koşum paralel yürütülür. Her hücrenin kaç koşumda yandığı toplanarak kesin çekirdek ile belirsiz cephe ayrıştırılır.",
+      "diyagram": {
+        "solEtiket": "20 bağımsız stokastik koşum",
+        "cekirdek": "≥ %80 · Yüksek olasılık çekirdeği",
+        "orta": "%40 – %80 · Orta belirsizlik bandı",
+        "dis": "%10 – %40 · Dış olasılık sınırı",
+        "iha": "İHA keşif hattı (yüksek belirsizlik)"
+      },
+      "bantlar": {
+        "cekirdek": {
+          "oran": "≥ %80",
+          "baslik": "Yüksek olasılık çekirdeği",
+          "aciklama": "Senaryoların büyük çoğunluğunun ortaklaştığı ana ilerleme koridoru. Tahliye ve savunma hattı planlamasında birincil öncelik taşır."
+        },
+        "orta": {
+          "oran": "%40 – %80",
+          "baslik": "Uzlaşı cephesi ve belirsizlik bandı",
+          "aciklama": "Modelin topluluk varış zamanı (TOA) %50 eşiğinden türetilir. Senaryoların ayrıştığı bu şerit, saha ve İHA keşfi için en yüksek bilgi değerine sahiptir."
+        },
+        "dis": {
+          "oran": "%10 – %40",
+          "baslik": "Kıvılcım ve dış olasılık sınırı",
+          "aciklama": "Rüzgâr altı sıçramalar veya gecikmeli kenar kaçaklarıyla yalnızca az sayıda koşumda etkilenen, düşük olasılıklı ama yakından izlenmesi gereken uç alanlar."
+        }
+      }
+    },
+    "dogrulama": {
+      "indeks": "04 — UYDU DOĞRULAMASI",
+      "baslikAcik": "10 gerçek Türkiye yangınında",
+      "baslikSoluk": "piksel bazlı Sentinel-2 testi.",
+      "aciklama": "Her senaryo, yangın öncesi ve sonrası bulutsuz Sentinel-2 görüntülerinden çıkarılan Normalize Yanma Oranı farkıyla (dNBR) karşılaştırılır. Parametreler bu 10 yangına bakılarak tek bir set olarak seçilmiştir; hiçbir yangına özel ayar yapılmaz. Ana ölçüt olan Sørensen–Dice katsayısı, tahmin ile gerçek yanmış alanın geometrik örtüşmesini 0 ile %100 arasında ölçer.",
+      "ozet": {
+        "ortalama": {
+          "etiket": "10 yangın ortalaması",
+          "deger": "%48,5"
+        },
+        "ortanca": {
+          "etiket": "Ortanca Sørensen",
+          "deger": "%49,7"
+        },
+        "enYuksek": {
+          "etiket": "En yüksek (Marmaris 2022)",
+          "deger": "%73,0"
+        },
+        "ilkOnIki": {
+          "etiket": "İlk 12 saat bant yakalama",
+          "deger": "%69"
+        }
+      },
+      "diyagram": {
+        "formul": "Sørensen–Dice = 2 · Doğru / (Model + Gerçek)",
+        "dogru": "Doğru örtüşme",
+        "fazla": "Fazla tahmin",
+        "kacirilan": "Kaçırılan gerçek alan",
+        "grafikBaslik": "10 GERÇEK YANGINDA BİTİŞ SØRENSEN–DICE ÖRTÜŞMESİ",
+        "ortalamaCizgi": "Ortalama %48,5",
+        "anaNot": "Ana yangın",
+        "gercekCizgi": "Sentinel-2 gerçek yanık",
+        "modelCizgi": "Model tahmini"
+      }
+    },
+    "sinirlar": {
+      "indeks": "05 — BİLİNEN SINIRLAR",
+      "baslikAcik": "Modelin bilmediklerini",
+      "baslikSoluk": "açıkça belirtiyoruz.",
+      "aciklama": "Operasyonel karar destek araçlarında güvenilirlik, modelin nerede yanıldığını bilmekle başlar. Aşağıdaki dört fiziksel ve veri kaynaklı sınır, özellikle uzun süreli ve yoğun müdahaleli yangınlarda örtüşme skorunun düşme nedenlerini açıklar.",
+      "maddeler": {
+        "mudahale": {
+          "sira": "01",
+          "baslik": "Aktif söndürme ve hat açma verisi yok",
+          "aciklama": "Hava ve kara ekiplerinin hangi saatte hangi cepheyi tuttuğu model girdisi değildir. 6. saatten sonra yalnızca yavaş kenarlara istatistiksel bir tutma vekili uygulanır; gerçek müdahaleyle durdurulan cephelerde model fazla alan yakabilir."
+        },
+        "meteoroloji": {
+          "sira": "02",
+          "baslik": "25 km ERA5 rüzgâr çözünürlüğü",
+          "aciklama": "Saatlik hava verisi yaklaşık 25 kilometrelik hücrelerden alınır. Dar vadi içi kanal rüzgârları, ani deniz meltemi dönüşleri ve yangının kendi ürettiği konvektif hava akımları bu ölçekte çözülmez."
+        },
+        "bolge": {
+          "sira": "03",
+          "baslik": "Akdeniz kızılçam kuşağı kalibrasyonu",
+          "aciklama": "Yakıt çarpanları ve nem eşiği Ege–Akdeniz–Güney Marmara kızılçam ve maki ekosistemine göre ayarlanmıştır. Karadeniz veya İç Anadolu'daki farklı meşcere yapılarında ve yerleşim içi mikro yakıtlarda hassasiyet azalır."
+        },
+        "tepe": {
+          "sira": "04",
+          "baslik": "Üç boyutlu taç yangını ve aşırı sıçrama",
+          "aciklama": "Model 1 kilometreye kadar rüzgâr altı kıvılcım sıçramasını olasılıksal olarak simüle eder; ancak aşırı kurak fırtınalarda görülen duman sütunu çökmesi ve çok kilometrelik atlamalar kapsam dışındadır."
         }
       }
     },
     "kapanis": {
-      "baslik": "Tahminleri 3B arazi üzerinde görün",
-      "aciklama": "Gerçek yangınların 3B doğrulama sahnelerini açın ya da anlık hava verisiyle kendi canlı simülasyonunuzu başlatın.",
-      "sahne": "Modeli 3B sahnede gör",
-      "canli": "Canlı simülasyonu çalıştır"
+      "baslikAcik": "Modeli gerçek arazide",
+      "baslikSoluk": "kendi gözünüzle sınayın.",
+      "aciklama": "Arşivdeki 10 yangının Sentinel-2 hata haritalarını 3D sahnede inceleyin ya da Türkiye haritasında seçtiğiniz bir noktada güncel hava koşullarıyla canlı simülasyon çalıştırın.",
+      "birincil": "3D Haritada İncele",
+      "ikincil": "Canlı Simülasyon Başlat"
     }
   },
   "canli": {

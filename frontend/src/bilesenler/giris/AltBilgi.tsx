@@ -8,13 +8,6 @@ export function AltBilgi() {
   const { t } = useTranslation()
   const sayfaSec = useSayfa((d) => d.sayfaSec)
 
-  const platformBaglantilari = [
-    { id: 'giris' as const, etiket: t('sayfa.giris') },
-    { id: 'model' as const, etiket: t('sayfa.model') },
-    { id: 'olay' as const, etiket: t('sayfa.gecmisOlaylar') },
-    { id: 'canli' as const, etiket: t('sayfa.canliSimulasyon') },
-  ]
-
   return (
     <>
       {/* Kapanış çağrısı */}
@@ -48,36 +41,52 @@ export function AltBilgi() {
         </div>
       </section>
 
-      {/* Tek satırlık alt bilgi */}
-      <footer className="border-t border-white/[0.08] bg-black">
-        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-5 py-5 text-[12.5px] sm:px-8 lg:flex-row">
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-white/40 lg:justify-start">
-            <span className="font-baslik text-[13px] font-bold tracking-[0.2em] text-white">{t('uygulama.logo')}</span>
-            <span>{t('giris.altBilgi.telif')}</span>
-          </div>
+      <TekSatirAltBilgi />
+    </>
+  )
+}
 
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-white/50">
-            {platformBaglantilari.map((baglanti) => (
-              <button
-                key={baglanti.id}
-                type="button"
-                onClick={() => sayfaSec(baglanti.id)}
-                className="transition-colors hover:text-white"
-              >
-                {baglanti.etiket}
-              </button>
-            ))}
-            <a
-              href={GITHUB_ADRESI}
-              target="_blank"
-              rel="noreferrer"
+/** Giriş ve Model sayfalarının ortak tek satırlık sade alt bilgisi. */
+export function TekSatirAltBilgi() {
+  const { t } = useTranslation()
+  const sayfaSec = useSayfa((d) => d.sayfaSec)
+
+  const platformBaglantilari = [
+    { id: 'giris' as const, etiket: t('sayfa.giris') },
+    { id: 'model' as const, etiket: t('sayfa.model') },
+    { id: 'olay' as const, etiket: t('sayfa.gecmisOlaylar') },
+    { id: 'canli' as const, etiket: t('sayfa.canliSimulasyon') },
+  ]
+
+  return (
+    <footer className="border-t border-white/[0.08] bg-black">
+      <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-5 py-5 text-[12.5px] sm:px-8 lg:flex-row">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-white/40 lg:justify-start">
+          <span className="font-baslik text-[13px] font-bold tracking-[0.2em] text-white">{t('uygulama.logo')}</span>
+          <span>{t('giris.altBilgi.telif')}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-white/50">
+          {platformBaglantilari.map((baglanti) => (
+            <button
+              key={baglanti.id}
+              type="button"
+              onClick={() => sayfaSec(baglanti.id)}
               className="transition-colors hover:text-white"
             >
-              GitHub
-            </a>
-          </div>
+              {baglanti.etiket}
+            </button>
+          ))}
+          <a
+            href={GITHUB_ADRESI}
+            target="_blank"
+            rel="noreferrer"
+            className="transition-colors hover:text-white"
+          >
+            GitHub
+          </a>
         </div>
-      </footer>
-    </>
+      </div>
+    </footer>
   )
 }

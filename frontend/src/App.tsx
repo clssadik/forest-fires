@@ -46,7 +46,7 @@ function App() {
           <GirisSayfasi />
         </div>
       ) : sayfa === 'model' ? (
-        <div key="model" className="min-h-0 flex-1 overflow-y-auto">
+        <div key="model" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-black">
           <ModelSayfasi />
         </div>
       ) : canliSecimAcik ? (
