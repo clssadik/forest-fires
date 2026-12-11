@@ -19,7 +19,7 @@ export function TurkiyeYanginHaritasi() {
     YANGIN_NOKTALARI.find((y) => y.ad === seciliAd) ?? YANGIN_NOKTALARI[0]
 
   return (
-    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-stretch lg:gap-12">
+    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-stretch lg:gap-16">
       {/* Sol: başlık ve seçili yangın künyesi */}
       <div>
         <h2 className="font-baslik text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-white sm:text-[36px] lg:text-[40px]">
@@ -54,7 +54,7 @@ export function TurkiyeYanginHaritasi() {
       </div>
 
       {/* Sağ: nokta motoruyla çizilen Türkiye haritası; yüksekliği sol sütunla eşit */}
-      <div className="relative aspect-[800/370] lg:-mr-8 lg:aspect-auto lg:h-full">
+      <div className="relative aspect-[800/370] lg:aspect-auto lg:h-full">
         <TurkiyeNoktaHaritasi seciliAd={secili.ad} />
         <svg
           viewBox={`0 0 ${GENISLIK} ${YUKSEKLIK}`}
