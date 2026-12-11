@@ -25,7 +25,7 @@ const VERI_KAYNAKLARI = [
   { ad: 'Sentinel-2', stil: 'font-semibold tracking-[0.08em]' },
 ] as const
 
-/** Giriş sayfasına özel editoryal üst navigasyon çubuğu; kaydırdıkça yüzen liquid glass lense dönüşür. */
+/** Giriş sayfasına özel keskin (0px) editoryal üst navigasyon çubuğu; kaydırdıkça mimari liquid glass yüzeye dönüşür. */
 function EditoryalUstBar() {
   const { t } = useTranslation()
   const sayfa = useSayfa((d) => d.sayfa)
@@ -48,7 +48,7 @@ function EditoryalUstBar() {
 
     const guncelle = () => {
       const y = hedef instanceof Window ? hedef.scrollY : hedef.scrollTop
-      setKaydirildi(y > 28)
+      setKaydirildi(y > 24)
     }
 
     guncelle()
@@ -63,7 +63,7 @@ function EditoryalUstBar() {
     { id: 'canli' as const, etiket: t('sayfa.canliSimulasyon') },
   ]
 
-  const fareHareket = (e: PointerEvent<HTMLDivElement>) => {
+  const fareHareket = (e: PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     if (!r.width || !r.height) return
     setFare({
@@ -76,131 +76,72 @@ function EditoryalUstBar() {
   return (
     <header
       ref={ustRef}
-      className={`sticky top-0 z-30 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        kaydirildi ? 'px-3 pt-3 sm:px-6' : 'px-0 pt-0'
+      onPointerMove={fareHareket}
+      onPointerLeave={() => setFare((onceki) => ({ ...onceki, icerde: false }))}
+      style={
+        kaydirildi
+          ? {
+              background:
+                'linear-gradient(180deg, rgba(255,255,255,0.11) 0%, rgba(16,16,20,0.28) 46%, rgba(255,255,255,0.05) 100%)',
+              backdropFilter: 'blur(28px) saturate(210%) brightness(1.14) contrast(1.06)',
+              WebkitBackdropFilter: 'blur(28px) saturate(210%) brightness(1.14) contrast(1.06)',
+              boxShadow:
+                'inset 0 1px 0 0 rgba(255,255,255,0.34), inset 0 -1px 0 0 rgba(255,255,255,0.16), 0 16px 40px -10px rgba(0,0,0,0.78)',
+            }
+          : {
+              backgroundColor: 'rgba(0,0,0,0.85)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+            }
+      }
+      className={`sticky top-0 z-30 overflow-hidden border-b transition-[border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        kaydirildi ? 'border-white/[0.18]' : 'border-white/[0.07]'
       }`}
     >
-      <div
-        onPointerMove={fareHareket}
-        onPointerLeave={() => setFare((onceki) => ({ ...onceki, icerde: false }))}
-        style={
-          kaydirildi
-            ? {
-                background:
-                  'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.04) 48%, rgba(255,255,255,0.07) 100%)',
-                backdropFilter: 'blur(26px) saturate(210%) brightness(1.12) contrast(1.06)',
-                WebkitBackdropFilter: 'blur(26px) saturate(210%) brightness(1.12) contrast(1.06)',
-                boxShadow:
-                  'inset 0 1px 0 0 rgba(255,255,255,0.38), inset 0 -1px 0 0 rgba(255,255,255,0.14), inset 1px 0 0 0 rgba(255,255,255,0.12), inset -1px 0 0 0 rgba(255,255,255,0.12), 0 20px 48px -12px rgba(0,0,0,0.78), 0 4px 16px rgba(0,0,0,0.45)',
-              }
-            : {
-                backgroundColor: 'rgba(0,0,0,0.85)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
-              }
-        }
-        className={`relative mx-auto overflow-hidden transition-[max-width,border-radius,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          kaydirildi
-            ? 'max-w-6xl rounded-2xl border border-white/[0.18]'
-            : 'max-w-none rounded-none border-b border-white/[0.07]'
+      {/* Liquid glass üst optik ışık bandı + alt kostik yansıma */}
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+          kaydirildi ? 'opacity-100' : 'opacity-0'
         }`}
-      >
-        {/* Liquid glass içbükey üst kırılma kubbesi + alt kostik yansıma */}
-        <span
-          aria-hidden
-          className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
-            kaydirildi ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            background:
-              'radial-gradient(ellipse 75% 85% at 50% -25%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 45%, transparent 72%), radial-gradient(ellipse 60% 70% at 50% 130%, rgba(255,255,255,0.12) 0%, transparent 65%)',
-          }}
-        />
+        style={{
+          background:
+            'radial-gradient(ellipse 70% 95% at 50% -30%, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.04) 48%, transparent 74%), radial-gradient(ellipse 60% 75% at 50% 135%, rgba(255,255,255,0.11) 0%, transparent 65%)',
+        }}
+      />
 
-        {/* Üst cam kenarında keskin optik ışık yayı */}
-        <span
-          aria-hidden
-          className={`pointer-events-none absolute inset-x-8 top-0 h-px transition-opacity duration-500 ${
-            kaydirildi ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            background:
-              'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.55) 22%, rgba(255,255,255,0.92) 50%, rgba(255,255,255,0.55) 78%, transparent 100%)',
-          }}
-        />
+      {/* Üst kenarda keskin Fresnel ışık çizgisi */}
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute inset-x-0 top-0 h-px transition-opacity duration-500 ${
+          kaydirildi ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{
+          background:
+            'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 22%, rgba(255,255,255,0.88) 50%, rgba(255,255,255,0.45) 78%, transparent 100%)',
+        }}
+      />
 
-        {/* İmleci takip eden yumuşak sıvı cam parıltısı */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-          style={{
-            opacity: kaydirildi && fare.icerde ? 1 : 0,
-            background: `radial-gradient(240px circle at ${fare.x}% ${fare.y}%, rgba(255,255,255,0.14), transparent 70%)`,
-          }}
-        />
+      {/* İmleci takip eden yumuşak sıvı cam parıltısı */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        style={{
+          opacity: kaydirildi && fare.icerde ? 1 : 0,
+          background: `radial-gradient(280px circle at ${fare.x}% ${fare.y}%, rgba(255,255,255,0.14), transparent 70%)`,
+        }}
+      />
 
-        <div
-          className={`relative mx-auto grid w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8 md:grid-cols-[1fr_auto_1fr] ${
-            kaydirildi ? 'h-14' : 'h-16'
-          }`}
+      <div className="relative mx-auto grid h-16 w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-8 md:grid-cols-[1fr_auto_1fr]">
+        <button
+          type="button"
+          onClick={() => sayfaSec('giris')}
+          className="font-baslik shrink-0 justify-self-start text-[17px] font-bold tracking-[0.22em] text-white transition-opacity hover:opacity-80"
         >
-          <button
-            type="button"
-            onClick={() => sayfaSec('giris')}
-            className="font-baslik shrink-0 justify-self-start text-[17px] font-bold tracking-[0.22em] text-white transition-opacity hover:opacity-80"
-          >
-            {t('uygulama.logo')}
-          </button>
+          {t('uygulama.logo')}
+        </button>
 
-          <nav aria-label={t('ustBar.menu')} className="hidden items-center justify-self-center gap-1 md:flex">
-            {baglantilar.map((oge) => {
-              const aktif = sayfa === oge.id
-              return (
-                <button
-                  key={oge.id}
-                  type="button"
-                  aria-current={aktif ? 'page' : undefined}
-                  onClick={() => sayfaSec(oge.id)}
-                  className={`font-baslik relative px-3.5 py-1.5 text-[13.5px] tracking-[0.03em] transition-all duration-300 ${
-                    kaydirildi
-                      ? aktif
-                        ? 'rounded-xl bg-white/[0.14] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_2px_10px_rgba(0,0,0,0.25)]'
-                        : 'rounded-xl text-white/60 hover:bg-white/[0.06] hover:text-white'
-                      : aktif
-                        ? 'font-semibold text-white'
-                        : 'text-white/45 hover:text-white'
-                  }`}
-                >
-                  {oge.etiket}
-                  {aktif && !kaydirildi && (
-                    <span aria-hidden className="absolute inset-x-3.5 -bottom-0.5 h-px bg-white/80" />
-                  )}
-                </button>
-              )
-            })}
-          </nav>
-
-          <div className="flex items-center justify-self-end gap-3">
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className={`font-baslik inline-flex cursor-default items-center gap-2 px-4 py-1.5 text-[13px] font-semibold tracking-[0.04em] transition-all duration-300 sm:px-5 ${
-                kaydirildi
-                  ? 'rounded-xl bg-white/90 text-black shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_14px_rgba(0,0,0,0.35)]'
-                  : 'bg-white py-2 text-black'
-              }`}
-            >
-              <span>{t('ustBar.hakkinda')}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Mobil için sade yatay gezinme şeridi */}
-        <nav
-          aria-label={t('ustBar.menu')}
-          className="relative flex items-center justify-center gap-5 border-t border-white/[0.08] px-4 py-2 md:hidden"
-        >
+        <nav aria-label={t('ustBar.menu')} className="hidden items-center justify-self-center gap-7 md:flex">
           {baglantilar.map((oge) => {
             const aktif = sayfa === oge.id
             return (
@@ -209,16 +150,58 @@ function EditoryalUstBar() {
                 type="button"
                 aria-current={aktif ? 'page' : undefined}
                 onClick={() => sayfaSec(oge.id)}
-                className={`font-baslik text-[12.5px] tracking-[0.03em] transition-colors ${
+                className={`font-baslik relative py-1 text-[13.5px] tracking-[0.03em] transition-colors ${
                   aktif ? 'font-semibold text-white' : 'text-white/50 hover:text-white'
                 }`}
               >
                 {oge.etiket}
+                {aktif && (
+                  <span
+                    aria-hidden
+                    className={`absolute inset-x-0 -bottom-0.5 h-px bg-white transition-shadow duration-300 ${
+                      kaydirildi ? 'shadow-[0_0_8px_rgba(255,255,255,0.85)]' : ''
+                    }`}
+                  />
+                )}
               </button>
             )
           })}
         </nav>
+
+        <div className="flex items-center justify-self-end gap-3">
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="font-baslik inline-flex cursor-default items-center gap-2 bg-white px-4 py-2 text-[13px] font-semibold tracking-[0.04em] text-black sm:px-5"
+          >
+            <span>{t('ustBar.hakkinda')}</span>
+          </button>
+        </div>
       </div>
+
+      {/* Mobil için sade yatay gezinme şeridi */}
+      <nav
+        aria-label={t('ustBar.menu')}
+        className="relative flex items-center justify-center gap-5 border-t border-white/[0.08] px-4 py-2 md:hidden"
+      >
+        {baglantilar.map((oge) => {
+          const aktif = sayfa === oge.id
+          return (
+            <button
+              key={oge.id}
+              type="button"
+              aria-current={aktif ? 'page' : undefined}
+              onClick={() => sayfaSec(oge.id)}
+              className={`font-baslik text-[12.5px] tracking-[0.03em] transition-colors ${
+                aktif ? 'font-semibold text-white' : 'text-white/50 hover:text-white'
+              }`}
+            >
+              {oge.etiket}
+            </button>
+          )
+        })}
+      </nav>
     </header>
   )
 }
