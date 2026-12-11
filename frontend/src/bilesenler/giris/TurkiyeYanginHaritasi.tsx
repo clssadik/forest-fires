@@ -19,7 +19,7 @@ export function TurkiyeYanginHaritasi() {
     YANGIN_NOKTALARI.find((y) => y.ad === seciliAd) ?? YANGIN_NOKTALARI[0]
 
   return (
-    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
+    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-stretch lg:gap-12">
       {/* Sol: başlık, açıklama ve seçili yangın künyesi */}
       <div>
         <h2 className="font-baslik text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-white sm:text-[36px] lg:text-[40px]">
@@ -61,16 +61,9 @@ export function TurkiyeYanginHaritasi() {
         </div>
       </div>
 
-      {/* Sağ: çerçeveli SVG Türkiye haritası ve hızlı seçim düğmeleri */}
-      <div className="relative overflow-hidden border border-white/[0.1] bg-black p-5 sm:p-7">
-        <div className="relative mb-4">
-          <span className="text-[10.5px] font-medium tracking-[0.2em] text-white/45 uppercase">
-            {t('giris.yanginlar.haritaEtiket')}
-          </span>
-        </div>
-
-        <div className="relative" style={{ aspectRatio: `${GENISLIK} / ${YUKSEKLIK}` }}>
-          <TurkiyeNoktaHaritasi seciliAd={secili.ad} />
+      {/* Sağ: nokta motoruyla çizilen Türkiye haritası; yüksekliği sol sütunla eşit */}
+      <div className="relative aspect-[800/370] lg:-mr-8 lg:aspect-auto lg:h-full">
+        <TurkiyeNoktaHaritasi seciliAd={secili.ad} />
         <svg
           viewBox={`0 0 ${GENISLIK} ${YUKSEKLIK}`}
           role="img"
@@ -143,29 +136,6 @@ export function TurkiyeYanginHaritasi() {
             )
           })()}
         </svg>
-        </div>
-
-        {/* Hızlı seçim şeridi */}
-        <div className="relative mt-5 flex flex-wrap gap-1.5 border-t border-white/[0.08] pt-5">
-          {YANGINLAR_META.map((y) => {
-            const aktif = y.ad === secili.ad
-            return (
-              <button
-                key={y.ad}
-                type="button"
-                aria-pressed={aktif}
-                onClick={() => setSeciliAd(y.ad)}
-                className={`border px-3 py-1 text-[11px] font-medium tracking-[0.02em] transition-colors ${
-                  aktif
-                    ? 'border-white bg-white text-black'
-                    : 'border-white/[0.1] bg-black text-white/50 hover:border-white/30 hover:text-white'
-                }`}
-              >
-                {y.baslik}
-              </button>
-            )
-          })}
-        </div>
       </div>
     </div>
   )

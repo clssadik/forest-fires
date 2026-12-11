@@ -163,6 +163,9 @@ export function TurkiyeNoktaHaritasi({ seciliAd }: { seciliAd: string }) {
     let CG = 1
     let CY = 1
     let s = 1 // görünüm kutusu → harita pikseli
+    let k = 1 // görünüm kutusu → cihaz pikseli
+    let ox = 0 // görünüm kutusunun cihaz pikselinde konumu (ortalanmış, sığdırılmış)
+    let oy = 0
     let maskeler: Uint8Array[] = []
     let cikti: ImageData | null = null
     const taban = tuvalYap(1, 1)
@@ -180,25 +183,27 @@ export function TurkiyeNoktaHaritasi({ seciliAd }: { seciliAd: string }) {
       taban.width = HG
       taban.height = HY
       const z = taban.getContext('2d')!
+      const ms = s / MO
+      const hx = (ox * s) / k
+      const hy = (oy * s) / k
       z.fillStyle = '#08080a'
       z.fillRect(0, 0, HG, HY)
       z.imageSmoothingEnabled = true
       z.imageSmoothingQuality = 'high'
       z.globalAlpha = 0.34
-      z.drawImage(model.golgeTuval, 0, 0, HARITA_GENISLIK * s, HARITA_YUKSEKLIK * s)
+      z.drawImage(model.golgeTuval, hx, hy, HARITA_GENISLIK * s, HARITA_YUKSEKLIK * s)
       z.globalAlpha = 1
-      const ms = s / MO
       z.lineJoin = 'round'
       z.lineCap = 'round'
       for (const ana of [false, true]) {
         z.beginPath()
-        for (const e of model.egriler) if (e.ana === ana) egriYolu(z, e.egri, ms, 0, 0)
+        for (const e of model.egriler) if (e.ana === ana) egriYolu(z, e.egri, ms, hx, hy)
         z.strokeStyle = ana ? 'rgba(240,240,240,0.34)' : 'rgba(240,240,240,0.14)'
         z.lineWidth = ana ? 1.5 : 0.9
         z.stroke()
       }
       z.beginPath()
-      for (const e of model.kiyi) egriYolu(z, e, ms, 0, 0)
+      for (const e of model.kiyi) egriYolu(z, e, ms, hx, hy)
       z.strokeStyle = 'rgba(255,255,255,0.75)'
       z.lineWidth = 1.6
       z.stroke()
@@ -218,7 +223,10 @@ export function TurkiyeNoktaHaritasi({ seciliAd }: { seciliAd: string }) {
       harita.height = CY * 3
       kucuk.width = CG
       kucuk.height = CY
-      s = (3 * DG) / (CW * HARITA_GENISLIK)
+      k = Math.min(DG / HARITA_GENISLIK, DY / HARITA_YUKSEKLIK)
+      ox = (DG - HARITA_GENISLIK * k) / 2
+      oy = (DY - HARITA_YUKSEKLIK * k) / 2
+      s = (3 * k) / CW
       maskeler = kareMaskeleri(CW)
       cikti = ctx.createImageData(DG, DY)
       tabanKur()
@@ -262,8 +270,8 @@ export function TurkiyeNoktaHaritasi({ seciliAd }: { seciliAd: string }) {
       hc.globalCompositeOperation = 'lighter'
       YANGIN_NOKTALARI.forEach((y, n) => {
         const aktif = y.ad === secili.ad
-        const x = y.x * s
-        const yy = y.y * s
+        const x = (y.x * k + ox) * (s / k)
+        const yy = (y.y * k + oy) * (s / k)
         const r = (aktif ? 30 + 3 * nabiz : 11) * s
         const gr = hc.createRadialGradient(x, yy, 0, x, yy, r)
         gr.addColorStop(0, aktif ? 'rgba(242,110,64,0.85)' : 'rgba(236,96,58,0.7)')
@@ -335,16 +343,15 @@ export function TurkiyeNoktaHaritasi({ seciliAd }: { seciliAd: string }) {
       ctx.putImageData(cikti, 0, 0)
 
       // noktaların üstünde yumuşak akkor parıltı
-      const sc = DG / HARITA_GENISLIK
       ctx.globalCompositeOperation = 'lighter'
       for (const y of YANGIN_NOKTALARI) {
         const aktif = y.ad === secili.ad
-        const r = (aktif ? 46 + 4 * nabiz : 16) * sc
-        const gr = ctx.createRadialGradient(y.x * sc, y.y * sc, 0, y.x * sc, y.y * sc, r)
+        const r = (aktif ? 46 + 4 * nabiz : 16) * k
+        const gr = ctx.createRadialGradient(ox + y.x * k, oy + y.y * k, 0, ox + y.x * k, oy + y.y * k, r)
         gr.addColorStop(0, `rgba(236,90,58,${aktif ? 0.16 : 0.08})`)
         gr.addColorStop(1, 'rgba(236,90,58,0)')
         ctx.fillStyle = gr
-        ctx.fillRect(y.x * sc - r, y.y * sc - r, 2 * r, 2 * r)
+        ctx.fillRect(ox + y.x * k - r, oy + y.y * k - r, 2 * r, 2 * r)
       }
       ctx.globalCompositeOperation = 'source-over'
     }

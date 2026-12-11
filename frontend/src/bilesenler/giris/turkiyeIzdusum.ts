@@ -5,8 +5,8 @@ import { TURKIYE_HALKALARI } from '../canli/turkiyeSiniri'
 
 export const HARITA_GENISLIK = 800
 export const HARITA_YUKSEKLIK = 370
-const YATAY_BOSLUK = 28
-const DIKEY_BOSLUK = 22
+const YATAY_BOSLUK = 8
+const DIKEY_BOSLUK = 8
 
 const BOYLAM_MIN = 25.3
 const BOYLAM_MAX = 45.0
