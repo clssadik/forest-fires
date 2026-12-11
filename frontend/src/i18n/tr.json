@@ -315,11 +315,14 @@
       "ortusme": "model örtüşmesi"
     },
     "kunye": {
-      "proje": "Mersin Üniversitesi Bilgisayar Mühendisliği Bitirme Projesi",
-      "kisiler": "Sadık Çil · Danışman: Prof. Dr. Hamza Erol",
-      "veriBaslik": "Açık veri kaynakları",
-      "veriKaynaklari": "NASA FIRMS · Copernicus DEM · ESA WorldCover · ERA5 / Open-Meteo · Sentinel-2",
-      "fotograflar": "Fotoğraflar: Pexels",
+      "pencere": "fire@mersin: ~/forest-fires",
+      "komut": "fire --kunye",
+      "proje": "proje",
+      "projeAdi": "Mersin Üniversitesi Bilgisayar Mühendisliği Bitirme Projesi",
+      "ogrenci": "öğrenci",
+      "danisman": "danışman",
+      "veri": "veri",
+      "kaynak": "kaynak",
       "github": "GitHub deposu"
     }
   },

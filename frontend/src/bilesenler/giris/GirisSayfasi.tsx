@@ -3,10 +3,10 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useSayfa } from '../../durum/sayfa'
 import { Bolum, IkonOk } from '../tanitim/Ortak'
+import { TerminalAltBilgi } from './TerminalAltBilgi'
 import { TurkiyeYanginHaritasi } from './TurkiyeYanginHaritasi'
 import { VitrinVideo } from './VitrinVideo'
 
-const GITHUB_ADRESI = 'https://github.com/clssadik/forest-fires'
 const GECIS = [0.22, 1, 0.36, 1] as const
 
 /** Hero videosunun küçük ekran kaydı: kutuyu kaplamak için 1300 cihaz pikselinden azı gerekiyorsa oynar. */
@@ -25,7 +25,7 @@ const VERI_KAYNAKLARI = [
   { ad: 'Sentinel-2', stil: 'font-semibold tracking-[0.08em]' },
 ] as const
 
-/** Giriş sayfasına özel keskin (0px) editoryal üst navigasyon çubuğu; kaydırdıkça yüzen mimari liquid glass bloğa dönüşür. */
+/** Giriş sayfasına özel keskin (0px) editoryal üst navigasyon çubuğu; kaydırdıkça koyu füme cam bloğa dönüşür. */
 function EditoryalUstBar() {
   const { t } = useTranslation()
   const sayfa = useSayfa((d) => d.sayfa)
@@ -86,12 +86,13 @@ function EditoryalUstBar() {
         style={
           kaydirildi
             ? {
-                background:
-                  'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.04) 48%, rgba(255,255,255,0.07) 100%)',
-                backdropFilter: 'blur(26px) saturate(210%) brightness(1.12) contrast(1.06)',
-                WebkitBackdropFilter: 'blur(26px) saturate(210%) brightness(1.12) contrast(1.06)',
+                backgroundColor: 'rgba(8, 8, 10, 0.58)',
+                backgroundImage:
+                  'linear-gradient(180deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0.01) 50%, rgba(0,0,0,0.08) 100%)',
+                backdropFilter: 'blur(20px) saturate(145%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(145%)',
                 boxShadow:
-                  'inset 0 1px 0 0 rgba(255,255,255,0.38), inset 0 -1px 0 0 rgba(255,255,255,0.14), inset 1px 0 0 0 rgba(255,255,255,0.12), inset -1px 0 0 0 rgba(255,255,255,0.12), 0 20px 48px -12px rgba(0,0,0,0.78), 0 4px 16px rgba(0,0,0,0.45)',
+                  'inset 0 1px 0 rgba(255,255,255,0.11), 0 18px 42px -12px rgba(0,0,0,0.82), 0 1px 0 rgba(0,0,0,0.6)',
               }
             : {
                 backgroundColor: 'rgba(0,0,0,0.85)',
@@ -101,41 +102,29 @@ function EditoryalUstBar() {
         }
         className={`relative mx-auto overflow-hidden rounded-none transition-[max-width,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           kaydirildi
-            ? 'max-w-6xl border border-white/[0.18]'
+            ? 'max-w-6xl border border-white/[0.09]'
             : 'max-w-none border-b border-white/[0.07]'
         }`}
       >
-        {/* Liquid glass içbükey üst kırılma kubbesi + alt kostik yansıma */}
+        {/* İnce cam yüzeyi: üst kenarda tek, çok zarif optik yansıma */}
         <span
           aria-hidden
-          className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+          className={`pointer-events-none absolute inset-x-0 top-0 h-px transition-opacity duration-500 ${
             kaydirildi ? 'opacity-100' : 'opacity-0'
           }`}
           style={{
             background:
-              'radial-gradient(ellipse 75% 85% at 50% -25%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 45%, transparent 72%), radial-gradient(ellipse 60% 70% at 50% 130%, rgba(255,255,255,0.12) 0%, transparent 65%)',
+              'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.18) 25%, rgba(255,255,255,0.32) 50%, rgba(255,255,255,0.18) 75%, transparent 100%)',
           }}
         />
 
-        {/* Üst cam kenarında keskin optik ışık yayı */}
-        <span
-          aria-hidden
-          className={`pointer-events-none absolute inset-x-8 top-0 h-px transition-opacity duration-500 ${
-            kaydirildi ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            background:
-              'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.55) 22%, rgba(255,255,255,0.92) 50%, rgba(255,255,255,0.55) 78%, transparent 100%)',
-          }}
-        />
-
-        {/* İmleci takip eden yumuşak sıvı cam parıltısı */}
+        {/* İmleci takip eden çok ince cam parıltısı */}
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
             opacity: kaydirildi && fare.icerde ? 1 : 0,
-            background: `radial-gradient(240px circle at ${fare.x}% ${fare.y}%, rgba(255,255,255,0.14), transparent 70%)`,
+            background: `radial-gradient(220px circle at ${fare.x}% ${fare.y}%, rgba(255,255,255,0.065), transparent 72%)`,
           }}
         />
 
@@ -152,7 +141,7 @@ function EditoryalUstBar() {
             {t('uygulama.logo')}
           </button>
 
-          <nav aria-label={t('ustBar.menu')} className="hidden items-center justify-self-center gap-1 md:flex">
+          <nav aria-label={t('ustBar.menu')} className="hidden items-center justify-self-center gap-7 md:flex">
             {baglantilar.map((oge) => {
               const aktif = sayfa === oge.id
               return (
@@ -161,19 +150,16 @@ function EditoryalUstBar() {
                   type="button"
                   aria-current={aktif ? 'page' : undefined}
                   onClick={() => sayfaSec(oge.id)}
-                  className={`font-baslik relative px-3.5 py-1.5 text-[13.5px] tracking-[0.03em] transition-all duration-300 ${
-                    kaydirildi
-                      ? aktif
-                        ? 'bg-white/[0.14] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_2px_10px_rgba(0,0,0,0.25)]'
-                        : 'text-white/60 hover:bg-white/[0.06] hover:text-white'
-                      : aktif
-                        ? 'font-semibold text-white'
-                        : 'text-white/45 hover:text-white'
+                  className={`font-baslik relative py-1 text-[13.5px] tracking-[0.03em] transition-colors ${
+                    aktif ? 'font-semibold text-white' : 'text-white/50 hover:text-white'
                   }`}
                 >
                   {oge.etiket}
-                  {aktif && !kaydirildi && (
-                    <span aria-hidden className="absolute inset-x-3.5 -bottom-0.5 h-px bg-white/80" />
+                  {aktif && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-x-0 -bottom-0.5 h-px bg-white/85"
+                    />
                   )}
                 </button>
               )
@@ -187,7 +173,7 @@ function EditoryalUstBar() {
               aria-disabled="true"
               className={`font-baslik inline-flex cursor-default items-center gap-2 px-4 text-[13px] font-semibold tracking-[0.04em] transition-all duration-300 sm:px-5 ${
                 kaydirildi
-                  ? 'bg-white/92 py-1.5 text-black shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_14px_rgba(0,0,0,0.35)]'
+                  ? 'border border-white/[0.16] bg-white/[0.08] py-1.5 text-white/90'
                   : 'bg-white py-2 text-black'
               }`}
             >
@@ -448,26 +434,8 @@ export function GirisSayfasi() {
       </Bolum>
 
       {/* 7. Akademik künye */}
-      <Bolum className="max-w-7xl border-t border-white/[0.08] pt-12 pb-10 sm:pt-16 sm:pb-12">
-        <footer className="flex flex-col gap-6 text-[12px] text-white/45 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1.5">
-            <p className="font-medium text-white/85">{t('giris.kunye.proje')}</p>
-            <p>{t('giris.kunye.kisiler')}</p>
-            <p className="text-[11.5px] text-white/35">
-              <span>{t('giris.kunye.veriBaslik')}:</span> {t('giris.kunye.veriKaynaklari')}
-            </p>
-          </div>
-
-          <a
-            href={GITHUB_ADRESI}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-2 self-start border border-white/[0.14] px-4 py-2 text-[12px] font-medium text-white/75 transition-colors hover:border-white/35 hover:text-white sm:self-auto"
-          >
-            <span>{t('giris.kunye.github')}</span>
-            <IkonOk className="size-3.5" />
-          </a>
-        </footer>
+      <Bolum className="max-w-7xl border-t border-white/[0.08] pt-12 pb-10 sm:pt-14 sm:pb-12">
+        <TerminalAltBilgi />
       </Bolum>
     </div>
   )
