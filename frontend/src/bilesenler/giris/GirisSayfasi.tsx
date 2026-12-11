@@ -156,15 +156,14 @@ export function GirisSayfasi() {
               <button
                 type="button"
                 onClick={() => sayfaSec('olay')}
-                className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
+                className="inline-flex items-center bg-white px-8 py-4 text-[14.5px] font-medium tracking-[0.01em] text-black transition-colors hover:bg-white/85"
               >
                 <span>{t('giris.hero.haritayiAc')}</span>
-                <IkonOk className="size-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => sayfaSec('canli')}
-                className="inline-flex items-center gap-2 border border-white/[0.18] bg-black/40 px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/40 hover:text-white"
+                className="inline-flex items-center border border-white/[0.18] bg-black/40 px-8 py-4 text-[14.5px] font-medium tracking-[0.01em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/40 hover:text-white"
               >
                 <span>{t('giris.hero.canliCalistir')}</span>
               </button>
