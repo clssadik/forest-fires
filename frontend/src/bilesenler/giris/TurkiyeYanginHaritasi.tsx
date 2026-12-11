@@ -27,36 +27,41 @@ export function TurkiyeYanginHaritasi() {
           <span className="block text-white/30">{t('giris.yanginlar.baslikSoluk')}</span>
         </h2>
 
-        {/* Seçili yangının sayıları */}
-        <dl className="mt-9 grid grid-cols-3">
-          {[
-            { deger: secili.yanmisHa.toLocaleString('tr-TR'), etiket: t('giris.yanginlar.hektar'), vurgu: false },
-            { deger: String(secili.sureSaat), etiket: t('giris.yanginlar.saat'), vurgu: false },
-            {
-              deger: `%${secili.sorensen.toLocaleString('tr-TR', { minimumFractionDigits: 1 })}`,
-              etiket: t('giris.yanginlar.ortusme'),
-              vurgu: true,
-            },
-          ].map((s, i) => (
-            <div key={s.etiket} className={`flex flex-col-reverse ${i === 0 ? 'pr-4' : 'border-l border-white/[0.12] px-4'}`}>
-              <dt className="mt-2 text-[11px] tracking-[0.04em] text-white/45">{s.etiket}</dt>
-              <dd
-                className={`font-baslik text-[30px] leading-none font-semibold tracking-[-0.02em] sm:text-[34px] ${
-                  s.vurgu ? 'text-ates' : 'text-white'
-                }`}
-              >
-                {s.deger}
-              </dd>
+        <div className="mt-6 space-y-5 border-t border-white/[0.08] pt-6">
+          <div>
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <p className="text-[14px] font-medium text-white">{secili.baslik}</p>
+              <span className="text-[12.5px] text-white/45">{secili.tarih}</span>
             </div>
-          ))}
-        </dl>
+            <p className="mt-1.5 text-[14.5px] leading-[1.75] text-white/75">{t('giris.yanginlar.aciklama')}</p>
+          </div>
 
-        <p className="mt-7 text-[14px] text-white/60">
-          <span className="font-medium text-white">{secili.baslik}</span>
-          <span className="ml-3">{secili.tarih}</span>
-        </p>
+          {/* Seçili yangının sayıları */}
+          <dl className="grid grid-cols-3 pt-1">
+            {[
+              { deger: secili.yanmisHa.toLocaleString('tr-TR'), etiket: t('giris.yanginlar.hektar'), vurgu: false },
+              { deger: String(secili.sureSaat), etiket: t('giris.yanginlar.saat'), vurgu: false },
+              {
+                deger: `%${secili.sorensen.toLocaleString('tr-TR', { minimumFractionDigits: 1 })}`,
+                etiket: t('giris.yanginlar.ortusme'),
+                vurgu: true,
+              },
+            ].map((s, i) => (
+              <div key={s.etiket} className={`flex flex-col-reverse ${i === 0 ? '' : 'border-l border-white/[0.12] pl-4'}`}>
+                <dt className="mt-2 text-[11px] tracking-[0.04em] text-white/45">{s.etiket}</dt>
+                <dd
+                  className={`font-baslik text-[30px] leading-none font-semibold tracking-[-0.02em] sm:text-[34px] ${
+                    s.vurgu ? 'text-ates' : 'text-white'
+                  }`}
+                >
+                  {s.deger}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
 
-        <div className="mt-7 flex flex-wrap items-center gap-3.5">
+        <div className="mt-8 flex flex-wrap items-center gap-3.5">
           <button
             type="button"
             onClick={() => gecmisSec(secili.ad)}
