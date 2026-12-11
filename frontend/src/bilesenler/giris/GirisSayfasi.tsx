@@ -152,18 +152,18 @@ export function GirisSayfasi() {
               {t('giris.hero.aciklama')}
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <button
                 type="button"
                 onClick={() => sayfaSec('olay')}
-                className="inline-flex items-center bg-white px-6 py-3 text-[14.5px] font-medium tracking-[0.01em] text-black transition-colors hover:bg-white/85"
+                className="font-baslik inline-flex items-center bg-white px-6 py-3 text-[13px] font-semibold tracking-[0.02em] text-black transition-colors hover:bg-white/85"
               >
                 <span>{t('giris.hero.haritayiAc')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => sayfaSec('canli')}
-                className="inline-flex items-center border border-white/[0.18] bg-black/40 px-6 py-3 text-[14.5px] font-medium tracking-[0.01em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/40 hover:text-white"
+                className="font-baslik inline-flex items-center border border-white/[0.16] bg-white/[0.03] px-6 py-3 text-[13px] font-medium tracking-[0.02em] text-white/80 transition-colors hover:border-white/35 hover:text-white"
               >
                 <span>{t('giris.hero.canliCalistir')}</span>
               </button>
@@ -302,20 +302,20 @@ export function GirisSayfasi() {
               </div>
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center gap-5">
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <button
                 type="button"
                 onClick={() => sayfaSec('canli')}
-                className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
+                className="font-baslik bg-white px-6 py-3 text-[13px] font-semibold tracking-[0.02em] text-black transition-colors hover:bg-white/85"
               >
-                <span>{t('giris.parcalar.uydu.baglanti')}</span>
+                {t('giris.parcalar.uydu.baglanti')}
               </button>
               <button
                 type="button"
                 onClick={() => sayfaSec('model')}
-                className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/60 transition-colors hover:text-white"
+                className="font-baslik border border-white/[0.16] bg-white/[0.03] px-6 py-3 text-[13px] font-medium tracking-[0.02em] text-white/80 transition-colors hover:border-white/35 hover:text-white"
               >
-                <span>{t('giris.parcalar.model.baglanti')}</span>
+                {t('giris.parcalar.model.baglanti')}
               </button>
             </div>
           </div>

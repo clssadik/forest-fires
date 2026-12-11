@@ -202,7 +202,7 @@
   "giris": {
     "hero": {
       "rozet": "3D Yangın Simülasyonu · Türkiye",
-      "baslikUst": "Orman yangınlarının seyrini",
+      "baslikUst": "Orman yangınlarını",
       "baslikAlt": "3D arazide önceden görün.",
       "aciklama": "Türkiye'deki büyük yangınları üç boyutlu haritada adım adım izleyin, model tahminlerini uydu görüntüleriyle karşılaştırın. Dilerseniz seçtiğiniz herhangi bir noktada güncel hava koşullarıyla anlık yayılım senaryosu oluşturun.",
       "haritayiAc": "Geçmiş Yangınları İzle",
@@ -305,6 +305,8 @@
     },
     "yanginlar": {
       "baslik": "On gerçek yangında doğrulanmış sonuçlar",
+      "baslikAcik": "On gerçek yangında",
+      "baslikSoluk": "doğrulanmış sonuçlar.",
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "konum": "Konum",
       "tarih": "Tutuşma tarihi",

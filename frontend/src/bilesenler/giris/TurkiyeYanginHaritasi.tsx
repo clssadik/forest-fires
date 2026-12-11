@@ -19,11 +19,12 @@ export function TurkiyeYanginHaritasi() {
     YANGIN_NOKTALARI.find((y) => y.ad === seciliAd) ?? YANGIN_NOKTALARI[0]
 
   return (
-    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-stretch lg:gap-12">
+    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14">
       {/* Sol: başlık ve seçili yangın künyesi */}
       <div className="flex flex-col justify-center">
-        <h2 className="font-baslik text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-white sm:text-[36px] lg:text-[40px]">
-          {t('giris.yanginlar.baslik')}
+        <h2 className="font-baslik text-[26px] leading-[1.12] font-semibold tracking-[-0.02em] sm:text-[32px] lg:text-[36px]">
+          <span className="block text-white">{t('giris.yanginlar.baslikAcik')}</span>
+          <span className="block text-white/30">{t('giris.yanginlar.baslikSoluk')}</span>
         </h2>
 
         {/* Seçili yangının sayıları */}
@@ -55,26 +56,26 @@ export function TurkiyeYanginHaritasi() {
           <span className="ml-3">{secili.tarih}</span>
         </p>
 
-        <div className="mt-7 flex flex-wrap items-center gap-6">
+        <div className="mt-7 flex flex-wrap items-center gap-3.5">
           <button
             type="button"
             onClick={() => gecmisSec(secili.ad)}
-            className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
+            className="font-baslik bg-white px-6 py-3 text-[13px] font-semibold tracking-[0.02em] text-black transition-colors hover:bg-white/85"
           >
-            <span>{t('giris.yanginlar.haritadaAc')}</span>
+            {t('giris.yanginlar.haritadaAc')}
           </button>
           <button
             type="button"
             onClick={() => sayfaSec('model')}
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/60 transition-colors hover:text-white"
+            className="font-baslik border border-white/[0.16] bg-white/[0.03] px-6 py-3 text-[13px] font-medium tracking-[0.02em] text-white/80 transition-colors hover:border-white/35 hover:text-white"
           >
-            <span>{t('giris.yanginlar.modeliIncele')}</span>
+            {t('giris.yanginlar.modeliIncele')}
           </button>
         </div>
       </div>
 
-      {/* Sağ: nokta motoruyla çizilen Türkiye haritası; yüksekliği sol sütunla eşit */}
-      <div className="relative aspect-[800/370] lg:-mr-8 lg:aspect-auto lg:h-full">
+      {/* Sağ: nokta motoruyla çizilen Türkiye haritası; max-w-7xl ızgarasına hizalı */}
+      <div className="relative aspect-[800/370] w-full">
         <TurkiyeNoktaHaritasi seciliAd={secili.ad} />
         <svg
           viewBox={`0 0 ${GENISLIK} ${YUKSEKLIK}`}
