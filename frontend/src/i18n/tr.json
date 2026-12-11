@@ -314,16 +314,15 @@
       "saat": "saat",
       "ortusme": "model örtüşmesi"
     },
-    "kunye": {
-      "pencere": "fire@mersin: ~/forest-fires",
-      "komut": "fire --kunye",
-      "proje": "proje",
-      "projeAdi": "Mersin Üniversitesi Bilgisayar Mühendisliği Bitirme Projesi",
-      "ogrenci": "öğrenci",
-      "danisman": "danışman",
-      "veri": "veri",
-      "kaynak": "kaynak",
-      "github": "GitHub"
+    "kapanis": {
+      "baslikUst": "Yangını 3D haritada",
+      "baslikAlt": "saat saat inceleyin.",
+      "aciklama": "Manavgat'tan Marmaris'e 10 gerçek yangını saat saat inceleyin ya da Türkiye'de seçtiğiniz herhangi bir noktada canlı simülasyon başlatın.",
+      "birincil": "10 Yangını 3D'de İzle",
+      "ikincil": "Canlı Simülasyon Çalıştır"
+    },
+    "altBilgi": {
+      "telif": "© 2026 Mersin Üniversitesi Bilgisayar Mühendisliği · Sadık Çil · Danışman: Prof. Dr. Hamza Erol"
     }
   },
   "model": {

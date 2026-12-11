@@ -129,29 +129,3 @@ div.leaflet-container {
   }
 }
 
-/* Alt bilgideki terminal imleci */
-@keyframes terminal-imlec {
-  0%,
-  49% {
-    opacity: 1;
-  }
-  50%,
-  100% {
-    opacity: 0;
-  }
-}
-
-.terminal-imlec {
-  display: inline-block;
-  width: 0.6em;
-  height: 1.1em;
-  vertical-align: -0.2em;
-  background: var(--color-ates);
-  animation: terminal-imlec 1.1s steps(1) infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .terminal-imlec {
-    animation: none;
-  }
-}

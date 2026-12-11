@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useSayfa } from '../../durum/sayfa'
 import { Bolum, IkonOk } from '../tanitim/Ortak'
-import { TerminalAltBilgi } from './TerminalAltBilgi'
+import { AltBilgi } from './AltBilgi'
 import { TurkiyeYanginHaritasi } from './TurkiyeYanginHaritasi'
 import { VitrinVideo } from './VitrinVideo'
 
@@ -329,10 +329,8 @@ export function GirisSayfasi() {
         <TurkiyeYanginHaritasi />
       </Bolum>
 
-      {/* 7. Akademik künye */}
-      <Bolum className="max-w-7xl border-t border-white/[0.08] pt-12 pb-10 sm:pt-14 sm:pb-12">
-        <TerminalAltBilgi />
-      </Bolum>
+      {/* 7. Kapanış çağrısı ve alt bilgi */}
+      <AltBilgi />
     </div>
   )
 }
