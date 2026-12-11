@@ -21,7 +21,7 @@ export function TurkiyeYanginHaritasi() {
   return (
     <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-stretch lg:gap-16">
       {/* Sol: başlık ve seçili yangın künyesi */}
-      <div>
+      <div className="flex flex-col justify-center">
         <h2 className="font-baslik text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-white sm:text-[36px] lg:text-[40px]">
           {t('giris.yanginlar.baslik')}
         </h2>
@@ -31,21 +31,21 @@ export function TurkiyeYanginHaritasi() {
             {secili.baslik}
           </h3>
 
-          <dl className="mt-5 divide-y divide-white/[0.08] border-y border-white/[0.08] text-[13px]">
-            <div className="flex items-baseline justify-between gap-3 py-3">
-              <dt className="text-white/45">{t('giris.yanginlar.konum')}</dt>
-              <dd className="text-right font-medium text-white/90">{secili.konum}</dd>
+          <dl className="mt-5 grid grid-cols-2 gap-6">
+            <div>
+              <dt className="text-[11px] tracking-[0.04em] text-white/45">{t('giris.yanginlar.konum')}</dt>
+              <dd className="mt-1.5 text-[14px] font-medium text-white/90">{secili.konum}</dd>
             </div>
-            <div className="flex items-baseline justify-between gap-3 py-3">
-              <dt className="text-white/45">{t('giris.yanginlar.tarih')}</dt>
-              <dd className="text-right font-medium text-white/90">{secili.tarih}</dd>
+            <div>
+              <dt className="text-[11px] tracking-[0.04em] text-white/45">{t('giris.yanginlar.tarih')}</dt>
+              <dd className="mt-1.5 text-[14px] font-medium text-white/90">{secili.tarih}</dd>
             </div>
           </dl>
 
           <button
             type="button"
             onClick={() => gecmisSec(secili.ad)}
-            className="mt-6 inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
+            className="mt-8 inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
           >
             <span>{t('giris.yanginlar.haritadaAc')}</span>
             <IkonOk className="size-3.5" />
