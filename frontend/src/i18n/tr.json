@@ -315,11 +315,11 @@
       "ortusme": "model örtüşmesi"
     },
     "kapanis": {
-      "baslikUst": "Yangını 3D haritada",
-      "baslikAlt": "saat saat inceleyin.",
-      "aciklama": "Manavgat'tan Marmaris'e 10 gerçek yangını saat saat inceleyin ya da Türkiye'de seçtiğiniz herhangi bir noktada canlı simülasyon başlatın.",
-      "birincil": "10 Yangını 3D'de İzle",
-      "ikincil": "Canlı Simülasyon Çalıştır"
+      "baslikUst": "Kurulum gerektirmeden",
+      "baslikAlt": "simülatörü tarayıcıda deneyin.",
+      "aciklama": "Açık uydu ve hava verileriyle çalışan etkileşimli 3D sahneye hemen geçin. Arşivdeki bir olayı açın ya da haritada kendi tutuşma noktanızı belirleyin.",
+      "birincil": "3D Haritayı Aç",
+      "ikincil": "Canlı Nokta Seç"
     },
     "altBilgi": {
       "telif": "© 2026 Mersin Üniversitesi Bilgisayar Mühendisliği · Sadık Çil · Danışman: Prof. Dr. Hamza Erol"

@@ -18,18 +18,18 @@ export function AltBilgi() {
   return (
     <>
       {/* Kapanış çağrısı */}
-      <section className="border-t border-white/[0.08] bg-black py-24 sm:py-32">
+      <section className="border-t border-white/[0.08] bg-black py-14 sm:py-16">
         <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-5 text-center sm:px-8">
-          <h2 className="font-baslik text-[34px] leading-[1.08] font-semibold tracking-[-0.025em] text-white sm:text-[46px] lg:text-[54px]">
+          <h2 className="font-baslik text-[30px] leading-[1.1] font-semibold tracking-[-0.02em] text-white sm:text-[38px] lg:text-[44px]">
             <span className="block">{t('giris.kapanis.baslikUst')}</span>
             <span className="block">{t('giris.kapanis.baslikAlt')}</span>
           </h2>
 
-          <p className="mt-5 max-w-xl text-[15px] leading-[1.7] text-white/50 sm:text-[16px]">
+          <p className="mt-4 max-w-xl text-[15px] leading-[1.7] text-white/50 sm:text-[16px]">
             {t('giris.kapanis.aciklama')}
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
               onClick={() => sayfaSec('olay')}
@@ -50,7 +50,7 @@ export function AltBilgi() {
 
       {/* Tek satırlık alt bilgi */}
       <footer className="border-t border-white/[0.08] bg-black">
-        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-5 py-6 text-[12.5px] sm:px-8 lg:flex-row">
+        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-5 py-5 text-[12.5px] sm:px-8 lg:flex-row">
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-white/40 lg:justify-start">
             <span className="font-baslik text-[13px] font-bold tracking-[0.2em] text-white">{t('uygulama.logo')}</span>
             <span>{t('giris.altBilgi.telif')}</span>
