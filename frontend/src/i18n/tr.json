@@ -314,13 +314,6 @@
       "saat": "saat",
       "ortusme": "model örtüşmesi"
     },
-    "kapanis": {
-      "etiket": "Hemen başla",
-      "baslik": "Bir yangın seçin ya da yeni bir nokta belirleyin",
-      "aciklama": "Geçmiş 10 yangının saat saat nasıl yayıldığını 3D haritada görebilir ya da Türkiye'de seçtiğiniz herhangi bir nokta için güncel hava verisiyle canlı simülasyon başlatabilirsiniz.",
-      "gecmisOlaylar": "10 Yangını 3D'de İzle",
-      "canliSimulasyon": "Canlı Simülasyon Çalıştır"
-    },
     "kunye": {
       "proje": "Mersin Üniversitesi Bilgisayar Mühendisliği Bitirme Projesi",
       "kisiler": "Sadık Çil · Danışman: Prof. Dr. Hamza Erol",

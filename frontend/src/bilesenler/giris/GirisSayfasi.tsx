@@ -447,38 +447,9 @@ export function GirisSayfasi() {
         <TurkiyeYanginHaritasi />
       </Bolum>
 
-      {/* 7. Minimal Kapanış Çağrısı + Akademik Künye */}
+      {/* 7. Akademik künye */}
       <Bolum className="max-w-7xl border-t border-white/[0.08] pt-12 pb-10 sm:pt-16 sm:pb-12">
-        <div className="grid grid-cols-1 items-end gap-10 lg:grid-cols-[1fr_auto]">
-          <div className="max-w-2xl">
-            <h2 className="font-baslik text-[34px] leading-[1.06] font-semibold tracking-[-0.02em] text-white sm:text-[48px]">
-              {t('giris.kapanis.baslik')}
-            </h2>
-            <p className="mt-4 max-w-xl text-[14.5px] leading-[1.7] text-white/55">
-              {t('giris.kapanis.aciklama')}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => sayfaSec('olay')}
-              className="inline-flex items-center gap-2.5 bg-white px-6 py-3.5 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
-            >
-              <span>{t('giris.kapanis.gecmisOlaylar')}</span>
-              <IkonOk className="size-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => sayfaSec('canli')}
-              className="inline-flex items-center gap-2 border border-white/[0.18] px-6 py-3.5 text-[12.5px] font-medium tracking-[0.02em] text-white/85 transition-colors hover:border-white/40 hover:text-white"
-            >
-              <span>{t('giris.kapanis.canliSimulasyon')}</span>
-            </button>
-          </div>
-        </div>
-
-        <footer className="mt-12 flex flex-col gap-6 border-t border-white/[0.08] pt-8 text-[12px] text-white/45 sm:flex-row sm:items-end sm:justify-between">
+        <footer className="flex flex-col gap-6 text-[12px] text-white/45 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1.5">
             <p className="font-medium text-white/85">{t('giris.kunye.proje')}</p>
             <p>{t('giris.kunye.kisiler')}</p>
