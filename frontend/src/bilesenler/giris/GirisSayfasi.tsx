@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useSayfa } from '../../durum/sayfa'
-import { Bolum, IkonOk } from '../tanitim/Ortak'
+import { Bolum } from '../tanitim/Ortak'
 import { AltBilgi } from './AltBilgi'
 import { TurkiyeYanginHaritasi } from './TurkiyeYanginHaritasi'
 import { VitrinVideo } from './VitrinVideo'
@@ -309,7 +309,6 @@ export function GirisSayfasi() {
                 className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
               >
                 <span>{t('giris.parcalar.uydu.baglanti')}</span>
-                <IkonOk className="size-3.5" />
               </button>
               <button
                 type="button"
@@ -317,7 +316,6 @@ export function GirisSayfasi() {
                 className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/60 transition-colors hover:text-white"
               >
                 <span>{t('giris.parcalar.model.baglanti')}</span>
-                <IkonOk className="size-3.5" />
               </button>
             </div>
           </div>

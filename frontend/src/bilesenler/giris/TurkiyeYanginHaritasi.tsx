@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSayfa } from '../../durum/sayfa'
 import { YANGINLAR_META, type YanginMeta } from '../../veri/yanginlarMeta'
-import { IkonOk } from '../tanitim/Ortak'
 import { TurkiyeNoktaHaritasi } from './TurkiyeNoktaHaritasi'
 import { HARITA_GENISLIK, HARITA_YUKSEKLIK, YANGIN_NOKTALARI } from './turkiyeIzdusum'
 
@@ -63,7 +62,6 @@ export function TurkiyeYanginHaritasi() {
             className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
           >
             <span>{t('giris.yanginlar.haritadaAc')}</span>
-            <IkonOk className="size-3.5" />
           </button>
           <button
             type="button"
@@ -71,7 +69,6 @@ export function TurkiyeYanginHaritasi() {
             className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/60 transition-colors hover:text-white"
           >
             <span>{t('giris.yanginlar.modeliIncele')}</span>
-            <IkonOk className="size-3.5" />
           </button>
         </div>
       </div>

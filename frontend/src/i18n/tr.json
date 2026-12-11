@@ -202,9 +202,9 @@
   "giris": {
     "hero": {
       "rozet": "3D Yangın Simülasyonu · Türkiye",
-      "baslikUst": "Türkiye orman yangınlarını",
-      "baslikAlt": "3D arazide simüle edin.",
-      "aciklama": "Manavgat'tan Marmaris'e 10 gerçek yangını 3D haritada saat saat izleyip model tahminini Sentinel-2 yanmış alanıyla karşılaştırın. İsterseniz Türkiye'de seçtiğiniz herhangi bir noktada anlık hava verisiyle canlı yayılım simülasyonu çalıştırın.",
+      "baslikUst": "Orman yangınlarının seyrini",
+      "baslikAlt": "3D arazide önceden görün.",
+      "aciklama": "Türkiye'deki büyük yangınları üç boyutlu haritada adım adım izleyin, model tahminlerini uydu görüntüleriyle karşılaştırın. Dilerseniz seçtiğiniz herhangi bir noktada güncel hava koşullarıyla anlık yayılım senaryosu oluşturun.",
       "haritayiAc": "Geçmiş Yangınları İzle",
       "canliCalistir": "Canlı Simülasyon Başlat",
       "modeliIncele": "Fizik Modelini İncele",
@@ -234,22 +234,22 @@
     },
     "sorunYanit": {
       "etiket": "Sorun ve yanıt",
-      "manifestoAcik": "Rüzgâr, eğim ve kuru bitki örtüsü bir orman yangınının yönünü saatler içinde değiştirebilir.",
+      "manifestoAcik": "Rüzgârın yönü, arazinin eğimi ve kuruyan bitki örtüsü bir orman yangınının rotasını kısa sürede bambaşka bir yöne çevirebilir.",
       "manifestoVurgu": "",
       "manifestoDevam": "",
-      "manifestoSoluk": "Bu platform uydu tespitlerini, arazi yapısını ve saatlik hava verisini birleştirerek yayılımı haritada saat saat öngörür ve sonuçları geçmiş yangınlarla karşılaştırır.",
+      "manifestoSoluk": "FIRE, dağınık uydu gözlemlerini yerel topografya ve hava akışıyla tek bir haritada buluşturarak alevlerin ilerleyebileceği hatları önceden görünür kılar.",
       "sorunBaslik": "Sahadaki belirsizlik",
       "sorunMetin": "Değişken rüzgâr, engebeli topografya ve farklı yakıt türleri bir araya geldiğinde yangının hangi sırta tırmanacağını gözle kestirmek zordur.",
       "yanitBaslik": "Veriye dayalı 3D öngörü",
       "yanitMetin": "Uydu başlangıç noktası; yükselti, bitki örtüsü ve saatlik hava alanıyla birleşir, varış zamanı ve olası yayılım bandı arazi üzerinde canlanır.",
       "gorselEtiket": "Gece yayılım cephesi",
       "akis": {
-        "uydu": "Yangının başlangıcı",
-        "uyduAlt": "Uydu verisinden yangının başladığı konum ve saat alınır.",
-        "araziHava": "Arazi ve hava koşulları",
-        "araziHavaAlt": "Eğim, bitki örtüsü ve saatlik rüzgâr ile nem bilgileri birleştirilir.",
-        "tahmin": "Saat saat yayılım tahmini",
-        "tahminAlt": "Yangının her bölgeye varış saati ve yanma olasılığı haritada gösterilir."
+        "uydu": "Tutuşma noktası",
+        "uyduAlt": "Başlangıç konumu ve zamanı uydu tespiti ya da harita üzerinden belirlenir.",
+        "araziHava": "Çevresel katmanlar",
+        "araziHavaAlt": "Yükseklik, eğim, yakıt türü ve değişen meteoroloji verileri aynı haritada işlenir.",
+        "tahmin": "Varış ve risk haritası",
+        "tahminAlt": "Her noktanın tahmini yanma süresi ile olasılık bandı 3D yüzeye yansıtılır."
       }
     },
     "parcalar": {
@@ -259,16 +259,16 @@
       "gelistiriliyor": "Geliştiriliyor",
       "incele": "İncele",
       "uydu": {
-        "baslik": "Uydudan anlık yangın tespiti",
+        "baslik": "Anlık uydu ısı tespitleri",
         "alt": "NASA FIRMS",
-        "aciklama": "Uydular Türkiye genelindeki aktif ısı noktalarını düzenli olarak tespit eder. Canlı simülasyon modunda son tespitlerden birini doğrudan harita üzerinden seçip yayılım simülasyonunu başlatabilirsiniz.",
-        "baglanti": "Canlı Tespitleri Gör"
+        "aciklama": "Yörüngedeki termal sensörler Türkiye genelindeki aktif sıcaklık anomalilerini düzenli aralıklarla tarar. Son tespitlerden herhangi birini haritada seçip saniyeler içinde canlı yayılım senaryosu başlatabilirsiniz.",
+        "baglanti": "Canlı Tespitleri İncele"
       },
       "model": {
         "baslik": "Yayılım modeli",
         "alt": "Hücresel otomat",
-        "aciklama": "Yangının başladığı noktadan yola çıkarak arazi eğimini, bitki örtüsünü ve saatlik rüzgâr ile nem verilerini bir araya getiriyoruz. Simülasyonu 20 kez çalıştırıp alevin her bölgeye kaçıncı saatte ulaşabileceğini ve o alanın yanma olasılığını haritada gösteriyoruz.",
-        "baglanti": "Fizik Modelini İncele"
+        "aciklama": "Model, tek bir sabit sınır çizmek yerine aynı başlangıç noktasından yirmi farklı senaryo üretir. Böylece hem alevin hangi bölgeye ne zaman ulaşacağını hem de hangi hatların yüksek risk taşıdığını tek bakışta ayırabilirsiniz.",
+        "baglanti": "Modelin Detaylarını Gör"
       },
       "harita": {
         "baslik": "3D web haritası",
@@ -281,7 +281,7 @@
       "iha": {
         "baslik": "İHA keşif rotası planlama",
         "alt": "Otonom izleme",
-        "aciklama": "Tahminin en belirsiz olduğu yangın cepheleri belirlenir ve uçuş menzili içinde kalan İHA keşif rotaları planlanır. Böylece ekipler en riskli bölgeleri öncelikli olarak yerinde inceleyebilir."
+        "aciklama": "Senaryolar arasında farkın en yüksek olduğu cepheler otomatik olarak işaretlenir. Uçuş menzili gözetilerek oluşturulan keşif rotaları, saha ekiplerinin öncelikli kontrol etmesi gereken hatları öne çıkarır."
       }
     },
     "vitrin": {
@@ -291,20 +291,20 @@
       },
       "model": {
         "indeks": "01 — HÜCRESEL OTOMAT MODELİ",
-        "baslikAcik": "Yangının nereye gideceğini",
-        "baslikSoluk": "saat saat haritada görün.",
+        "baslikAcik": "Arazi, yakıt ve rüzgâr",
+        "baslikSoluk": "tek bir modelde birleşir.",
         "gorselAltyazi": "30 m ızgarada 20× olasılıksal yayılım"
       },
       "iha": {
         "indeks": "02 — UYDU TESPİTİ VE İHA KEŞFİ",
-        "baslikAcik": "Uydu yangını tespit eder,",
-        "baslikSoluk": "riskli cepheler için İHA rotası planlanır.",
+        "baslikAcik": "Uydu aktif noktaları yakalar,",
+        "baslikSoluk": "keşif rotaları riskli cephelere yönelir.",
         "gorselAltyazi": "NASA FIRMS tespiti ve otonom keşif rotası"
       },
       "arsivIndeks": "03 — GERÇEK YANGIN ARŞİVİ"
     },
     "yanginlar": {
-      "baslik": "Gerçek yangınları 3D haritada inceleyin",
+      "baslik": "On gerçek yangında doğrulanmış sonuçlar",
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "konum": "Konum",
       "tarih": "Tutuşma tarihi",
@@ -312,13 +312,13 @@
       "modeliIncele": "Modeli İncele",
       "hektar": "yanmış hektar",
       "saat": "saat",
-      "ortusme": "model örtüşmesi"
+      "ortusme": "alan örtüşmesi"
     },
     "kapanis": {
-      "baslikUst": "Kurulum gerektirmeden",
-      "baslikAlt": "simülatörü tarayıcıda deneyin.",
-      "aciklama": "Açık uydu ve hava verileriyle çalışan etkileşimli 3D sahneye hemen geçin. Arşivdeki bir olayı açın ya da haritada kendi tutuşma noktanızı belirleyin.",
-      "birincil": "3D Haritayı Aç",
+      "baslikUst": "Kurulum gerekmeden",
+      "baslikAlt": "tarayıcıda hemen deneyin.",
+      "aciklama": "Arşivdeki geçmiş yangınları inceleyin ya da Türkiye haritasında kendi başlangıç noktanızı seçip anlık koşullarla yeni bir senaryo çalıştırın.",
+      "birincil": "Geçmiş Olayları Aç",
       "ikincil": "Canlı Nokta Seç"
     },
     "altBilgi": {
