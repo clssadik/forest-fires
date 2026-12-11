@@ -308,7 +308,11 @@
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "konum": "Konum",
       "tarih": "Tutuşma tarihi",
-      "haritadaAc": "3D haritada aç"
+      "haritadaAc": "3D haritada aç",
+      "modeliIncele": "Modeli incele",
+      "hektar": "yanmış hektar",
+      "saat": "saat",
+      "ortusme": "model örtüşmesi"
     },
     "kapanis": {
       "etiket": "Hemen başla",

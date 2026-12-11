@@ -13,6 +13,7 @@ const YUKSEKLIK = HARITA_YUKSEKLIK
 export function TurkiyeYanginHaritasi() {
   const { t } = useTranslation()
   const gecmisSec = useSayfa((d) => d.gecmisSec)
+  const sayfaSec = useSayfa((d) => d.sayfaSec)
   const [seciliAd, setSeciliAd] = useState<string>(YANGINLAR_META[0].ad)
 
   const secili: YanginMeta & { x: number; y: number } =
@@ -26,28 +27,50 @@ export function TurkiyeYanginHaritasi() {
           {t('giris.yanginlar.baslik')}
         </h2>
 
-        <div className="mt-8 border-t border-white/[0.08] pt-6">
-          <h3 className="font-baslik text-2xl font-semibold tracking-[-0.02em] text-white sm:text-[28px]">
-            {secili.baslik}
-          </h3>
-
-          <dl className="mt-5 grid grid-cols-2 gap-6">
-            <div>
-              <dt className="text-[11px] tracking-[0.04em] text-white/45">{t('giris.yanginlar.konum')}</dt>
-              <dd className="mt-1.5 text-[14px] font-medium text-white/90">{secili.konum}</dd>
+        {/* Seçili yangının sayıları */}
+        <dl className="mt-9 grid grid-cols-3">
+          {[
+            { deger: secili.yanmisHa.toLocaleString('tr-TR'), etiket: t('giris.yanginlar.hektar'), vurgu: false },
+            { deger: String(secili.sureSaat), etiket: t('giris.yanginlar.saat'), vurgu: false },
+            {
+              deger: `%${secili.sorensen.toLocaleString('tr-TR', { minimumFractionDigits: 1 })}`,
+              etiket: t('giris.yanginlar.ortusme'),
+              vurgu: true,
+            },
+          ].map((s, i) => (
+            <div key={s.etiket} className={`flex flex-col-reverse ${i === 0 ? 'pr-4' : 'border-l border-white/[0.12] px-4'}`}>
+              <dt className="mt-2 text-[11px] tracking-[0.04em] text-white/45">{s.etiket}</dt>
+              <dd
+                className={`font-baslik text-[30px] leading-none font-semibold tracking-[-0.02em] sm:text-[34px] ${
+                  s.vurgu ? 'text-ates' : 'text-white'
+                }`}
+              >
+                {s.deger}
+              </dd>
             </div>
-            <div>
-              <dt className="text-[11px] tracking-[0.04em] text-white/45">{t('giris.yanginlar.tarih')}</dt>
-              <dd className="mt-1.5 text-[14px] font-medium text-white/90">{secili.tarih}</dd>
-            </div>
-          </dl>
+          ))}
+        </dl>
 
+        <p className="mt-7 text-[14px] text-white/60">
+          <span className="font-medium text-white">{secili.baslik}</span>
+          <span className="ml-3">{secili.tarih}</span>
+        </p>
+
+        <div className="mt-7 flex flex-wrap items-center gap-6">
           <button
             type="button"
             onClick={() => gecmisSec(secili.ad)}
-            className="mt-8 inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
+            className="inline-flex items-center gap-2.5 bg-white px-6 py-3 text-[12.5px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85"
           >
             <span>{t('giris.yanginlar.haritadaAc')}</span>
+            <IkonOk className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => sayfaSec('model')}
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/60 transition-colors hover:text-white"
+          >
+            <span>{t('giris.yanginlar.modeliIncele')}</span>
             <IkonOk className="size-3.5" />
           </button>
         </div>
