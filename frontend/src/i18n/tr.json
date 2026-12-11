@@ -303,13 +303,10 @@
       "arsivIndeks": "03 — GERÇEK YANGIN ARŞİVİ"
     },
     "yanginlar": {
-      "etiket": "Gerçek yangın arşivi",
       "baslik": "10 gerçek yangını 3D haritada inceleyin",
-      "aciklama": "Modeli 2020–2024 arasında Türkiye'de yaşanan 10 büyük orman yangınında test ettik ve tahminleri yangın sonrası uydu görüntülerindeki gerçek yanmış alanla karşılaştırdık. Haritadan bir yangın seçip 3D olarak saat saat inceleyebilirsiniz.",
       "haritaEtiket": "Türkiye · 10 gerçek yangın",
       "konum": "Konum",
       "tarih": "Tutuşma tarihi",
-      "dogrulamaNotu": "Gerçek uydu görüntüleriyle doğrulandı",
       "haritadaAc": "3D haritada aç"
     },
     "kapanis": {

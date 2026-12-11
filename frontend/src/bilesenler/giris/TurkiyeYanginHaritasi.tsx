@@ -20,18 +20,14 @@ export function TurkiyeYanginHaritasi() {
 
   return (
     <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-stretch lg:gap-12">
-      {/* Sol: başlık, açıklama ve seçili yangın künyesi */}
+      {/* Sol: başlık ve seçili yangın künyesi */}
       <div>
         <h2 className="font-baslik text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-white sm:text-[36px] lg:text-[40px]">
           {t('giris.yanginlar.baslik')}
         </h2>
-        <p className="mt-4 text-[14.5px] leading-[1.75] text-white/75">{t('giris.yanginlar.aciklama')}</p>
 
-        <div className="mt-7 border-t border-white/[0.08] pt-6">
-          <p className="text-[10.5px] font-medium tracking-[0.2em] text-white/45 uppercase">
-            {t('giris.yanginlar.etiket')}
-          </p>
-          <h3 className="mt-3 font-baslik text-2xl font-semibold tracking-[-0.02em] text-white sm:text-[28px]">
+        <div className="mt-8 border-t border-white/[0.08] pt-6">
+          <h3 className="font-baslik text-2xl font-semibold tracking-[-0.02em] text-white sm:text-[28px]">
             {secili.baslik}
           </h3>
 
@@ -45,10 +41,6 @@ export function TurkiyeYanginHaritasi() {
               <dd className="text-right font-medium text-white/90">{secili.tarih}</dd>
             </div>
           </dl>
-
-          <p className="mt-5 border-l border-ates/70 pl-3.5 text-[12.5px] leading-relaxed text-white/55">
-            {t('giris.yanginlar.dogrulamaNotu')}
-          </p>
 
           <button
             type="button"
