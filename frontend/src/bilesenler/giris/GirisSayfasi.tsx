@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useSayfa } from '../../durum/sayfa'
@@ -24,11 +25,36 @@ const VERI_KAYNAKLARI = [
   { ad: 'Sentinel-2', stil: 'font-semibold tracking-[0.08em]' },
 ] as const
 
-/** Giriş sayfasına özel keskin, sade editoryal üst navigasyon çubuğu. */
+/** Giriş sayfasına özel keskin, sade editoryal üst navigasyon çubuğu; kaydırdıkça liquid glass'a dönüşür. */
 function EditoryalUstBar() {
   const { t } = useTranslation()
   const sayfa = useSayfa((d) => d.sayfa)
   const sayfaSec = useSayfa((d) => d.sayfaSec)
+  const ustRef = useRef<HTMLElement>(null)
+  const [kaydirma, setKaydirma] = useState(0)
+
+  useEffect(() => {
+    const el = ustRef.current
+    if (!el) return
+
+    let kap: HTMLElement | null = el.parentElement
+    while (kap && kap !== document.body) {
+      const oy = getComputedStyle(kap).overflowY
+      if (oy === 'auto' || oy === 'scroll') break
+      kap = kap.parentElement
+    }
+    const hedef: HTMLElement | Window = kap && kap !== document.body ? kap : window
+
+    const guncelle = () => {
+      const y = hedef instanceof Window ? hedef.scrollY : hedef.scrollTop
+      const p = Math.min(1, Math.max(0, y / 140))
+      setKaydirma((onceki) => (Math.abs(onceki - p) < 0.01 ? onceki : p))
+    }
+
+    guncelle()
+    hedef.addEventListener('scroll', guncelle, { passive: true })
+    return () => hedef.removeEventListener('scroll', guncelle)
+  }, [])
 
   const baglantilar = [
     { id: 'giris' as const, etiket: t('sayfa.giris') },
@@ -37,18 +63,45 @@ function EditoryalUstBar() {
     { id: 'canli' as const, etiket: t('sayfa.canliSimulasyon') },
   ]
 
+  const p = kaydirma
+  const camStil = {
+    backgroundImage:
+      p > 0
+        ? `linear-gradient(180deg, rgba(255,255,255,${(0.11 * p).toFixed(3)}) 0%, rgba(18,18,22,${(0.85 - 0.43 * p).toFixed(3)}) 46%, rgba(255,255,255,${(0.04 * p).toFixed(3)}) 100%)`
+        : undefined,
+    backgroundColor: p > 0 ? `rgba(10,10,13,${(0.85 - 0.52 * p).toFixed(3)})` : 'rgba(0,0,0,0.85)',
+    borderBottomColor: `rgba(255,255,255,${(0.07 + 0.14 * p).toFixed(3)})`,
+    backdropFilter: `blur(${(8 + 22 * p).toFixed(1)}px) saturate(${Math.round(100 + 85 * p)}%)`,
+    WebkitBackdropFilter: `blur(${(8 + 22 * p).toFixed(1)}px) saturate(${Math.round(100 + 85 * p)}%)`,
+    boxShadow:
+      p > 0
+        ? `inset 0 1px 0 rgba(255,255,255,${(0.28 * p).toFixed(3)}), inset 0 -1px 0 rgba(255,255,255,${(0.08 * p).toFixed(3)}), 0 12px 36px rgba(0,0,0,${(0.55 * p).toFixed(3)})`
+        : 'none',
+  }
+
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-black/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
+    <header
+      ref={ustRef}
+      style={camStil}
+      className="sticky top-0 z-30 border-b transition-[box-shadow,border-color] duration-200"
+    >
+      {/* Liquid glass üst kırılma parıltısı */}
+      <span
+        aria-hidden
+        style={{ opacity: p }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent_0%,rgba(255,255,255,0.45)_25%,rgba(255,255,255,0.65)_50%,rgba(255,255,255,0.45)_75%,transparent_100%)]"
+      />
+
+      <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-8 md:grid-cols-[1fr_auto_1fr]">
         <button
           type="button"
           onClick={() => sayfaSec('giris')}
-          className="font-baslik shrink-0 text-[17px] font-bold tracking-[0.22em] text-white transition-opacity hover:opacity-80"
+          className="font-baslik shrink-0 justify-self-start text-[17px] font-bold tracking-[0.22em] text-white transition-opacity hover:opacity-80"
         >
           {t('uygulama.logo')}
         </button>
 
-        <nav aria-label={t('ustBar.menu')} className="hidden items-center gap-7 md:flex">
+        <nav aria-label={t('ustBar.menu')} className="hidden items-center justify-self-center gap-7 md:flex">
           {baglantilar.map((oge) => {
             const aktif = sayfa === oge.id
             return (
@@ -68,13 +121,14 @@ function EditoryalUstBar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-self-end gap-3">
           <button
             type="button"
-            onClick={() => sayfaSec('olay')}
-            className="inline-flex items-center gap-2 bg-white px-4 py-2 text-[12px] font-medium tracking-[0.02em] text-black transition-colors hover:bg-white/85 sm:px-5"
+            disabled
+            aria-disabled="true"
+            className="inline-flex cursor-default items-center gap-2 bg-white px-4 py-2 text-[12px] font-medium tracking-[0.02em] text-black sm:px-5"
           >
-            <span>{t('giris.hero.haritayiAc')}</span>
+            <span>{t('ustBar.hakkinda')}</span>
           </button>
         </div>
       </div>
