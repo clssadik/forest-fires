@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 /**
  * Model sayfasının kutu-ok diyagramları. Hepsi aynı dili konuşur: ince beyaz çerçeveli kutular,
- * gri oklar; turuncu yalnızca modelin kendisinde ve yanan karede.
+ * gri oklar; turuncu yalnızca vurgulanan kutuda.
  */
 
 const KUTU = "rgba(255,255,255,0.55)";
@@ -17,7 +17,7 @@ function useSvgKimlik() {
   return `ok-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 }
 
-function OkUcu({ id, renk = OK }: { id: string; renk?: string }) {
+function OkUcu({ id }: { id: string }) {
   return (
     <marker
       id={id}
@@ -28,7 +28,7 @@ function OkUcu({ id, renk = OK }: { id: string; renk?: string }) {
       markerHeight="7"
       orient="auto-start-reverse"
     >
-      <path d="M0,0 L10,5 L0,10 z" fill={renk} />
+      <path d="M0,0 L10,5 L0,10 z" fill={OK} />
     </marker>
   );
 }
@@ -82,76 +82,6 @@ function KutuYazisi({
         </text>
       )}
     </>
-  );
-}
-
-/** 3×3 kare: ortadaki kare yanıyor, rüzgâr yönündeki komşulara geçiş daha güçlü. */
-export function KareIzgaraDiyagrami() {
-  const { t } = useTranslation();
-  const gri = useSvgKimlik();
-  const beyaz = `${gri}b`;
-  const d = "model.kareler.diyagram";
-  const kareler = [0, 1, 2].flatMap((satir) => [0, 1, 2].map((sutun) => ({ satir, sutun })));
-
-  return (
-    <DiyagramKabi etiket={t(`${d}.etiket`)} viewBox="0 0 640 300">
-      <defs>
-        <OkUcu id={gri} />
-        <OkUcu id={beyaz} renk={METIN} />
-      </defs>
-      <g transform="translate(170,30)">
-        {kareler.map(({ satir, sutun }) => {
-          const merkez = satir === 1 && sutun === 1;
-          return (
-            <rect
-              key={`${satir}-${sutun}`}
-              x={sutun * 80}
-              y={satir * 80}
-              width={80}
-              height={80}
-              fill={merkez ? ATES : "none"}
-              stroke={merkez ? ATES : KUTU}
-            />
-          );
-        })}
-      </g>
-      <g stroke={OK} strokeWidth={1.5} markerEnd={`url(#${gri})`}>
-        <line x1={290} y1={118} x2={290} y2={78} />
-        <line x1={290} y1={182} x2={290} y2={222} />
-        <line x1={258} y1={150} x2={218} y2={150} />
-        <line x1={267} y1={127} x2={238} y2={98} />
-        <line x1={267} y1={173} x2={238} y2={202} />
-      </g>
-      <g stroke={METIN} strokeWidth={3} markerEnd={`url(#${beyaz})`}>
-        <line x1={322} y1={150} x2={370} y2={150} />
-        <line x1={313} y1={127} x2={346} y2={94} />
-        <line x1={313} y1={173} x2={346} y2={206} />
-      </g>
-      <text x={290} y={155} textAnchor="middle" fontSize={12} fontWeight={600} fill="#000">
-        {t(`${d}.yaniyor`)}
-      </text>
-
-      <g transform="translate(470,140)">
-        <line x1={0} y1={10} x2={110} y2={10} stroke={METIN} strokeWidth={1.5} markerEnd={`url(#${beyaz})`} />
-        <text x={0} y={0} fontSize={13} fontWeight={500} fill={METIN}>
-          {t(`${d}.ruzgar`)}
-        </text>
-        <text x={0} y={32} fontSize={11} fill={KUCUK}>
-          {t(`${d}.ruzgarAlt1`)}
-        </text>
-        <text x={0} y={47} fontSize={11} fill={KUCUK}>
-          {t(`${d}.ruzgarAlt2`)}
-        </text>
-      </g>
-
-      <text x={150} y={70} textAnchor="end" fontSize={11} fill={KUCUK}>
-        {t(`${d}.komsu`)}
-      </text>
-      <line x1={154} y1={66} x2={168} y2={66} stroke="rgba(255,255,255,0.3)" />
-      <text x={290} y={292} textAnchor="middle" fontSize={11} fill={KUCUK}>
-        {t(`${d}.olcek`)}
-      </text>
-    </DiyagramKabi>
   );
 }
 

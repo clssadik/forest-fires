@@ -329,6 +329,7 @@
     }
   },
   "model": {
+    "gezgin": "Bölümler",
     "hero": {
       "baslikAcik": "Yangın nereye gider,",
       "baslikSoluk": "model bunu nasıl hesaplar?",
@@ -338,19 +339,10 @@
       "baslikAcik": "Haritayı karelere bölen",
       "baslikSoluk": "bir yayılım modeli",
       "p1": "Model, yangın bölgesini kenarı <b>30 metre</b> olan kareler halinde düşünür. Manavgat yangınının bölgesi böyle yaklaşık <b>2,9 milyon kareye</b> karşılık gelir. Her kare ya yanmamıştır, ya yanıyordur, ya da yanıp bitmiştir.",
-      "p2": "Yanan bir kare, ateşi çevresindeki sekiz komşusuna geçirmeye çalışır. Geçişin ne kadar kolay olacağını o anki rüzgâr, arazinin eğimi, karedeki bitki örtüsü ve havadaki nem belirler. Bu basit kural binlerce kez tekrarlandığında yangının bütün şekli ortaya çıkar.",
-      "diyagram": {
-        "etiket": "Yanan kare ateşi komşu karelere geçiriyor, rüzgâr yönündeki geçiş daha güçlü",
-        "yaniyor": "Yanıyor",
-        "komsu": "Komşu kare",
-        "ruzgar": "Rüzgâr",
-        "ruzgarAlt1": "bu yöndeki komşulara",
-        "ruzgarAlt2": "geçiş daha kolay",
-        "olcek": "Her kare 30 metreye 30 metre"
-      }
+      "p2": "Yanan bir kare, ateşi çevresindeki sekiz komşusuna geçirmeye çalışır. Geçişin ne kadar kolay olacağını o anki rüzgâr, arazinin eğimi, karedeki bitki örtüsü ve havadaki nem belirler. Bu basit kural binlerce kez tekrarlandığında yangının bütün şekli ortaya çıkar."
     },
     "amac": {
-      "baslik": "Ne için geliştirildi?",
+      "baslikAcik": "Ne için geliştirildi?",
       "p1": "Bir orman yangını başladığında ilk saatlerdeki en zor soru, ateşin nereye ve ne kadar hızlı ilerleyeceğidir. Hangi köyün tehlikede olduğu, hangi yolun açık kalacağı ve ekiplerin nereye gönderileceği bu sorunun cevabına bağlıdır.",
       "p2": "Model, uydunun yangını ilk gördüğü andan başlayarak yayılımı saat saat hesaplar ve hangi bölgenin <b>ne zaman</b> ve <b>hangi olasılıkla</b> yanabileceğini gösterir. Bir yangının hesabı birkaç saniye sürer. Proje kapsamında 2021 Manavgat gibi geçmiş yangınlarda gerçekte olanla karşılaştırılarak geliştirildi. İleride sanal bir İHA'nın keşif rotasını planlamak için de kullanılacak."
     },

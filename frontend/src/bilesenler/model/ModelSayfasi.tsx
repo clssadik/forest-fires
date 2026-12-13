@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Trans, useTranslation } from "react-i18next";
 import { useSayfa } from "../../durum/sayfa";
@@ -7,7 +7,6 @@ import { EditoryalUstBar } from "../giris/EditoryalUstBar";
 import {
   CalismaAkisDiyagrami,
   DogrulamaDiyagrami,
-  KareIzgaraDiyagrami,
   VeriAkisDiyagrami,
 } from "./ModelDiyagramlari";
 
@@ -29,10 +28,24 @@ const IKINCIL_DUGME =
 /** Metindeki `<b>` vurguları. */
 const VURGU = { b: <strong className="font-medium text-white" /> };
 
-/** İki tonlu başlık: iki parça aynı satırda akar, satır sonunu tarayıcı dengeler. */
+/** Bölümlerin sırası ve başlık anahtarları; sol gezgin ve bölüm kimlikleri buradan gelir. */
+const BOLUMLER = [
+  { sira: "01", anahtar: "kareler" },
+  { sira: "02", anahtar: "amac" },
+  { sira: "03", anahtar: "veriler" },
+  { sira: "04", anahtar: "calisma" },
+  { sira: "05", anahtar: "tekrar" },
+  { sira: "06", anahtar: "ciktilar" },
+  { sira: "07", anahtar: "dogrulama" },
+  { sira: "08", anahtar: "artiEksi" },
+] as const;
+
+const bolumKimligi = (sira: string) => `model-${sira}`;
+
+/** İki tonlu başlık: iki parça aynı satırda akar; bütün başlıklar aynı sabit genişlikte kırılır. */
 function Baslik({ acik, soluk }: { acik: string; soluk?: string }) {
   return (
-    <h2 className="font-baslik text-[26px] leading-[1.15] font-semibold tracking-[-0.02em] text-balance text-white sm:text-[32px]">
+    <h2 className="font-baslik max-w-[520px] text-[26px] text-pretty leading-[1.15] font-semibold tracking-[-0.02em] text-white sm:text-[32px]">
       {acik}
       {soluk && <span className="text-white/35"> {soluk}</span>}
     </h2>
@@ -61,13 +74,81 @@ function MakaleBolumu({ sira, children }: { sira: string; children: ReactNode })
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.1 }}
       transition={{ duration: azalt ? 0 : 0.45, ease: GECIS }}
-      className="border-t border-white/[0.08] py-16 sm:py-20"
+      id={bolumKimligi(sira)}
+      className="scroll-mt-16 border-t border-white/[0.08] py-16 sm:py-20"
     >
       <div className={SUTUN}>
         <p className="font-baslik mb-4 text-[13px] text-white/30">{sira}</p>
         {children}
       </div>
     </motion.section>
+  );
+}
+
+/** Sol kenarda sabit bölüm numaraları: tıklanınca bölüme kayar, okunan bölüm vurgulanır. */
+function BolumGezgini() {
+  const { t } = useTranslation();
+  const azalt = useReducedMotion();
+  const [aktif, setAktif] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Ekranın ortasındaki ince şeridi kesen bölüm "okunan" bölümdür.
+    const gozlemci = new IntersectionObserver(
+      (girdiler) => {
+        for (const girdi of girdiler) {
+          if (girdi.isIntersecting) setAktif(girdi.target.id);
+        }
+      },
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    for (const { sira } of BOLUMLER) {
+      const oge = document.getElementById(bolumKimligi(sira));
+      if (oge) gozlemci.observe(oge);
+    }
+    return () => gozlemci.disconnect();
+  }, []);
+
+  return (
+    <nav
+      aria-label={t("model.gezgin")}
+      className="fixed top-1/2 left-6 z-20 hidden -translate-y-1/2 flex-col lg:flex 2xl:left-12"
+    >
+      {BOLUMLER.map(({ sira, anahtar }) => {
+        const kimlik = bolumKimligi(sira);
+        const secili = aktif === kimlik;
+        const soluk = t(`model.${anahtar}.baslikSoluk`, { defaultValue: "" });
+        const baslik = `${t(`model.${anahtar}.baslikAcik`)} ${soluk}`.trim();
+        return (
+          <button
+            key={sira}
+            type="button"
+            title={baslik}
+            aria-label={baslik}
+            aria-current={secili ? "true" : undefined}
+            onClick={() =>
+              document
+                .getElementById(kimlik)
+                ?.scrollIntoView({ behavior: azalt ? "auto" : "smooth", block: "start" })
+            }
+            className="group font-baslik flex items-center gap-3 py-1.5 text-[13px]"
+          >
+            <span
+              aria-hidden
+              className={`h-px transition-all duration-300 ${
+                secili ? "w-8 bg-white" : "w-4 bg-white/25 group-hover:w-6 group-hover:bg-white/60"
+              }`}
+            />
+            <span
+              className={`transition-colors ${
+                secili ? "font-semibold text-white" : "text-white/35 group-hover:text-white/75"
+              }`}
+            >
+              {sira}
+            </span>
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -96,6 +177,7 @@ export function ModelSayfasi() {
   return (
     <div className="flex flex-col bg-black text-white">
       <EditoryalUstBar />
+      <BolumGezgini />
 
       <motion.header
         initial={azalt ? false : { opacity: 0, y: 16 }}
@@ -103,7 +185,7 @@ export function ModelSayfasi() {
         transition={{ duration: azalt ? 0 : 0.5, ease: GECIS }}
         className={`${SUTUN} pt-20 pb-16 sm:pt-28 sm:pb-20`}
       >
-        <h1 className="font-baslik text-[36px] leading-[1.08] font-semibold tracking-[-0.02em] text-balance sm:text-[48px]">
+        <h1 className="font-baslik max-w-[600px] text-[36px] text-pretty leading-[1.08] font-semibold tracking-[-0.02em] sm:text-[48px]">
           {t("model.hero.baslikAcik")}
           <span className="text-white/35"> {t("model.hero.baslikSoluk")}</span>
         </h1>
@@ -116,11 +198,10 @@ export function ModelSayfasi() {
         <Baslik acik={t("model.kareler.baslikAcik")} soluk={t("model.kareler.baslikSoluk")} />
         <Metin anahtar="model.kareler.p1" />
         <Metin anahtar="model.kareler.p2" />
-        <KareIzgaraDiyagrami />
       </MakaleBolumu>
 
       <MakaleBolumu sira="02">
-        <Baslik acik={t("model.amac.baslik")} />
+        <Baslik acik={t("model.amac.baslikAcik")} />
         <Metin anahtar="model.amac.p1" />
         <Metin anahtar="model.amac.p2" />
       </MakaleBolumu>
