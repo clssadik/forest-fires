@@ -42,10 +42,10 @@ const BOLUMLER = [
 
 const bolumKimligi = (sira: string) => `model-${sira}`;
 
-/** İki tonlu başlık: iki parça aynı satırda akar; bütün başlıklar aynı sabit genişlikte kırılır. */
+/** İki tonlu başlık: iki parça aynı satırda akar; genişliği metin sütunuyla aynıdır, satırlar doğal kırılır. */
 function Baslik({ acik, soluk }: { acik: string; soluk?: string }) {
   return (
-    <h2 className="font-baslik max-w-[520px] text-[26px] text-pretty leading-[1.15] font-semibold tracking-[-0.02em] text-white sm:text-[32px]">
+    <h2 className="font-baslik text-[26px] leading-[1.15] font-semibold tracking-[-0.02em] text-white sm:text-[32px]">
       {acik}
       {soluk && <span className="text-white/35"> {soluk}</span>}
     </h2>
@@ -185,7 +185,7 @@ export function ModelSayfasi() {
         transition={{ duration: azalt ? 0 : 0.5, ease: GECIS }}
         className={`${SUTUN} pt-20 pb-16 sm:pt-28 sm:pb-20`}
       >
-        <h1 className="font-baslik max-w-[600px] text-[36px] text-pretty leading-[1.08] font-semibold tracking-[-0.02em] sm:text-[48px]">
+        <h1 className="font-baslik text-[36px] leading-[1.08] font-semibold tracking-[-0.02em] sm:text-[48px]">
           {t("model.hero.baslikAcik")}
           <span className="text-white/35"> {t("model.hero.baslikSoluk")}</span>
         </h1>
