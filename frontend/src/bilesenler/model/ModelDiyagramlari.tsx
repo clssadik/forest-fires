@@ -1,226 +1,350 @@
-import { useId } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useId, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 /**
- * Model sayfasının iki sade SVG diyagramı. Keskin köşeler, ok ucu yok, matematik simgesi yok:
- * saf siyah zemin, beyaz opaklık katmanları ve yalnızca vurgu için ateş rengi (#ec5a3a).
+ * Model sayfasının kutu-ok diyagramları. Hepsi aynı dili konuşur: ince beyaz çerçeveli kutular,
+ * gri oklar; turuncu yalnızca modelin kendisinde ve yanan karede.
  */
 
-const ATES = '#ec5a3a'
-const YAZI = 'Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+const KUTU = "rgba(255,255,255,0.55)";
+const OK = "var(--color-silik)";
+const ATES = "var(--color-ates)";
+const METIN = "var(--color-metin)";
+const KUCUK = "rgba(255,255,255,0.5)";
 
-/** useId çıktısını SVG `url(#…)` içinde güvenle kullanılabilir hâle getirir. */
-function svgKimligi(ham: string, ek: string) {
-  return `${ham.replace(/[^a-zA-Z0-9_-]/g, '')}-${ek}`
+/** SVG `url(#…)` içinde güvenle kullanılabilen benzersiz kimlik. */
+function useSvgKimlik() {
+  return `ok-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 }
 
-/* ------------------------------------------------------------------------------------------ */
-/* 1. Yayılımı yönlendiren etkenler                                                             */
-/* ------------------------------------------------------------------------------------------ */
-
-const HUCRE = 22
-const SUTUN = 22
-const SATIR = 14
-const GENISLIK = SUTUN * HUCRE
-const YUKSEKLIK = SATIR * HUCRE
-
-/** Başlangıç karesi ve engel şeridi (satır indeksleri). */
-const BAS_SUTUN = 7
-const BAS_SATIR = 7
-const ENGEL_UST = 9
-const ENGEL_ALT = 11
-
-/**
- * Rüzgâr ve yokuş yüzünden sağa ve hafif yukarı uzayan yanık izi. Her kare için 0..1 arası
- * yoğunluk; engel şeridinin altına geçmez. Sabit, deterministik bir şekil.
- */
-const YANIK_KARELERI: readonly (readonly [number, number, number])[] = (() => {
-  const aci = -0.3
-  const cos = Math.cos(aci)
-  const sin = Math.sin(aci)
-  const kareler: [number, number, number][] = []
-  for (let s = 0; s < ENGEL_UST; s++) {
-    for (let k = 0; k < SUTUN; k++) {
-      const dx = k - BAS_SUTUN
-      const dy = s - BAS_SATIR
-      const boyuna = dx * cos + dy * sin
-      const enine = -dx * sin + dy * cos
-      const yariBoy = boyuna > 0 ? 8.5 : 2.4
-      const uzaklik = Math.hypot(boyuna / yariBoy, enine / 3.2)
-      if (uzaklik < 1) kareler.push([s, k, Math.pow(1 - uzaklik, 1.1)])
-    }
-  }
-  return kareler
-})()
-
-export function YayilimEtkenDiyagrami() {
-  const { t } = useTranslation()
-  const kimlik = useId()
-  const parilti = svgKimligi(kimlik, 'parilti')
-  const tarama = svgKimligi(kimlik, 'tarama')
-  const isik = svgKimligi(kimlik, 'isik')
-
-  const basX = BAS_SUTUN * HUCRE
-  const basY = BAS_SATIR * HUCRE
-  const engelY = ENGEL_UST * HUCRE
-  const engelH = (ENGEL_ALT - ENGEL_UST) * HUCRE
-
-  const izgara = []
-  for (let k = 1; k < SUTUN; k++) {
-    izgara.push(<line key={`k${k}`} x1={k * HUCRE + 0.5} y1={0} x2={k * HUCRE + 0.5} y2={YUKSEKLIK} />)
-  }
-  for (let s = 1; s < SATIR; s++) {
-    izgara.push(<line key={`s${s}`} x1={0} y1={s * HUCRE + 0.5} x2={GENISLIK} y2={s * HUCRE + 0.5} />)
-  }
-
-  const etiket = {
-    fill: '#fff',
-    fillOpacity: 0.72,
-    fontFamily: YAZI,
-    fontSize: 14,
-    fontWeight: 500,
-  } as const
-
+function OkUcu({ id, renk = OK }: { id: string; renk?: string }) {
   return (
-    <svg
-      viewBox={`0 0 ${GENISLIK} ${YUKSEKLIK}`}
-      className="block h-auto w-full"
-      role="img"
-      aria-label={t('model.etkenler.baslikAcik')}
+    <marker
+      id={id}
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto-start-reverse"
     >
-      <defs>
-        <filter id={parilti} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="6" />
-        </filter>
-        <radialGradient id={isik}>
-          <stop offset="0%" stopColor={ATES} stopOpacity={0.45} />
-          <stop offset="100%" stopColor={ATES} stopOpacity={0} />
-        </radialGradient>
-        <pattern id={tarama} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="8" stroke="#fff" strokeOpacity={0.22} strokeWidth={1.5} />
-        </pattern>
-      </defs>
-
-      {/* 30 m kare ızgara */}
-      <g stroke="#fff" strokeOpacity={0.05} shapeRendering="crispEdges">
-        {izgara}
-      </g>
-
-      {/* Sağ üstte tepe eş yükselti çizgileri */}
-      <g fill="none" stroke="#fff" strokeOpacity={0.14}>
-        {[0, 1, 2, 3].map((i) => (
-          <ellipse key={i} cx={392} cy={88} rx={28 + i * 26} ry={16 + i * 15} />
-        ))}
-      </g>
-
-      {/* Rüzgâr akım çizgileri */}
-      <g stroke="#fff" strokeOpacity={0.35} strokeLinecap="square">
-        <line x1={22} y1={44.5} x2={176} y2={44.5} />
-        <line x1={44} y1={58.5} x2={220} y2={58.5} />
-        <line x1={22} y1={72.5} x2={154} y2={72.5} />
-      </g>
-
-      {/* Yanık izi: yumuşak parıltı + kareler */}
-      <circle cx={basX + HUCRE / 2} cy={basY + HUCRE / 2} r={110} fill={`url(#${isik})`} />
-      <g filter={`url(#${parilti})`}>
-        {YANIK_KARELERI.map(([s, k, o]) => (
-          <rect key={`p${s}-${k}`} x={k * HUCRE} y={s * HUCRE} width={HUCRE} height={HUCRE} fill={ATES} fillOpacity={o * 0.5} />
-        ))}
-      </g>
-      {/* Su ve kaya engeli */}
-      <rect x={0} y={engelY} width={GENISLIK} height={engelH} fill="#fff" fillOpacity={0.025} />
-      <rect x={0} y={engelY} width={GENISLIK} height={engelH} fill={`url(#${tarama})`} />
-      <g stroke="#fff" strokeOpacity={0.3} shapeRendering="crispEdges">
-        <line x1={0} y1={engelY + 0.5} x2={GENISLIK} y2={engelY + 0.5} />
-        <line x1={0} y1={engelY + engelH - 0.5} x2={GENISLIK} y2={engelY + engelH - 0.5} />
-      </g>
-
-      {YANIK_KARELERI.map(([s, k, o]) => (
-        <rect
-          key={`k${s}-${k}`}
-          x={k * HUCRE + 1}
-          y={s * HUCRE + 1}
-          width={HUCRE - 2}
-          height={HUCRE - 2}
-          fill={ATES}
-          fillOpacity={0.12 + o * 0.78}
-        />
-      ))}
-      <rect x={basX + 1} y={basY + 1} width={HUCRE - 2} height={HUCRE - 2} fill="#fff" />
-
-      {/* Etiketler */}
-      <text x={22} y={30} {...etiket}>
-        {t('model.etkenler.diyagram.ruzgar')}
-      </text>
-      <text x={GENISLIK - 22} y={24} textAnchor="end" {...etiket}>
-        {t('model.etkenler.diyagram.yokus')}
-      </text>
-      <line x1={basX - 54} y1={basY + HUCRE / 2 + 0.5} x2={basX} y2={basY + HUCRE / 2 + 0.5} stroke="#fff" strokeOpacity={0.6} />
-      <text x={basX - 60} y={basY + HUCRE / 2 + 4.5} textAnchor="end" {...etiket} fillOpacity={0.9}>
-        {t('model.etkenler.diyagram.baslangic')}
-      </text>
-      <text x={GENISLIK - 22} y={engelY + engelH + 32} textAnchor="end" {...etiket}>
-        {t('model.etkenler.diyagram.engel')}
-      </text>
-    </svg>
-  )
+      <path d="M0,0 L10,5 L0,10 z" fill={renk} />
+    </marker>
+  );
 }
 
-/* ------------------------------------------------------------------------------------------ */
-/* 2. Olasılık bantları                                                                         */
-/* ------------------------------------------------------------------------------------------ */
+/** Diyagram çerçevesi; dar ekranda diyagram küçülüp okunmaz hale gelmesin diye yatay kayar. */
+function DiyagramKabi({
+  etiket,
+  viewBox,
+  children,
+}: {
+  etiket: string;
+  viewBox: string;
+  children: ReactNode;
+}) {
+  return (
+    <figure className="my-9 overflow-x-auto border border-white/[0.08] px-5 py-7">
+      <svg
+        viewBox={viewBox}
+        role="img"
+        aria-label={etiket}
+        className="block h-auto w-full min-w-[540px] font-sans"
+      >
+        {children}
+      </svg>
+    </figure>
+  );
+}
 
-const BANT_ETIKETLERI = [
-  { metin: '%10–%40', y: 104, dugumX: 356, renk: '#fff' },
-  { metin: '%40–%80', y: 152, dugumX: 300, renk: '#fff' },
-  { metin: '%80+', y: 200, dugumX: 230, renk: ATES },
-] as const
+/** Kutu içinde ad (beyaz) ve alt satır (soluk). */
+function KutuYazisi({
+  x,
+  y,
+  ad,
+  alt,
+  adRengi = METIN,
+}: {
+  x: number;
+  y: number;
+  ad: string;
+  alt?: string;
+  adRengi?: string;
+}) {
+  return (
+    <>
+      <text x={x} y={y} fontSize={13.5} fontWeight={500} fill={adRengi}>
+        {ad}
+      </text>
+      {alt && (
+        <text x={x} y={y + 19} fontSize={11} fill={KUCUK}>
+          {alt}
+        </text>
+      )}
+    </>
+  );
+}
 
-export function OlasilikBantDiyagrami() {
-  const { t } = useTranslation()
-  const kimlik = useId()
-  const parilti = svgKimligi(kimlik, 'parilti')
-  const etiketX = 436
+/** 3×3 kare: ortadaki kare yanıyor, rüzgâr yönündeki komşulara geçiş daha güçlü. */
+export function KareIzgaraDiyagrami() {
+  const { t } = useTranslation();
+  const gri = useSvgKimlik();
+  const beyaz = `${gri}b`;
+  const d = "model.kareler.diyagram";
+  const kareler = [0, 1, 2].flatMap((satir) => [0, 1, 2].map((sutun) => ({ satir, sutun })));
 
   return (
-    <svg viewBox="0 0 540 360" className="block h-auto w-full" role="img" aria-label={t('model.olasilik.baslikSoluk')}>
+    <DiyagramKabi etiket={t(`${d}.etiket`)} viewBox="0 0 640 300">
       <defs>
-        <filter id={parilti} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="14" />
-        </filter>
+        <OkUcu id={gri} />
+        <OkUcu id={beyaz} renk={METIN} />
+      </defs>
+      <g transform="translate(170,30)">
+        {kareler.map(({ satir, sutun }) => {
+          const merkez = satir === 1 && sutun === 1;
+          return (
+            <rect
+              key={`${satir}-${sutun}`}
+              x={sutun * 80}
+              y={satir * 80}
+              width={80}
+              height={80}
+              fill={merkez ? ATES : "none"}
+              stroke={merkez ? ATES : KUTU}
+            />
+          );
+        })}
+      </g>
+      <g stroke={OK} strokeWidth={1.5} markerEnd={`url(#${gri})`}>
+        <line x1={290} y1={118} x2={290} y2={78} />
+        <line x1={290} y1={182} x2={290} y2={222} />
+        <line x1={258} y1={150} x2={218} y2={150} />
+        <line x1={267} y1={127} x2={238} y2={98} />
+        <line x1={267} y1={173} x2={238} y2={202} />
+      </g>
+      <g stroke={METIN} strokeWidth={3} markerEnd={`url(#${beyaz})`}>
+        <line x1={322} y1={150} x2={370} y2={150} />
+        <line x1={313} y1={127} x2={346} y2={94} />
+        <line x1={313} y1={173} x2={346} y2={206} />
+      </g>
+      <text x={290} y={155} textAnchor="middle" fontSize={12} fontWeight={600} fill="#000">
+        {t(`${d}.yaniyor`)}
+      </text>
+
+      <g transform="translate(470,140)">
+        <line x1={0} y1={10} x2={110} y2={10} stroke={METIN} strokeWidth={1.5} markerEnd={`url(#${beyaz})`} />
+        <text x={0} y={0} fontSize={13} fontWeight={500} fill={METIN}>
+          {t(`${d}.ruzgar`)}
+        </text>
+        <text x={0} y={32} fontSize={11} fill={KUCUK}>
+          {t(`${d}.ruzgarAlt1`)}
+        </text>
+        <text x={0} y={47} fontSize={11} fill={KUCUK}>
+          {t(`${d}.ruzgarAlt2`)}
+        </text>
+      </g>
+
+      <text x={150} y={70} textAnchor="end" fontSize={11} fill={KUCUK}>
+        {t(`${d}.komsu`)}
+      </text>
+      <line x1={154} y1={66} x2={168} y2={66} stroke="rgba(255,255,255,0.3)" />
+      <text x={290} y={292} textAnchor="middle" fontSize={11} fill={KUCUK}>
+        {t(`${d}.olcek`)}
+      </text>
+    </DiyagramKabi>
+  );
+}
+
+const KAYNAKLAR = ["firms", "hava", "dem", "ortu", "yanik"] as const;
+const CIKTILAR = ["olasilik", "varis", "guven"] as const;
+
+/** Beş veri kaynağı modelde birleşir, model üç sonuç üretir. */
+export function VeriAkisDiyagrami() {
+  const { t } = useTranslation();
+  const ok = useSvgKimlik();
+  const d = "model.veriler.diyagram";
+
+  // Kaynak kutularının sağ kenar ortası ve modele giriş noktaları
+  const girisler = [166, 176, 186, 196, 206];
+  const cikislar = [
+    "M390 170 C 420 170, 420 98, 448 98",
+    "M390 186 L 448 190",
+    "M390 202 C 420 202, 420 282, 448 282",
+  ];
+
+  return (
+    <DiyagramKabi etiket={t(`${d}.etiket`)} viewBox="0 0 640 364">
+      <defs>
+        <OkUcu id={ok} />
       </defs>
 
-      {/* Dış bant: düşük olasılık */}
-      <ellipse cx={222} cy={186} rx={192} ry={128} fill="#fff" fillOpacity={0.025} stroke="#fff" strokeOpacity={0.45} strokeDasharray="5 6" />
+      {KAYNAKLAR.map((anahtar, i) => {
+        const y = 10 + i * 72;
+        return (
+          <g key={anahtar}>
+            <rect x={0} y={y} width={210} height={56} fill="none" stroke={KUTU} />
+            <KutuYazisi
+              x={14}
+              y={y + 24}
+              ad={t(`${d}.kaynaklar.${anahtar}.ad`)}
+              alt={t(`${d}.kaynaklar.${anahtar}.alt`)}
+            />
+          </g>
+        );
+      })}
 
-      {/* Orta bant */}
-      <ellipse cx={206} cy={188} rx={136} ry={86} fill={ATES} fillOpacity={0.3} />
+      <rect x={270} y={138} width={120} height={96} fill="none" stroke={ATES} strokeWidth={1.5} />
+      <text
+        x={330}
+        y={182}
+        textAnchor="middle"
+        fontSize={17}
+        fontWeight={600}
+        fill={ATES}
+        className="font-baslik"
+      >
+        {t(`${d}.model`)}
+      </text>
+      <text x={330} y={202} textAnchor="middle" fontSize={11} fill={KUCUK}>
+        {t(`${d}.modelAlt`)}
+      </text>
 
-      {/* Çekirdek: yüksek olasılık */}
-      <ellipse cx={186} cy={190} rx={82} ry={50} fill={ATES} fillOpacity={0.6} filter={`url(#${parilti})`} />
-      <ellipse cx={186} cy={190} rx={80} ry={48} fill={ATES} fillOpacity={0.9} />
+      {CIKTILAR.map((anahtar, i) => {
+        const y = 70 + i * 92;
+        return (
+          <g key={anahtar}>
+            <rect x={450} y={y} width={190} height={56} fill="none" stroke={KUTU} />
+            <KutuYazisi
+              x={464}
+              y={y + 24}
+              ad={t(`${d}.ciktilar.${anahtar}.ad`)}
+              alt={t(`${d}.ciktilar.${anahtar}.alt`)}
+            />
+          </g>
+        );
+      })}
 
-      {/* Tutuşma noktası */}
-      <rect x={128} y={186} width={8} height={8} fill="#fff" />
+      <g stroke={OK} strokeWidth={1.5} fill="none" markerEnd={`url(#${ok})`}>
+        {girisler.map((hedefY, i) => {
+          const kaynakY = 38 + i * 72;
+          return (
+            <path
+              key={hedefY}
+              d={`M210 ${kaynakY} C 245 ${kaynakY}, 240 ${hedefY}, 268 ${hedefY}`}
+            />
+          );
+        })}
+        {cikislar.map((yol) => (
+          <path key={yol} d={yol} />
+        ))}
+      </g>
+    </DiyagramKabi>
+  );
+}
 
-      {/* Açıklama çizgileri */}
-      {BANT_ETIKETLERI.map(({ metin, y, dugumX, renk }) => (
-        <g key={metin}>
-          <line x1={dugumX} y1={y + 0.5} x2={etiketX - 10} y2={y + 0.5} stroke="#fff" strokeOpacity={0.5} />
-          <rect x={dugumX - 2.5} y={y - 2} width={5} height={5} fill="#fff" />
-          <text
-            x={etiketX}
-            y={y + 5}
-            fill={renk}
-            fontFamily={YAZI}
-            fontSize={15}
-            fontWeight={600}
-            style={{ fontVariantNumeric: 'tabular-nums' }}
-          >
-            {metin}
-          </text>
-        </g>
+const ADIMLAR = ["baslangic", "gecis", "tutusma", "sonuc"] as const;
+const ETKENLER = ["ruzgar", "egim", "yakit", "nem"] as const;
+
+/** Hesaplama adımları; etkenler 2. adımı besler, 3. adımdan 2. adıma geri dönülür. */
+export function CalismaAkisDiyagrami() {
+  const { t } = useTranslation();
+  const ok = useSvgKimlik();
+  const d = "model.calisma.diyagram";
+
+  return (
+    <DiyagramKabi etiket={t(`${d}.etiket`)} viewBox="0 0 640 384">
+      <defs>
+        <OkUcu id={ok} />
+      </defs>
+
+      {ADIMLAR.map((anahtar, i) => {
+        const y = i * 108;
+        const vurgu = anahtar === "gecis";
+        return (
+          <g key={anahtar}>
+            <rect
+              x={0}
+              y={y}
+              width={320}
+              height={58}
+              fill="none"
+              stroke={vurgu ? ATES : KUTU}
+              strokeWidth={vurgu ? 1.5 : 1}
+            />
+            <KutuYazisi
+              x={16}
+              y={y + 25}
+              ad={t(`${d}.adimlar.${anahtar}.ad`)}
+              alt={t(`${d}.adimlar.${anahtar}.alt`)}
+            />
+          </g>
+        );
+      })}
+
+      <rect x={440} y={76} width={200} height={122} fill="none" stroke={KUTU} />
+      <text x={456} y={100} fontSize={13.5} fontWeight={500} fill={METIN}>
+        {t(`${d}.etkenler`)}
+      </text>
+      {ETKENLER.map((anahtar, i) => (
+        <text key={anahtar} x={456} y={126 + i * 21} fontSize={13} fill="rgba(255,255,255,0.75)">
+          {t(`model.calisma.etkenler.${anahtar}.ad`)}
+        </text>
       ))}
-    </svg>
-  )
+
+      <g stroke={OK} strokeWidth={1.5} fill="none" markerEnd={`url(#${ok})`}>
+        <line x1={160} y1={58} x2={160} y2={105} />
+        <line x1={160} y1={166} x2={160} y2={213} />
+        <line x1={160} y1={274} x2={160} y2={321} />
+        <line x1={438} y1={137} x2={323} y2={137} />
+        <path d="M320 245 C 390 245, 390 152, 323 152" />
+      </g>
+      <text x={372} y={236} fontSize={11} fill={KUCUK}>
+        {t(`${d}.tekrar`)}
+      </text>
+    </DiyagramKabi>
+  );
+}
+
+/** Model tahmini ile uydunun ölçtüğü yanık alan karşılaştırılır, tek bir uyum puanı çıkar. */
+export function DogrulamaDiyagrami() {
+  const { t } = useTranslation();
+  const ok = useSvgKimlik();
+  const d = "model.dogrulama.diyagram";
+
+  return (
+    <DiyagramKabi etiket={t(`${d}.etiket`)} viewBox="0 0 640 232">
+      <defs>
+        <OkUcu id={ok} />
+      </defs>
+
+      <rect x={0} y={0} width={250} height={62} fill="none" stroke={KUTU} />
+      <KutuYazisi x={16} y={26} ad={t(`${d}.model.ad`)} alt={t(`${d}.model.alt`)} />
+
+      <rect x={0} y={170} width={250} height={62} fill="none" stroke={KUTU} />
+      <KutuYazisi x={16} y={196} ad={t(`${d}.uydu.ad`)} alt={t(`${d}.uydu.alt`)} />
+
+      <rect x={300} y={85} width={150} height={62} fill="none" stroke={KUTU} />
+      <KutuYazisi
+        x={316}
+        y={111}
+        ad={t(`${d}.karsilastirma.ad`)}
+        alt={t(`${d}.karsilastirma.alt`)}
+      />
+
+      <rect x={500} y={85} width={140} height={62} fill="none" stroke={ATES} strokeWidth={1.5} />
+      <KutuYazisi
+        x={516}
+        y={111}
+        ad={t(`${d}.puan.ad`)}
+        alt={t(`${d}.puan.alt`)}
+        adRengi={ATES}
+      />
+
+      <g stroke={OK} strokeWidth={1.5} fill="none" markerEnd={`url(#${ok})`}>
+        <path d="M250 31 C 280 31, 275 105, 298 108" />
+        <path d="M250 201 C 280 201, 275 127, 298 124" />
+        <line x1={450} y1={116} x2={498} y2={116} />
+      </g>
+    </DiyagramKabi>
+  );
 }

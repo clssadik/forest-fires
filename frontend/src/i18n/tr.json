@@ -330,99 +330,228 @@
   },
   "model": {
     "hero": {
-      "baslikAcik": "Yangının nasıl yayıldığını",
-      "baslikSoluk": "adım adım tahmin ediyoruz.",
-      "aciklama": "Araziyi 30 metrelik karelere bölüyor; her kareye gerçek yükseklik, bitki örtüsü ve saatlik hava verilerini yüklüyoruz. Ardından alevin komşu karelere hangi yönde ve ne zaman ulaşacağını adım adım hesaplıyoruz.",
-      "ozet": {
-        "kare": {
-          "deger": "30 m",
-          "etiket": "Arazi kare boyutu"
+      "baslikAcik": "Yangın nereye gider,",
+      "baslikSoluk": "model bunu nasıl hesaplar?",
+      "aciklama": "Bu sitedeki bütün yayılım haritaları aynı modelden çıkıyor. Bu sayfa modelin ne yaptığını, hangi verilerle çalıştığını ve sonuçlarının gerçekle ne kadar örtüştüğünü baştan sona anlatıyor."
+    },
+    "kareler": {
+      "baslikAcik": "Haritayı karelere bölen",
+      "baslikSoluk": "bir yayılım modeli",
+      "p1": "Model, yangın bölgesini kenarı <b>30 metre</b> olan kareler halinde düşünür. Manavgat yangınının bölgesi böyle yaklaşık <b>2,9 milyon kareye</b> karşılık gelir. Her kare ya yanmamıştır, ya yanıyordur, ya da yanıp bitmiştir.",
+      "p2": "Yanan bir kare, ateşi çevresindeki sekiz komşusuna geçirmeye çalışır. Geçişin ne kadar kolay olacağını o anki rüzgâr, arazinin eğimi, karedeki bitki örtüsü ve havadaki nem belirler. Bu basit kural binlerce kez tekrarlandığında yangının bütün şekli ortaya çıkar.",
+      "diyagram": {
+        "etiket": "Yanan kare ateşi komşu karelere geçiriyor, rüzgâr yönündeki geçiş daha güçlü",
+        "yaniyor": "Yanıyor",
+        "komsu": "Komşu kare",
+        "ruzgar": "Rüzgâr",
+        "ruzgarAlt1": "bu yöndeki komşulara",
+        "ruzgarAlt2": "geçiş daha kolay",
+        "olcek": "Her kare 30 metreye 30 metre"
+      }
+    },
+    "amac": {
+      "baslik": "Ne için geliştirildi?",
+      "p1": "Bir orman yangını başladığında ilk saatlerdeki en zor soru, ateşin nereye ve ne kadar hızlı ilerleyeceğidir. Hangi köyün tehlikede olduğu, hangi yolun açık kalacağı ve ekiplerin nereye gönderileceği bu sorunun cevabına bağlıdır.",
+      "p2": "Model, uydunun yangını ilk gördüğü andan başlayarak yayılımı saat saat hesaplar ve hangi bölgenin <b>ne zaman</b> ve <b>hangi olasılıkla</b> yanabileceğini gösterir. Bir yangının hesabı birkaç saniye sürer. Proje kapsamında 2021 Manavgat gibi geçmiş yangınlarda gerçekte olanla karşılaştırılarak geliştirildi. İleride sanal bir İHA'nın keşif rotasını planlamak için de kullanılacak."
+    },
+    "veriler": {
+      "baslikAcik": "Beş veri kaynağı,",
+      "baslikSoluk": "tek bir harita",
+      "p1": "Model kendi başına bir şey bilmez, her şeyi gerçek ölçümlerden alır. Kullanılan verilerin hepsi ücretsiz ve herkese açıktır. Her biri aynı 30 metrelik karelere yerleştirilir, böylece her karenin yüksekliği, eğimi, bitki örtüsü ve o saatteki havası bilinir.",
+      "p2": "Uydu tespiti yangının <b>nerede ve ne zaman</b> başladığını, hava verisi <b>rüzgârı ve nemi</b>, yükseklik verisi <b>yokuşları</b>, bitki örtüsü haritası <b>neyin yanabileceğini</b> söyler. Eski yanık izleri, yakın geçmişte yanmış ve yakıtı azalmış alanları gösterir.",
+      "diyagram": {
+        "etiket": "Beş veri kaynağı modele giriyor, model üç sonuç üretiyor",
+        "model": "Model",
+        "modelAlt": "20 kez çalışır",
+        "kaynaklar": {
+          "firms": {
+            "ad": "Uydu yangın tespiti",
+            "alt": "NASA FIRMS"
+          },
+          "hava": {
+            "ad": "Saatlik hava",
+            "alt": "ERA5, rüzgâr ve nem"
+          },
+          "dem": {
+            "ad": "Yükseklik ve eğim",
+            "alt": "Copernicus DEM"
+          },
+          "ortu": {
+            "ad": "Bitki örtüsü",
+            "alt": "ESA WorldCover"
+          },
+          "yanik": {
+            "ad": "Eski yanık izleri",
+            "alt": "Sentinel-2"
+          }
         },
-        "senaryo": {
-          "deger": "20 senaryo",
-          "etiket": "Olasılık hesabı"
-        },
-        "yangin": {
-          "deger": "10 yangın",
-          "etiket": "Uydu karşılaştırması"
+        "ciktilar": {
+          "olasilik": {
+            "ad": "Yayılım olasılığı",
+            "alt": "her kare için yüzde"
+          },
+          "varis": {
+            "ad": "Varış zamanı",
+            "alt": "ateşin kaçıncı saatte geldiği"
+          },
+          "guven": {
+            "ad": "Güven",
+            "alt": "tahminin ne kadar kesin olduğu"
+          }
         }
       }
     },
-    "etkenler": {
-      "baslikAcik": "Yangının yönünü ve hızını",
-      "baslikSoluk": "dört temel etken belirler.",
-      "aciklama": "Alev her yöne aynı hızla ilerlemez. Rüzgâr, arazinin eğimi, yerdeki bitki örtüsü ve havanın kuruluğu yangının rotasını sürekli değiştirir.",
+    "calisma": {
+      "baslikAcik": "Rüzgâr, eğim, yakıt ve nem",
+      "baslikSoluk": "yangının hızını belirler",
+      "p1": "Hesap, uydunun yangını ilk gördüğü kareden başlar. Model zamanı küçük adımlarla ilerletir. Her adımda yanan karelerin komşularına ateşi geçirme şansını hesaplar, tutuşan karenin saatini not eder ve yanan kare kalmayana kadar devam eder.",
       "diyagram": {
-        "baslangic": "Başlangıç",
-        "ruzgar": "Rüzgâr yönü",
-        "yokus": "Yokuş yukarı",
-        "engel": "Su / kaya engeli"
+        "etiket": "Hesaplama adımları ve onları etkileyen dört etken",
+        "adimlar": {
+          "baslangic": {
+            "ad": "1. Başlangıç",
+            "alt": "uydunun ilk gördüğü kare"
+          },
+          "gecis": {
+            "ad": "2. Komşuya geçiş şansı hesaplanır",
+            "alt": "yanan her karenin sekiz komşusu için"
+          },
+          "tutusma": {
+            "ad": "3. Kare tutuşur, saati kaydedilir",
+            "alt": "tutuşan kare de komşularını yakmaya başlar"
+          },
+          "sonuc": {
+            "ad": "4. Sonuç: her karenin varış saati",
+            "alt": "yanan kare kalmayınca hesap biter"
+          }
+        },
+        "etkenler": "Etkenler",
+        "tekrar": "tekrar"
       },
-      "maddeler": {
+      "etkenler": {
         "ruzgar": {
-          "sira": "01",
-          "baslik": "Rüzgâr",
-          "aciklama": "Alevi estiği yöne doğru hızla iter, ters yöndeki ilerlemeyi ise ciddi biçimde yavaşlatır."
+          "ad": "Rüzgâr",
+          "aciklama": "Ateşi önüne katar. Rüzgârın estiği yöndeki komşulara geçiş, ters yöndekilere göre çok daha hızlıdır. Rüzgâr saniyede 4 metreyi geçince yanan ağaçlardan kıvılcım sıçrayabilir ve ateş 1 kilometreye kadar ileriye atlayabilir."
         },
         "egim": {
-          "sira": "02",
-          "baslik": "Arazi eğimi",
-          "aciklama": "Yangın yokuş yukarı tırmanırken üstteki dalları önceden ısıtır ve düz araziye göre hızla yayılır."
+          "ad": "Eğim",
+          "aciklama": "Ateş yokuş yukarı daha hızlı tırmanır, yokuş aşağı yavaşlar. Alev, üstündeki yamacı önceden ısıtır."
         },
-        "ortu": {
-          "sira": "03",
-          "baslik": "Bitki örtüsü ve engeller",
-          "aciklama": "Çam ormanı ve kuru otlar hızla yanarken su, çıplak kaya ve geniş yollar alevi durdurur."
+        "yakit": {
+          "ad": "Yakıt",
+          "aciklama": "Her bitki örtüsü aynı kolaylıkla yanmaz. Model ormanı makiden yaklaşık 1,4 kat, tarım alanını ise yarıdan daha az yanıcı kabul eder. Su, kaya ve yerleşim yanmaz, ateş burada durur."
         },
         "nem": {
-          "sira": "04",
-          "baslik": "Hava nemi",
-          "aciklama": "Sıcak ve kuru havada otlar çabuk tutuşur; hava nemlendikçe yangın yavaşlar ve sönmeye yaklaşır."
+          "ad": "Nem",
+          "aciklama": "Kuru bitki kolay tutuşur. Hava nemlendikçe bitkideki su artar. Bu oran yaklaşık yüzde 17'yi geçince ateş ilerleyemez."
         }
-      }
+      },
+      "mudahale": "Gerçek bir yangında ekipler de ateşi durdurmaya çalışır. Model bu müdahaleyi ayrıca bilmediği için onu yaklaşık bir etkiyle temsil eder: yangın uzadıkça, düşük olasılıklı kenarlar giderek daha kolay söner."
     },
-    "olasilik": {
-      "baslikAcik": "Tek bir çizgi yerine",
-      "baslikSoluk": "20 farklı olasılık senaryosu.",
-      "aciklama": "Doğada rüzgâr aniden yön değiştirebilir ve uçuşan kıvılcımlar alevi başka bir noktaya sıçratabilir. Bu yüzden modeli aynı yangın için 20 kez çalıştırıyor; neredeyse kesin yanacak yerlerle olasılık dâhilindeki alanları ayırıyoruz.",
-      "bantlar": {
-        "yuksek": {
-          "baslik": "Yüksek olasılık",
-          "oran": "%80 ve üzeri",
-          "aciklama": "Senaryoların neredeyse tamamında yanan ana koridor; en acil önlem gereken alan."
+    "tekrar": {
+      "baslikAcik": "Tek tahmin değil,",
+      "baslikSoluk": "20 olası gelecek",
+      "p1": "Ateşin bir kareden ötekine geçip geçmeyeceği bir olasılıktır, kesin bir olay değildir. Bu yüzden aynı yangın, aynı verilerle <b>20 kez</b> baştan hesaplanır. Her seferinde yangın biraz farklı bir yol izler.",
+      "ornek": "Bir kare 20 hesabın 15'inde yandıysa o karenin yanma olasılığı yüzde 75'tir.",
+      "p2": "Böylece tek bir sınır çizgisi yerine, kesin yanacak yerlerden belki yanacak yerlere doğru açılan bir olasılık haritası elde edilir. Bu, tahminin ne kadar güvenilir olduğunu da açıkça gösterir."
+    },
+    "ciktilar": {
+      "baslikAcik": "Modelin ürettiği",
+      "baslikSoluk": "üç harita",
+      "p1": "Hesap bittiğinde her kare için üç bilgi elde edilir. Geçmiş Olaylar ekranındaki 3B haritada bunlar katman olarak açılıp kapatılabilir.",
+      "maddeler": {
+        "olasilik": {
+          "ad": "Yayılım olasılığı",
+          "aciklama": "Karenin 20 hesabın kaçında yandığı, yüzde olarak."
         },
-        "orta": {
-          "baslik": "Orta olasılık",
-          "oran": "%40 – %80",
-          "aciklama": "Rüzgârın küçük değişimlerine göre alevin ulaşabileceği, yakından izlenmesi gereken hat."
+        "varis": {
+          "ad": "Varış zamanı",
+          "aciklama": "Ateşin o kareye yangının başlangıcından kaç saat sonra ulaştığı."
         },
-        "dusuk": {
-          "baslik": "Düşük olasılık",
-          "oran": "%10 – %40",
-          "aciklama": "Sadece birkaç senaryoda kıvılcım sıçramasıyla etkilenen, düşük riskli dış sınır."
+        "guven": {
+          "ad": "Güven",
+          "aciklama": "20 hesabın o kare için ne kadar aynı fikirde olduğu."
         }
       }
     },
     "dogrulama": {
-      "baslikAcik": "Gerçek yangınlarla",
-      "baslikSoluk": "uydu üzerinden karşılaştırma.",
-      "aciklama": "Tahminlerimizin ne kadar isabetli olduğunu görmek için Türkiye'de yaşanmış 10 büyük yangının ardından çekilen gerçek uydu fotoğraflarıyla yan yana karşılaştırıyoruz. Model bu yangınlarda ortalama %48,5, Marmaris yangınında ise %73,0 alan örtüşmesine ulaşıyor.",
-      "grafikBaslik": "Gerçek yangınlarla örtüşme oranı",
-      "grafikAlt": "3D haritada açmak için bir yangına tıklayın",
-      "ortalamaEtiket": "Ortalama %48,5",
-      "sinirBaslik": "Modelin sınırları",
+      "baslikAcik": "Tahmin gerçekle",
+      "baslikSoluk": "ne kadar örtüşüyor?",
+      "p1": "Bir yangın söndükten sonra Avrupa Uzay Ajansı'nın Sentinel-2 uydusu, yangından önce ve sonra çekilen görüntülerin farkından <b>gerçekte yanan alanı</b> çıkarır. Modelin tahmini bu alanla kare kare karşılaştırılır.",
+      "diyagram": {
+        "etiket": "Modelin yaktığı alan ile uydunun ölçtüğü alan karşılaştırılıp uyum puanı hesaplanıyor",
+        "model": {
+          "ad": "Modelin tahmini",
+          "alt": "yangın bitince yanmış kareler"
+        },
+        "uydu": {
+          "ad": "Uydunun ölçtüğü yanık alan",
+          "alt": "Sentinel-2, önce ve sonra farkı"
+        },
+        "karsilastirma": {
+          "ad": "Karşılaştırma",
+          "alt": "ortak yanan kareler"
+        },
+        "puan": {
+          "ad": "Uyum puanı",
+          "alt": "yüzde 0 ile 100 arası"
+        }
+      },
+      "p2": "Uyum puanı iki alanın ne kadar üst üste bindiğini ölçer: yüzde 100 iki alanın birebir aynı olduğu, yüzde 0 hiç örtüşmediği anlamına gelir. Modelin bir şey öğrenip öğrenmediğini anlamak için sonuç, en basit tahminle de karşılaştırılır: başlangıç noktasının çevresine, gerçek yangınla aynı büyüklükte çizilmiş bir <b>daire</b>.",
+      "model": {
+        "deger": "%48,5",
+        "etiket": "Model, 10 geçmiş yangının ortalaması"
+      },
+      "daire": {
+        "deger": "%35,7",
+        "etiket": "Aynı büyüklükteki daire"
+      },
+      "p3": "Model 10 yangının 10'unda da daireden daha iyi sonuç veriyor. Testler sürüyor, yeni yangınlarla bu sayılar değişebilir."
+    },
+    "artiEksi": {
+      "baslikAcik": "Güçlü yanları",
+      "baslikSoluk": "ve sınırları",
+      "gucluBaslik": "Güçlü yanları",
+      "sinirBaslik": "Sınırları",
+      "guclu": {
+        "hizli": {
+          "ad": "Hızlı",
+          "aciklama": "Bir yangının 20 hesabı birkaç saniyede biter."
+        },
+        "veri": {
+          "ad": "Gerçek veriyle çalışır",
+          "aciklama": "Bütün girdiler ücretsiz ve herkese açık uydu ve hava verisidir."
+        },
+        "olasilik": {
+          "ad": "Olasılık verir",
+          "aciklama": "Tek bir çizgi yerine, tahminin ne kadar kesin olduğunu da gösterir."
+        },
+        "anlasilir": {
+          "ad": "Anlaşılırdır",
+          "aciklama": "Her etkenin yayılıma katkısı tek tek izlenebilir."
+        }
+      },
       "sinirlar": {
-        "mudahale": "Yangın söndürme ekiplerinin ve uçakların müdahalesi hesaba katılmıyor.",
-        "vadi": "Hava verisi geniş bölgeleri kapsadığı için dar vadilerdeki ani rüzgâr dönüşleri tam yakalanamayabiliyor.",
-        "kivilcim": "Fırtınalı havalarda kilometrelerce uzağa uçan kıvılcım sıçramaları tahminin dışında kalıyor."
+        "mudahale": {
+          "ad": "Müdahaleyi bilmez",
+          "aciklama": "İtfaiye ve hava araçlarının etkisi yalnızca yaklaşık olarak temsil edilir."
+        },
+        "cozunurluk": {
+          "ad": "30 metreden küçüğü görmez",
+          "aciklama": "Dar yollar, dereler ve küçük açıklıklar karelerin içinde kaybolur."
+        },
+        "ayar": {
+          "ad": "Geçmiş yangınlarla ayarlandı",
+          "aciklama": "Ayarlar 10 geçmiş yangına bakılarak seçildi. Yeni yangınlardaki başarısı hâlâ test ediliyor."
+        }
       }
     },
     "kapanis": {
-      "baslikAcik": "Modeli gerçek haritada",
-      "baslikSoluk": "kendiniz deneyin.",
-      "aciklama": "Geçmiş yangınları üç boyutlu haritada izleyin ya da Türkiye'de seçtiğiniz bir noktada güncel havayla yeni bir tahmin çalıştırın.",
-      "birincil": "3D Haritayı Aç",
-      "ikincil": "Canlı Simülasyon Başlat"
+      "baslikAcik": "Modeli gerçek yangınlarda",
+      "baslikSoluk": "kendiniz inceleyin",
+      "aciklama": "Geçmiş yangınların her birinde modelin tahmini ve uydunun ölçtüğü gerçek alan 3B haritada saat saat izlenebilir.",
+      "birincil": "Geçmiş olayları aç",
+      "ikincil": "Canlı simülasyon"
     }
   },
   "canli": {

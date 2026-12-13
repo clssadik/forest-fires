@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 
 /*
- * Vitrin 02 (uydu tespiti ve İHA keşfi) için yaşayan sahne (yazısız), editoryal fotoğrafın
- * (public/gorseller/editoryal-iha.jpg) kodla yeniden kurulmuş hali. Saf <canvas>, küçük bir
+ * Vitrin 02 (uydu tespiti ve İHA keşfi) için yaşayan sahne (yazısız), editoryal bir fotoğrafın
+ * kodla yeniden kurulmuş hali. Saf <canvas>, küçük bir
  * yazılımsal 3B rasterleyici:
  *  - Simsiyah zeminde kesik kenarlı arazi bloğu: basamaklı (katmanlı) yükseklik alanı, soldan
  *    gelen ışık, yumuşak gölge ve ortam kapanması bir kez dokuya pişirilir; örgü bu dokuyla
