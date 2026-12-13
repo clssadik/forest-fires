@@ -17,7 +17,9 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 import rasterio
+import requests
 from pyproj import Transformer
+from rasterio.windows import from_bounds
 
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.dogrulama.olcutler import buyume_egrisi
@@ -99,13 +101,114 @@ def _nokta_ornekle(enlem: float, boylam: float) -> tuple[int, float | None]:
         return wc_f.result(), dem_f.result()
 
 
+YANABILIR_WC_KODLARI = tuple(
+    kod for kod, (_, yakit) in arazi_ortusu.WORLDCOVER_SINIFLARI.items() if yakit > 0
+)
+METRE_DERECE = 111_320.0  # 1 derece enlemin yaklaşık uzunluğu (m)
+SIMDIKI_HAVA_ONBELLEK_SN = 600.0
+_simdiki_hava_onbellek: dict[tuple[float, float], tuple[float, dict | None]] = {}
+
+
+def simdiki_hava(enlem: float, boylam: float) -> dict | None:
+    """Open-Meteo'dan noktadaki şu anki rüzgâr (m/s, geldiği yön) ve bağıl nemi okur.
+
+    Kart için yardımcı bilgidir: bağlantı hatasında `None` döner, 10 dk önbelleklenir
+    (~5 km'lik hücrelerde; Open-Meteo zaten kaba çözünürlüklüdür).
+    """
+    anahtar = (round(enlem, 2), round(boylam, 2))
+    simdi = time.monotonic()
+    kayit = _simdiki_hava_onbellek.get(anahtar)
+    if kayit and simdi - kayit[0] < SIMDIKI_HAVA_ONBELLEK_SN:
+        return kayit[1]
+    try:
+        yanit = requests.get(
+            hava.TAHMIN_API,
+            params={
+                "latitude": f"{enlem:.4f}",
+                "longitude": f"{boylam:.4f}",
+                "current": "wind_speed_10m,wind_direction_10m,relative_humidity_2m",
+                "wind_speed_unit": "ms",
+                "timezone": "UTC",
+            },
+            timeout=10,
+        )
+        yanit.raise_for_status()
+        anlik = yanit.json()["current"]
+        sonuc = {
+            "ruzgar_ms": round(float(anlik["wind_speed_10m"]), 1),
+            "ruzgar_yonu": round(float(anlik["wind_direction_10m"])),
+            "bagil_nem": round(float(anlik["relative_humidity_2m"])),
+        }
+    except (requests.RequestException, KeyError, TypeError, ValueError):
+        sonuc = None
+    _simdiki_hava_onbellek[anahtar] = (simdi, sonuc)
+    return sonuc
+
+
+@lru_cache(maxsize=256)
+def en_yakin_yanabilir_nokta(enlem: float, boylam: float) -> dict | None:
+    """Noktanın 1 km çevresinde WorldCover'a göre en yakın yanabilir pikseli bulur.
+
+    Döner: {"enlem", "boylam", "mesafe_m", "ortu_adi"}; çevrede yanabilir piksel yoksa `None`.
+    """
+    karo = arazi_ortusu.karo_adlari((boylam, enlem, boylam, enlem))[0]
+    url = arazi_ortusu.WORLDCOVER_URL.format(karo=karo)
+    d_enlem = TUTUSMA_ARAMA_YARICAPI_M / METRE_DERECE
+    kosinus = math.cos(math.radians(enlem))
+    d_boylam = d_enlem / kosinus
+    try:
+        with (
+            rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", AWS_NO_SIGN_REQUEST="YES"),
+            rasterio.open(url) as ds,
+        ):
+            pencere = (
+                from_bounds(
+                    boylam - d_boylam,
+                    enlem - d_enlem,
+                    boylam + d_boylam,
+                    enlem + d_enlem,
+                    ds.transform,
+                )
+                .round_offsets()
+                .round_lengths()
+            )
+            kodlar = ds.read(
+                1, window=pencere, boundless=True, fill_value=arazi_ortusu.WORLDCOVER_NODATA
+            )
+            donusum = ds.window_transform(pencere)
+    except rasterio.errors.RasterioIOError:
+        return None
+
+    satirlar, sutunlar = np.nonzero(np.isin(kodlar, YANABILIR_WC_KODLARI))
+    if satirlar.size == 0:
+        return None
+    boylamlar = donusum.c + (sutunlar + 0.5) * donusum.a
+    enlemler = donusum.f + (satirlar + 0.5) * donusum.e
+    mesafe = np.hypot(
+        (enlemler - enlem) * METRE_DERECE, (boylamlar - boylam) * METRE_DERECE * kosinus
+    )
+    i = int(np.argmin(mesafe))
+    if mesafe[i] > TUTUSMA_ARAMA_YARICAPI_M:
+        return None
+    return {
+        "enlem": round(float(enlemler[i]), 5),
+        "boylam": round(float(boylamlar[i]), 5),
+        "mesafe_m": round(float(mesafe[i])),
+        "ortu_adi": arazi_ortusu.WORLDCOVER_SINIFLARI[int(kodlar[satirlar[i], sutunlar[i]])][0],
+    }
+
+
 def nokta_kontrol(enlem: float, boylam: float) -> dict:
     """Tek bir nokta için hızlı arazi örtüsü, yakıt sınıfı ve yükseklik ön kontrolü."""
     bati, guney, dogu, kuzey = TURKIYE_BBOX
     if not (guney <= enlem <= kuzey and bati <= boylam <= dogu):
         raise ValueError("Seçilen konum Türkiye sınırları dışında.")
 
-    wc_kod, yukseklik = _nokta_ornekle(round(enlem, 4), round(boylam, 4))
+    with ThreadPoolExecutor(max_workers=2) as havuz:
+        ornek_f = havuz.submit(_nokta_ornekle, round(enlem, 4), round(boylam, 4))
+        hava_f = havuz.submit(simdiki_hava, enlem, boylam)
+        wc_kod, yukseklik = ornek_f.result()
+        simdiki = hava_f.result()
     ortu_adi, yakit_kodu = arazi_ortusu.WORLDCOVER_SINIFLARI.get(
         wc_kod, ("Bilinmeyen / veri yok", 0)
     )
@@ -134,6 +237,10 @@ def nokta_kontrol(enlem: float, boylam: float) -> dict:
         "yukseklik_m": round(float(yukseklik), 1) if yukseklik is not None else None,
         "kalibre_bolge": kalibre_bolge,
         "uyari": uyari,
+        "hava": simdiki,
+        "en_yakin_yanabilir": (
+            None if yanici else en_yakin_yanabilir_nokta(round(enlem, 4), round(boylam, 4))
+        ),
     }
 
 
@@ -491,9 +598,7 @@ def canli_simulasyon_calistir(
     hedef_dizin = ISLENMIS_VERI_DIZINI / ad
     web_dizin = hedef_dizin / "web"
     web_dizin.mkdir(parents=True, exist_ok=True)
-    (web_dizin / "bilgi.json").write_text(
-        json.dumps(bilgi, ensure_ascii=False), encoding="utf-8"
-    )
+    (web_dizin / "bilgi.json").write_text(json.dumps(bilgi, ensure_ascii=False), encoding="utf-8")
     np.savez(web_dizin / "bantlar.npz", **bantlar)
 
     kare = kaba_kutu_izgarasi(izgara)

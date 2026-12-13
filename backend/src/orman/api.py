@@ -65,6 +65,7 @@ def _dakika_kodla(dakika: np.ndarray) -> np.ndarray:
     sonuc[var] = np.clip(np.round(dakika[var]), 0, _YOK - 1)
     return sonuc
 
+
 app = FastAPI(title="Orman Yangını Yayılım API", version=__version__)
 
 # Vite geliştirme sunucusu (localhost:5173) için.
@@ -150,9 +151,7 @@ def yanginlar() -> list[dict]:
 
 
 # Sahnenin görünüm dosyaları (`orman-veri` üretir); yoksa ön yüz kaba ışıkla kalır.
-SAHNE_DOSYALARI = (
-    "zemin_yukseklik.bin",
-)
+SAHNE_DOSYALARI = ("zemin_yukseklik.bin",)
 
 
 @app.get("/api/yanginlar/{ad}/sahne/{dosya}")
@@ -375,26 +374,6 @@ def _canli_olay_paketi(ad: str) -> _OlayPaketi:
     with np.load(bantlar_yol) as arsiv:
         bantlar = {b: np.array(arsiv[b]) for b in OLAY_BANTLARI}
     return _OlayPaketi(bilgi=bilgi, bantlar=bantlar)
-
-
-@app.get("/api/canli/firms")
-def canli_firms(gun: int = 1) -> dict:
-    from orman.veri import firms
-
-    gun_sinirli = max(1, min(2, gun))
-    guncelleme_utc = datetime.now(UTC).isoformat(timespec="seconds")
-    try:
-        aktif_yanginlar = firms.canli_tespitler(gun=gun_sinirli)
-        uyari = None
-    except (RuntimeError, ValueError, OSError) as hata:
-        aktif_yanginlar = []
-        uyari = str(hata)
-    return {
-        "guncelleme_utc": guncelleme_utc,
-        "gun": gun_sinirli,
-        "uyari": uyari,
-        "yanginlar": aktif_yanginlar,
-    }
 
 
 @app.get("/api/canli/nokta")

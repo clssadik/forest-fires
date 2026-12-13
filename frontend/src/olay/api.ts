@@ -42,21 +42,6 @@ export interface HamOlay {
   yukseklik_m?: number
 }
 
-export interface CanliFirmsYangin {
-  enlem: number
-  boylam: number
-  tespit_sayisi: number
-  en_yuksek_frp: number
-  son_tespit_utc: string
-}
-
-export interface CanliFirmsYaniti {
-  guncelleme_utc: string
-  gun: number
-  uyari: string | null
-  yanginlar: CanliFirmsYangin[]
-}
-
 export interface CanliSimulasyonYaniti {
   ad: string
   baslik: string
@@ -85,6 +70,10 @@ export interface CanliNoktaBilgisi {
   yukseklik_m: number | null
   kalibre_bolge: boolean
   uyari: string | null
+  /** Noktadaki şu anki hava (Open-Meteo); alınamadıysa null. Rüzgâr yönü geldiği yöndür (derece). */
+  hava: { ruzgar_ms: number; ruzgar_yonu: number; bagil_nem: number } | null
+  /** Nokta yanmıyorsa 1 km içindeki en yakın yanabilir piksel; yoksa ya da nokta yanıyorsa null. */
+  en_yakin_yanabilir: { enlem: number; boylam: number; mesafe_m: number; ortu_adi: string } | null
 }
 
 export interface OlayBilgisi {
@@ -288,11 +277,7 @@ async function canliIste(yol: string, secenek?: RequestInit): Promise<Response> 
   return yanit
 }
 
-/** Türkiye'deki son `gun` günlük aktif NASA FIRMS yangın kümeleri. */
-export const canliFirms = async (gun = 1): Promise<CanliFirmsYaniti> =>
-  (await canliIste(`firms?gun=${encodeURIComponent(gun)}`)).json()
-
-/** Seçilen noktanın arazi örtüsü, yakıt ve yükseklik bilgisini doğrular. */
+/** Seçilen noktanın arazi örtüsü, yakıt, yükseklik ve şu anki hava bilgisini getirir. */
 export const canliNoktaKontrol = async (
   enlem: number,
   boylam: number,

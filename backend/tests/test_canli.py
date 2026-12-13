@@ -7,7 +7,7 @@ import rasterio
 from fastapi.testclient import TestClient
 
 from orman import api, canli, olay
-from orman.veri import arazi_ortusu, dem, firms, hava
+from orman.veri import arazi_ortusu, dem, hava
 
 client = TestClient(api.app)
 
@@ -58,58 +58,6 @@ def test_kalibre_bolge_kontrolu():
     # Trabzon ve Artvin (kalibrasyon bölgesi dışı)
     assert canli.kalibre_bolgede_mi(41.00, 39.72) is False
     assert canli.kalibre_bolgede_mi(41.18, 41.82) is False
-
-
-def test_firms_kumeleme_ve_uc_nokta(monkeypatch):
-    tablo = pd.DataFrame(
-        [
-            {
-                "latitude": 36.850,
-                "longitude": 28.250,
-                "frp": 18.4,
-                "zaman_utc": pd.Timestamp("2026-07-15T10:00:00Z"),
-            },
-            {
-                "latitude": 36.862,
-                "longitude": 28.260,
-                "frp": 42.7,
-                "zaman_utc": pd.Timestamp("2026-07-15T11:30:00Z"),
-            },
-            {
-                "latitude": 38.500,
-                "longitude": 27.150,
-                "frp": 95.2,
-                "zaman_utc": pd.Timestamp("2026-07-15T09:15:00Z"),
-            },
-        ]
-    )
-    kumeler = firms.tespitleri_kumele(tablo)
-    assert len(kumeler) == 2
-    # En yüksek FRP önce gelir
-    assert kumeler[0]["en_yuksek_frp"] == 95.2
-    assert kumeler[0]["tespit_sayisi"] == 1
-    assert kumeler[1]["en_yuksek_frp"] == 42.7
-    assert kumeler[1]["tespit_sayisi"] == 2
-    assert kumeler[1]["son_tespit_utc"] == "2026-07-15T11:30:00Z"
-
-    monkeypatch.setattr(firms, "canli_tespitler", lambda gun=1: kumeler)
-    yanit = client.get("/api/canli/firms?gun=1")
-    assert yanit.status_code == 200
-    veri = yanit.json()
-    assert veri["gun"] == 1
-    assert veri["uyari"] is None
-    assert len(veri["yanginlar"]) == 2
-
-    # Hata durumunda 500 yerine boş liste + uyarı döner
-    def _hata(gun=1):
-        raise RuntimeError("FIRMS bağlantı hatası")
-
-    monkeypatch.setattr(firms, "canli_tespitler", _hata)
-    hata_yanit = client.get("/api/canli/firms?gun=5")
-    assert hata_yanit.status_code == 200
-    assert hata_yanit.json()["gun"] == 2
-    assert hata_yanit.json()["yanginlar"] == []
-    assert hata_yanit.json()["uyari"] == "FIRMS bağlantı hatası"
 
 
 def test_canli_simulasyon_tam_dongu(tmp_path, monkeypatch):
@@ -177,9 +125,7 @@ def test_canli_simulasyon_tam_dongu(tmp_path, monkeypatch):
         client.get(f"/api/yanginlar/{ozet['ad']}/olay/firms_toa").content, np.uint16
     )
     assert np.all(firms_toa == olay.YOK)
-    gercek = np.frombuffer(
-        client.get(f"/api/yanginlar/{ozet['ad']}/olay/gercek").content, np.uint8
-    )
+    gercek = np.frombuffer(client.get(f"/api/yanginlar/{ozet['ad']}/olay/gercek").content, np.uint8)
     assert np.all(gercek == 0)
     model_toa = np.frombuffer(
         client.get(f"/api/yanginlar/{ozet['ad']}/olay/model_toa").content, np.uint16
@@ -252,6 +198,10 @@ def test_nokta_kontrol_uc_noktasi(monkeypatch):
 
     monkeypatch.setattr(canli.rasterio, "open", _sahte_open)
     canli._nokta_ornekle.cache_clear()
+    sahte_hava = {"ruzgar_ms": 4.2, "ruzgar_yonu": 315, "bagil_nem": 38}
+    monkeypatch.setattr(canli, "simdiki_hava", lambda enlem, boylam: sahte_hava)
+    yakin = {"enlem": 38.43, "boylam": 27.15, "mesafe_m": 420, "ortu_adi": "Çalılık"}
+    monkeypatch.setattr(canli, "en_yakin_yanabilir_nokta", lambda enlem, boylam: yakin)
 
     # 1) Kalibre bölge içinde orman pikseli (Marmaris)
     yanit = client.get("/api/canli/nokta", params={"enlem": 36.85, "boylam": 28.25})
@@ -268,6 +218,8 @@ def test_nokta_kontrol_uc_noktasi(monkeypatch):
         "yukseklik_m": 145.7,
         "kalibre_bolge": True,
         "uyari": None,
+        "hava": {"ruzgar_ms": 4.2, "ruzgar_yonu": 315, "bagil_nem": 38},
+        "en_yakin_yanabilir": None,
     }
 
     # 2) Yapılaşmış alan (wc=50) -> yanıcı değil, uyarılı
@@ -284,6 +236,7 @@ def test_nokta_kontrol_uc_noktasi(monkeypatch):
     assert veri["yanici"] is False
     assert veri["uyari"] is not None
     assert "Yapılaşmış alan" in veri["uyari"]
+    assert veri["en_yakin_yanabilir"] == yakin
 
     # 3) Su pikseli (wc=80) ve eksik DEM karosu (404) -> yukseklik_m=None, yanıcı değil
     durum["wc"] = 80

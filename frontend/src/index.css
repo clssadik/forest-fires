@@ -65,39 +65,9 @@ button:disabled {
 
 /* Leaflet koyu sıcak-ada tema uyumu (leaflet.css sonra yüklendiği için seçici bir kademe güçlü) */
 div.leaflet-container {
-  background: #0d0d0e;
+  background: #000;
   color: var(--color-metin);
   font-family: var(--font-sans);
-}
-
-/* Canlı harita ipucu: panellerle aynı cam ada */
-.leaflet-tooltip.canli-harita-ipucu {
-  background: rgba(20, 19, 18, 0.88);
-  color: var(--color-metin);
-  border: 0;
-  border-radius: 12px;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.1),
-    0 10px 28px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(16px);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 16px;
-  padding: 6px 10px;
-}
-
-.leaflet-tooltip.canli-harita-ipucu::before {
-  display: none;
-}
-
-.canli-ipucu-deger {
-  font-weight: 600;
-  color: var(--color-ates-acik);
-}
-
-.canli-ipucu-alt {
-  color: var(--color-soluk);
-  font-size: 11.5px;
 }
 
 @keyframes canli-nabiz {
@@ -112,7 +82,6 @@ div.leaflet-container {
   }
 }
 
-.canli-firms-isaret,
 .canli-secili-isaret {
   background: transparent;
   border: 0;
