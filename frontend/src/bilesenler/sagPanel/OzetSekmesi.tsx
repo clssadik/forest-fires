@@ -63,7 +63,7 @@ function Dogruluk({ veri }: { veri: OlayVerisi }) {
             className={`size-1.5 shrink-0 ${canli.kalibre_bolge ? 'bg-yesil' : 'bg-sari'}`}
           />
           <span className={canli.kalibre_bolge ? 'text-yesil' : 'text-sari'}>
-            {canli.kalibre_bolge ? t('canli.kalibreBolge') : t('canli.kalibrasyonDisi')}
+            {canli.kalibre_bolge ? t('canli.dogrulandi') : t('canli.dogrulanmadi')}
           </span>
         </div>
         {canli.uyari && (
