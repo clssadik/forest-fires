@@ -26,7 +26,7 @@ export function Saat({ veri }: { veri: OlayVerisi }) {
       <div className="text-[14px] leading-5 text-white/80 tabular-nums">
         {gunAy(an)}, <span title={t('olayDuzeni.sureAciklama')}>{t('olayDuzeni.saatSayaci', { saat: saatSonra })}</span>
       </div>
-      <div className="text-[56px] leading-[58px] font-extralight tracking-[0.01em] tabular-nums">{saat(an)}</div>
+      <div className="font-baslik text-[52px] leading-[58px] font-medium tracking-[-0.01em] tabular-nums">{saat(an)}</div>
       {konum && (
         // w-0 + min-w-full: satır bloğu genişletmez, saatin genişliğini alır
         <div className="flex w-0 min-w-full justify-between text-[12px] leading-5 font-medium tabular-nums [text-shadow:0_1px_3px_rgba(0,0,0,0.9),0_0_10px_rgba(0,0,0,0.6)]">

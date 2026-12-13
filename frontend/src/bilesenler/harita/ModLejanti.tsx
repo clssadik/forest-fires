@@ -11,7 +11,7 @@ function Siniflar({ siniflar }: { siniflar: { etiket: string; renk: string }[] }
     <ul>
       {siniflar.map((s) => (
         <li key={s.etiket} className="flex items-center gap-2">
-          <span aria-hidden className="size-2.5 rounded-[3px] ring-1 ring-white/20" style={{ background: s.renk }} />
+          <span aria-hidden className="size-2.5 ring-1 ring-white/20" style={{ background: s.renk }} />
           {s.etiket}
         </li>
       ))}
@@ -22,7 +22,7 @@ function Siniflar({ siniflar }: { siniflar: { etiket: string; renk: string }[] }
 function Rampa({ renkler, etiketler }: { renkler: string[]; etiketler: string[] }) {
   return (
     <div className="w-[216px]">
-      <div aria-hidden className="h-2 rounded-[3px] ring-1 ring-white/20" style={{ background: `linear-gradient(90deg, ${renkler.join(', ')})` }} />
+      <div aria-hidden className="h-2 ring-1 ring-white/20" style={{ background: `linear-gradient(90deg, ${renkler.join(', ')})` }} />
       <div className="mt-1 flex justify-between gap-2 text-[11.5px] leading-4 text-white/85">
         {etiketler.map((e) => (
           <span key={e} className="whitespace-nowrap">{e}</span>
@@ -66,15 +66,15 @@ export function ModLejanti({ veri }: { veri: OlayVerisi }) {
   }
 
   return (
-    <div className="pointer-events-auto absolute bottom-4 left-4 z-10 rounded-2xl bg-panel/80 px-3.5 py-2.5 text-[12.5px] leading-[18px] text-white backdrop-blur-xl ring-1 ring-white/[0.10] shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
+    <div className="pointer-events-auto absolute bottom-4 left-4 z-10 border border-white/[0.12] bg-black/75 px-3.5 py-2.5 text-[12.5px] leading-[18px] text-white backdrop-blur-md">
       <div className="flex items-center justify-between gap-3 mb-1.5">
-        <div className="font-semibold">{t(`katmanlar.lejant.${mod}.baslik`, { sayi: m.calisma_sayisi, an: hataAni(m) })}</div>
+        <div className="font-baslik font-semibold">{t(`katmanlar.lejant.${mod}.baslik`, { sayi: m.calisma_sayisi, an: hataAni(m) })}</div>
         <button
           type="button"
           onClick={() => useKatmanlar.getState().modSec('yayilim')}
           title={t('olayDuzeni.kapat')}
           aria-label={t('olayDuzeni.kapat')}
-          className="grid size-5 shrink-0 place-items-center rounded-md text-soluk transition-colors hover:bg-white/[0.08] hover:text-metin"
+          className="grid size-5 shrink-0 place-items-center text-white/50 transition-colors hover:bg-white/[0.08] hover:text-metin"
         >
           <IkonKapat boyut={13} />
         </button>

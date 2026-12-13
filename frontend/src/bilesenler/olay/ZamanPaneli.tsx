@@ -64,7 +64,7 @@ interface Serit {
  */
 export function ZamanPaneli({ veri }: { veri: OlayVerisi | null }) {
   return (
-    <section className="shrink-0 overflow-hidden rounded-2xl bg-olaylar ring-1 ring-white/[0.07]">
+    <section className="shrink-0 overflow-hidden border-t border-white/[0.08] bg-black">
       {veri && <Seritler veri={veri} />}
     </section>
   )
@@ -107,7 +107,7 @@ function OynatDugmesi() {
     <button
       type="button"
       onClick={oynatDuraklat}
-      className={`w-full text-center text-[16px] leading-6 font-light tracking-[0.08em] whitespace-nowrap uppercase transition-opacity duration-200 ${renk} ${
+      className={`font-baslik w-full text-center text-[14px] leading-6 font-semibold tracking-[0.14em] whitespace-nowrap uppercase transition-opacity duration-200 ${renk} ${
         evre === 'soluyor' ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -290,12 +290,12 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
       {seritler.map((sr, i) => (
         <div
           key={sr.kimlik}
-          className={`grid items-center ${i < seritler.length - 1 ? 'border-b border-white/[0.04]' : ''}`}
+          className={`grid items-center ${i < seritler.length - 1 ? 'border-b border-white/[0.06]' : ''}`}
           style={{ gridTemplateColumns: `${ETIKET}px 1fr`, height: satirYuksekligi(i === 0) }}
         >
           {i === 0 ? (
             <div className="flex h-full flex-col">
-              <div className="flex shrink-0 items-center border-b border-white/[0.05] px-5" style={{ height: OYNAT_SATIRI }}>
+              <div className="flex shrink-0 items-center border-b border-white/[0.08] px-5" style={{ height: OYNAT_SATIRI }}>
                 <OynatDugmesi />
               </div>
               <div className="flex flex-1 flex-col justify-center">
@@ -340,7 +340,7 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
                 return (
                   <div
                     role="tooltip"
-                    className={`pointer-events-none absolute z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-lg bg-panel-baslik/95 px-2.5 py-1 text-[11px] leading-tight whitespace-nowrap text-metin shadow-lg backdrop-blur-md ring-1 ring-white/[0.12] ${asagida ? '' : '-translate-y-full'}`}
+                    className={`pointer-events-none absolute z-30 flex -translate-x-1/2 items-center gap-1.5 border border-white/[0.14] bg-black px-2.5 py-1 text-[11px] leading-tight whitespace-nowrap text-white shadow-[0_8px_20px_rgba(0,0,0,0.6)] ${asagida ? '' : '-translate-y-full'}`}
                     style={{
                       left: `${Math.min(Math.max(oran(hoverOlay.zaman) * 100, 10), 90)}%`,
                       top: asagida ? ust + 12 : ust - 12,
@@ -351,7 +351,7 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
                       style={{ background: OLAY_RENGI[hoverOlay.tur] }}
                     />
                     <span className="text-soluk tabular-nums">{gunAySaat(hoverOlay.zaman)}</span>
-                    <span className="text-soluk/60">·</span>
+                    <span aria-hidden className="h-3 w-px bg-white/20" />
                     <span>{t(`olaylar.cumleler.${hoverOlay.tur}`)}</span>
                   </div>
                 )
@@ -410,7 +410,7 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
             />
             {!hoverOlay && (
               <div
-                className="pointer-events-none absolute top-1 z-20 -translate-x-1/2 rounded-md bg-panel-baslik/95 px-1.5 py-0.5 text-[10.5px] leading-tight whitespace-nowrap text-metin tabular-nums shadow-md ring-1 ring-white/[0.10]"
+                className="pointer-events-none absolute top-1 z-20 -translate-x-1/2 border border-white/[0.14] bg-black px-1.5 py-0.5 text-[10.5px] leading-tight whitespace-nowrap text-white tabular-nums"
                 style={{ left: `${Math.min(Math.max(hoverOran * 100, 6), 94)}%` }}
               >
                 {gunAySaat(baslangic + hoverOran * (bitis - baslangic))}
@@ -422,7 +422,7 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
           className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] -translate-x-1/2 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.45)]"
           style={{ left: `${imlec * 100}%` }}
         >
-          <span className="absolute top-0 left-1/2 h-1.5 w-2.5 -translate-x-1/2 rounded-b-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]" />
+          <span className="absolute top-0 left-1/2 h-1.5 w-2.5 -translate-x-1/2 bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]" />
         </div>
       </div>
     </div>
@@ -477,8 +477,8 @@ function SeritAdi({ ad, seriler }: { ad: string; seriler: Seri[] }) {
     <div className="grid min-w-0 grid-flow-col auto-cols-fr gap-3 px-5 whitespace-nowrap">
       {seriler.map((sr, i) => (
         <div key={sr.renk} className={`min-w-0 ${i > 0 ? 'text-right' : ''}`}>
-          <div className="truncate text-[10px] leading-none tracking-[0.12em] text-soluk uppercase">{sr.etiket ?? ad}</div>
-          <div className="mt-1.5 text-[18px] leading-none font-light text-metin tabular-nums">
+          <div className="font-baslik truncate text-[10.5px] leading-none font-medium tracking-[0.1em] text-white/50 uppercase">{sr.etiket ?? ad}</div>
+          <div className="font-baslik mt-1.5 text-[19px] leading-none font-medium text-white tabular-nums">
             {sr.deger}
             {sr.birim && <span className="ml-1 text-[10px] tracking-[0.08em] text-soluk uppercase">{sr.birim}</span>}
           </div>

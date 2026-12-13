@@ -7,11 +7,11 @@ import type { ReactNode } from 'react'
  */
 export function Bolum({ baslik, alt, sag, children }: { baslik?: ReactNode; alt?: ReactNode; sag?: ReactNode; children: ReactNode }) {
   return (
-    <section className="border-t border-white/[0.05] px-5 py-4 first:border-t-0">
+    <section className="border-t border-white/[0.08] px-5 py-4 first:border-t-0">
       {baslik && (
         <header className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-[13.5px] leading-[18px] font-semibold">{baslik}</h3>
+            <h3 className="font-baslik text-[14px] leading-[18px] font-semibold text-white">{baslik}</h3>
             {alt && <p className="mt-0.5 text-[12px] leading-4 text-ikincil">{alt}</p>}
           </div>
           {sag}
@@ -27,11 +27,11 @@ export function AnahtarGorseli({ acik }: { acik: boolean }) {
   return (
     <span
       aria-hidden
-      className={`relative h-[18px] w-[30px] shrink-0 rounded-full transition-colors ${
-        acik ? 'bg-guclu' : 'bg-yuzey-acik shadow-[inset_0_0_0_1px_var(--color-eksen)]'
+      className={`relative h-[18px] w-[30px] shrink-0 transition-colors ${
+        acik ? 'bg-white' : 'bg-transparent shadow-[inset_0_0_0_1px_rgba(255,255,255,0.3)]'
       }`}
     >
-      <span className={`absolute top-[3px] left-[3px] size-3 rounded-full transition-transform ${acik ? 'translate-x-3 bg-zemin' : 'bg-white'}`} />
+      <span className={`absolute top-[3px] left-[3px] size-3 transition-transform ${acik ? 'translate-x-3 bg-black' : 'bg-white/70'}`} />
     </span>
   )
 }

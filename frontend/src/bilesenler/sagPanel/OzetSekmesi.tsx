@@ -50,24 +50,24 @@ function Dogruluk({ veri }: { veri: OlayVerisi }) {
   const canli = veri.bilgi.canli
   if (canli) {
     return (
-      <section className="shrink-0 border-t border-white/[0.05] px-5 py-4">
+      <section className="shrink-0 border-t border-white/[0.08] px-5 py-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[13.5px] leading-[18px] font-semibold">{t('canli.ozetBaslik')}</h2>
-          <span className="rounded-full bg-ates/15 px-2 py-0.5 text-[11px] font-medium text-ates-acik tabular-nums">
+          <h2 className="font-baslik text-[14px] leading-[18px] font-semibold text-white">{t('canli.ozetBaslik')}</h2>
+          <span className="border border-ates/40 px-2 py-0.5 text-[11px] font-medium text-ates-acik tabular-nums">
             {t('canli.saatKisaltma', { saat: canli.saat })}
           </span>
         </div>
         <div className="mt-2.5 flex items-center gap-1.5 text-[12px] leading-4">
           <span
             aria-hidden
-            className={`size-1.5 shrink-0 rounded-full ${canli.kalibre_bolge ? 'bg-yesil' : 'bg-sari'}`}
+            className={`size-1.5 shrink-0 ${canli.kalibre_bolge ? 'bg-yesil' : 'bg-sari'}`}
           />
           <span className={canli.kalibre_bolge ? 'text-yesil' : 'text-sari'}>
             {canli.kalibre_bolge ? t('canli.kalibreBolge') : t('canli.kalibrasyonDisi')}
           </span>
         </div>
         {canli.uyari && (
-          <p className="mt-2 rounded-xl bg-sari/10 px-3 py-2 text-[11.5px] leading-4 text-sari ring-1 ring-sari/20">
+          <p className="mt-2 border border-sari/30 px-3 py-2 text-[11.5px] leading-4 text-sari">
             {canli.uyari}
           </p>
         )}
@@ -90,12 +90,12 @@ function Dogruluk({ veri }: { veri: OlayVerisi }) {
   const n = eksenler.length
   const vurgu = secili !== null ? eksenler[secili] : null
   return (
-    <section className="shrink-0 border-t border-white/[0.05] px-5 py-4">
+    <section className="shrink-0 border-t border-white/[0.08] px-5 py-4">
       <div className="flex items-baseline justify-between">
-        <h2 title={t('olayDuzeni.dogrulukAciklama')} className="text-[13.5px] leading-[18px] font-semibold">
+        <h2 title={t('olayDuzeni.dogrulukAciklama')} className="font-baslik text-[14px] leading-[18px] font-semibold text-white">
           {t('olayDuzeni.dogruluk')}
         </h2>
-        <span className="text-[18px] leading-6 font-semibold tabular-nums">{yuzdeBicim(m.bitis_dice)}</span>
+        <span className="font-baslik text-[22px] leading-6 font-semibold text-ates tabular-nums">{yuzdeBicim(m.bitis_dice)}</span>
       </div>
       <svg
         viewBox={`0 0 ${GEN} ${YUK}`}
@@ -104,7 +104,7 @@ function Dogruluk({ veri }: { veri: OlayVerisi }) {
         aria-label={t('olayDuzeni.dogruluk')}
         onMouseLeave={() => sec(null)}
       >
-        <g className="fill-none stroke-yuzey-acik">
+        <g className="fill-none stroke-white/[0.14]">
           {HALKALAR.map((h) => (
             <polygon key={h} points={cokgen(eksenler.map(() => h))} />
           ))}

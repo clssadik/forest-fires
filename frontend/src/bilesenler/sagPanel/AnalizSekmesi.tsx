@@ -31,14 +31,14 @@ export function AnalizSekmesi({ veri }: { veri: OlayVerisi }) {
 function Satir({ ad, deger, isaret, title }: { ad: string; deger: ReactNode; isaret?: string; title?: string }) {
   return (
     <li title={title} className="flex h-8 items-center gap-3 text-[13px] leading-[18px]">
-      {isaret && <span aria-hidden className="size-2 shrink-0 rounded-[2px]" style={{ background: isaret }} />}
+      {isaret && <span aria-hidden className="size-2 shrink-0" style={{ background: isaret }} />}
       <span className="shrink-0 text-ikincil">{ad}</span>
       <span className="ml-auto min-w-0 truncate text-right font-medium tabular-nums">{deger}</span>
     </li>
   )
 }
 
-const Satirlar = ({ children }: { children: ReactNode }) => <ul className="divide-y divide-white/[0.04]">{children}</ul>
+const Satirlar = ({ children }: { children: ReactNode }) => <ul className="divide-y divide-white/[0.06]">{children}</ul>
 
 const Not = ({ children }: { children: ReactNode }) => (
   <span className="text-[12px] leading-[18px] text-soluk tabular-nums">{children}</span>
@@ -87,7 +87,7 @@ function HataDagilimi({ m }: { m: Model }) {
         </Not>
       }
     >
-      <div aria-hidden className="mb-1 flex h-1.5 gap-px overflow-hidden rounded-[2px]">
+      <div aria-hidden className="mb-1 flex h-1.5 gap-px overflow-hidden">
         {parcalar.map((p) => (
           <span key={p.anahtar} style={{ flexGrow: p.ha, background: p.gri }} />
         ))}

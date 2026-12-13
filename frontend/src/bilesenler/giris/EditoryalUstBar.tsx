@@ -2,7 +2,11 @@ import { useTranslation } from 'react-i18next'
 import { useSayfa } from '../../durum/sayfa'
 
 /** Giriş ve Model sayfalarının ortak sabit, sade editoryal üst navigasyon çubuğu. */
-export function EditoryalUstBar() {
+/**
+ * `tamGenislik`: 3B ekranlarda içerik ortalanmış sütun yerine ekran kenarlarına yaslanır, böylece
+ * logo altındaki bağlam şeridiyle aynı hizada durur.
+ */
+export function EditoryalUstBar({ tamGenislik = false }: { tamGenislik?: boolean }) {
   const { t } = useTranslation()
   const sayfa = useSayfa((d) => d.sayfa)
   const sayfaSec = useSayfa((d) => d.sayfaSec)
@@ -16,7 +20,11 @@ export function EditoryalUstBar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-black/90 backdrop-blur-md">
-      <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-8 md:grid-cols-[1fr_auto_1fr]">
+      <div
+        className={`mx-auto grid h-16 w-full grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-8 md:grid-cols-[1fr_auto_1fr] ${
+          tamGenislik ? '' : 'max-w-7xl'
+        }`}
+      >
         <button
           type="button"
           onClick={() => sayfaSec('giris')}

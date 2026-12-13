@@ -48,14 +48,14 @@ function ModSatiri({ mod, secili }: { mod: GorunumModu; secili: boolean }) {
         role="radio"
         aria-checked={secili}
         onClick={() => modSec(mod)}
-        className={`flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left ${secili ? 'bg-white/[0.08]' : 'hover:bg-white/[0.05]'}`}
+        className={`flex w-full items-center gap-3 border-l-2 px-2 py-1.5 text-left transition-colors ${secili ? 'border-ates bg-white/[0.06]' : 'border-transparent hover:bg-white/[0.04]'}`}
       >
         <KatmanOnizleme kimlik={mod} soluk={!secili} />
         <span className={`min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium ${secili ? '' : 'text-ikincil'}`}>
           {t(`katmanlar.modlar.${mod}`)}
         </span>
-        <span aria-hidden className={`grid size-[16px] shrink-0 place-items-center rounded-full border ${secili ? 'border-guclu' : 'border-eksen'}`}>
-          {secili && <span className="size-2 rounded-full bg-guclu" />}
+        <span aria-hidden className={`grid size-[14px] shrink-0 place-items-center border ${secili ? 'border-white' : 'border-white/30'}`}>
+          {secili && <span className="size-1.5 bg-white" />}
         </span>
       </button>
     </li>
@@ -75,7 +75,7 @@ function AnahtarSatiri({ anahtar, etkin }: { anahtar: HaritaAnahtari; etkin: boo
         aria-checked={gorunen}
         disabled={!etkin}
         onClick={() => degistir(anahtar)}
-        className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left enabled:hover:bg-white/[0.05] disabled:opacity-40"
+        className="flex w-full items-center gap-3 border-l-2 border-transparent px-2 py-1.5 text-left enabled:hover:bg-white/[0.04] disabled:opacity-40"
       >
         <KatmanOnizleme kimlik={anahtar} soluk={!gorunen} />
         <span className={`min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium ${gorunen ? '' : 'text-ikincil'}`}>

@@ -44,14 +44,14 @@ export function OnemliOlaylar({ veri }: { veri: OlayVerisi }) {
   }, [secili])
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col border-t border-white/[0.05]">
-      <h2 className="shrink-0 px-5 pt-4 pb-2 text-[13.5px] leading-[18px] font-semibold">{t('olaylar.baslik')}</h2>
+    <section className="flex min-h-0 flex-1 flex-col border-t border-white/[0.08]">
+      <h2 className="font-baslik shrink-0 px-5 pt-4 pb-2 text-[14px] leading-[18px] font-semibold text-white">{t('olaylar.baslik')}</h2>
       <div ref={liste} className="flex-1 overflow-y-auto px-5 pb-4">
         {/* Ray: sol kenarda ince çizgi; gün ve olay çentikleri ona değer */}
         <div className="ml-1 border-l border-white/20 pl-5">
           {gunler.map((g, gi) => (
             <div key={g.anahtar} className={gi ? 'mt-5' : ''}>
-              <h3 className="relative text-[19px] leading-6 font-semibold text-white">
+              <h3 className="font-baslik relative text-[19px] leading-6 font-semibold text-white">
                 <span aria-hidden className="absolute top-1/2 -left-5 h-px w-3 bg-white" />
                 {gunAyUzun(g.olaylar[0].zaman)}
               </h3>

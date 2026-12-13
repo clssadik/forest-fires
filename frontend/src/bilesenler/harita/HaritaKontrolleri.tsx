@@ -23,15 +23,15 @@ export function HaritaKontrolleri({ veri, tamEkran }: { veri: OlayVerisi; tamEkr
       <div className="absolute right-[calc(var(--sag-ortu,0px)+1rem)] bottom-4 z-30 transition-[right] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]">
         <OlcekCubugu />
       </div>
-      <div className="absolute bottom-4 left-[calc((100%-var(--sag-ortu,0px))/2)] z-30 flex -translate-x-1/2 transition-[left] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] items-center gap-0.5 rounded-full bg-panel/80 p-1 text-[13px] whitespace-nowrap text-white backdrop-blur-xl ring-1 ring-white/[0.10] shadow-[0_8px_24px_rgba(0,0,0,0.45)] select-none">
-        <div className="flex rounded-full bg-white/[0.08] p-0.5 font-semibold">
+      <div className="absolute bottom-4 left-[calc((100%-var(--sag-ortu,0px))/2)] z-30 flex -translate-x-1/2 transition-[left] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] items-center gap-0.5 border border-white/[0.12] bg-black/75 p-1 text-[13px] whitespace-nowrap text-white backdrop-blur-md select-none">
+        <div className="font-baslik flex bg-white/[0.06] p-0.5 font-semibold">
           {(['2B', '3B'] as GorunumKipi[]).map((k) => (
             <button
               key={k}
               type="button"
               onClick={() => kipAyarla(k)}
               aria-pressed={kip === k}
-              className={`h-[24px] rounded-full px-2.5 ${kip === k ? 'bg-guclu text-zemin' : 'text-white/55 hover:text-white'}`}
+              className={`h-[24px] px-2.5 ${kip === k ? 'bg-white text-black' : 'text-white/55 hover:text-white'}`}
             >
               {t(k === '2B' ? 'harita.kip2B' : 'harita.kip3B')}
             </button>
@@ -86,7 +86,7 @@ function Dugme({
       title={etiket}
       aria-label={etiket}
       onClick={onClick}
-      className="grid size-[28px] place-items-center rounded-full hover:bg-white/10"
+      className="grid size-[28px] place-items-center text-white/80 transition-colors hover:bg-white/10 hover:text-white"
     >
       {children}
     </button>

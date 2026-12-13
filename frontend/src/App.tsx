@@ -5,7 +5,8 @@ import { Harita } from './bilesenler/harita/Harita'
 import { ModelSayfasi } from './bilesenler/model/ModelSayfasi'
 import { CEKMECE_GENISLIGI, SagCekmece, SagRay } from './bilesenler/olay/SagRay'
 import { ZamanPaneli } from './bilesenler/olay/ZamanPaneli'
-import { UstBar } from './bilesenler/ustBar/UstBar'
+import { BaglamSeridi } from './bilesenler/ustBar/BaglamSeridi'
+import { EditoryalUstBar } from './bilesenler/giris/EditoryalUstBar'
 import { useOlay } from './durum/olay'
 import { useOlayDuzeni } from './durum/olayDuzeni'
 import { useSayfa } from './durum/sayfa'
@@ -37,10 +38,13 @@ function App() {
   }, [])
 
   const canliSecimAcik = sayfa === 'canli' && canliGorunum === 'secim'
+  const ucBoyutlu = sayfa === 'olay' || (sayfa === 'canli' && !canliSecimAcik)
 
   return (
-    <div className="flex h-full flex-col bg-zemin">
-      {sayfa !== 'giris' && sayfa !== 'model' && <UstBar />}
+    <div className="flex h-full flex-col bg-black">
+      {/* Ana Sayfa ve Model navbar'ı kendi kaydırma kaplarında çizer; diğer sayfalarda en üstte sabit durur. */}
+      {sayfa !== 'giris' && sayfa !== 'model' && <EditoryalUstBar tamGenislik />}
+      {ucBoyutlu && <BaglamSeridi />}
       {sayfa === 'giris' ? (
         <div key="giris" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-black">
           <GirisSayfasi />
@@ -52,16 +56,17 @@ function App() {
       ) : canliSecimAcik ? (
         <CanliSayfasi />
       ) : (
-        <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
-          {/* Sağ çekmece haritanın üstüne kayarak gelir; 3B tuval hiç daralmaz. Haritanın sağdaki
-              öğeleri ve zaman paneli `--sag-ortu` (çekmece + 8px ada boşluğu) kadar sola kayar. */}
-          <div className="flex min-w-0 flex-1 gap-2">
+        <div className="flex min-h-0 flex-1">
+          {/* Paneller boşluksuz, ince çizgilerle ayrılır. Sağ çekmece haritanın üstüne kayarak gelir;
+              3B tuval hiç daralmaz. Haritanın sağdaki öğeleri ve zaman paneli `--sag-ortu` (çekmece
+              genişliği) kadar sola kayar. */}
+          <div className="flex min-w-0 flex-1">
             <div
               className="relative flex min-w-0 flex-1 overflow-hidden"
-              style={{ '--sag-ortu': cekmeceAcik ? `${CEKMECE_GENISLIGI + 8}px` : '0px' } as CSSProperties}
+              style={{ '--sag-ortu': cekmeceAcik ? `${CEKMECE_GENISLIGI}px` : '0px' } as CSSProperties}
             >
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl ring-1 ring-inset ring-white/[0.07]">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <Harita />
                 </main>
                 <div className="mr-[var(--sag-ortu)] transition-[margin] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]">
