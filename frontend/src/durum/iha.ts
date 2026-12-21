@@ -15,7 +15,46 @@ export interface IhaAnlikKonum {
   durum: number
 }
 
+export type IhaKameraMod = 'eo' | 'ir'
+export type IhaTermalPalet = 'ironbow' | 'whitehot'
+
+export interface IhaKameraTelemetri {
+  ihaId: number
+  ad: string
+  renk: string
+  irtifaM: number
+  hizKmSa: number
+  yonDerece: number
+  batarya: number
+  durum: number
+  gimbalEgim: number
+  spiX: number
+  spiZ: number
+  spiYukseklikM: number
+  mesafeM: number
+  maksSicaklikC: number
+  atesGorunuyor: boolean
+}
+
 const anlikKonumlar = new Map<number, IhaAnlikKonum>()
+let kameraTuval: HTMLCanvasElement | null = null
+let kameraTelemetri: IhaKameraTelemetri | null = null
+
+export function ihaKameraTuvalBagla(canvas: HTMLCanvasElement | null) {
+  kameraTuval = canvas
+}
+
+export function ihaKameraTuvalAl(): HTMLCanvasElement | null {
+  return kameraTuval
+}
+
+export function ihaKameraTelemetriYaz(t: IhaKameraTelemetri | null) {
+  kameraTelemetri = t
+}
+
+export function ihaKameraTelemetriAl(): IhaKameraTelemetri | null {
+  return kameraTelemetri
+}
 
 export function ihaKonumYaz(id: number, konum: IhaAnlikKonum) {
   anlikKonumlar.set(id, konum)
@@ -84,6 +123,11 @@ interface IhaDurumu {
   ihaSayisi: number
   algoritma: IhaAlgoritma
   takipId: number | null
+  kameraAcik: boolean
+  kameraMod: IhaKameraMod
+  termalPalet: IhaTermalPalet
+  kameraZoom: number
+  kameraTamEkran: boolean
   yukleme: 'bos' | 'yukleniyor' | 'hazir' | 'hata'
   hata: string | null
   veri: IhaPaketi | null
@@ -94,6 +138,12 @@ interface IhaDurumu {
   ihaSayisiAyarla: (n: number) => void
   algoritmaAyarla: (a: IhaAlgoritma) => void
   takipDegistir: (id: number | null) => void
+  kameraAc: (id: number, mod?: IhaKameraMod, tamEkran?: boolean) => void
+  kameraKapat: () => void
+  kameraModAyarla: (mod: IhaKameraMod) => void
+  termalPaletAyarla: (palet: IhaTermalPalet) => void
+  kameraZoomAyarla: (zoom: number) => void
+  kameraTamEkranDegistir: () => void
   yukle: (ad: string) => Promise<void>
   sifirla: () => void
 }
@@ -105,6 +155,11 @@ export const useIha = create<IhaDurumu>((set, get) => ({
   ihaSayisi: 3,
   algoritma: 'optimize',
   takipId: null,
+  kameraAcik: false,
+  kameraMod: 'eo',
+  termalPalet: 'ironbow',
+  kameraZoom: 1,
+  kameraTamEkran: false,
   yukleme: 'bos',
   hata: null,
   veri: null,
@@ -113,17 +168,54 @@ export const useIha = create<IhaDurumu>((set, get) => ({
   etkinDegistir: () =>
     set((d) => {
       const yeni = !d.etkin
-      if (!yeni) ihaKonumlariTemizle()
-      return { etkin: yeni, takipId: yeni ? d.takipId : null }
+      if (!yeni) {
+        ihaKonumlariTemizle()
+        kameraTelemetri = null
+      }
+      return {
+        etkin: yeni,
+        takipId: yeni ? d.takipId : null,
+        kameraAcik: yeni ? d.kameraAcik : false,
+        kameraTamEkran: yeni ? d.kameraTamEkran : false,
+      }
     }),
 
   etkinAc: () => set({ etkin: true }),
 
-  ihaSayisiAyarla: (ihaSayisi) => set({ ihaSayisi, takipId: null }),
+  ihaSayisiAyarla: (ihaSayisi) =>
+    set({ ihaSayisi, takipId: null, kameraAcik: false, kameraTamEkran: false }),
 
-  algoritmaAyarla: (algoritma) => set({ algoritma, takipId: null }),
+  algoritmaAyarla: (algoritma) =>
+    set({ algoritma, takipId: null, kameraAcik: false, kameraTamEkran: false }),
 
-  takipDegistir: (id) => set((d) => ({ takipId: d.takipId === id ? null : id })),
+  takipDegistir: (id) =>
+    set((d) => {
+      const ayni = d.takipId === id
+      return {
+        takipId: ayni ? null : id,
+        kameraAcik: ayni ? false : id !== null,
+        kameraTamEkran: ayni ? false : d.kameraTamEkran,
+      }
+    }),
+
+  kameraAc: (id, mod, tamEkran) =>
+    set((d) => ({
+      etkin: true,
+      takipId: id,
+      kameraAcik: true,
+      kameraMod: mod ?? d.kameraMod,
+      kameraTamEkran: tamEkran ?? d.kameraTamEkran,
+    })),
+
+  kameraKapat: () => set({ kameraAcik: false, kameraTamEkran: false }),
+
+  kameraModAyarla: (kameraMod) => set({ kameraMod }),
+
+  termalPaletAyarla: (termalPalet) => set({ termalPalet }),
+
+  kameraZoomAyarla: (z) => set({ kameraZoom: Math.min(Math.max(Math.round(z * 2) / 2, 1), 4) }),
+
+  kameraTamEkranDegistir: () => set((d) => ({ kameraTamEkran: !d.kameraTamEkran })),
 
   yukle: async (ad) => {
     const { ihaSayisi, algoritma, anahtar, yukleme } = get()
@@ -144,6 +236,15 @@ export const useIha = create<IhaDurumu>((set, get) => ({
   sifirla: () => {
     istekSayaci += 1
     ihaKonumlariTemizle()
-    set({ yukleme: 'bos', hata: null, veri: null, anahtar: null, takipId: null })
+    kameraTelemetri = null
+    set({
+      yukleme: 'bos',
+      hata: null,
+      veri: null,
+      anahtar: null,
+      takipId: null,
+      kameraAcik: false,
+      kameraTamEkran: false,
+    })
   },
 }))

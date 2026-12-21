@@ -1,4 +1,4 @@
-import { Line } from '@react-three/drei'
+import { Html, Line } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Color, type Group, type InstancedMesh, Matrix4 } from 'three'
@@ -154,7 +154,7 @@ function IhaPencereSahnesi({
   const usY = veri.araziY(paket.us.x, paket.us.z) * kabartma
 
   return (
-    <group>
+    <group name="iha-filosu">
       {/* Güvenli İHA üssü işareti */}
       <group position={[paket.us.x, usY + 0.04, paket.us.z]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
@@ -218,6 +218,31 @@ function IhaPencereSahnesi({
                   <meshBasicMaterial color={iha.renk} toneMapped={false} />
                 </mesh>
               </group>
+
+              {/* Harita üstü çağrı adı ve irtifa etiketi (FireTrace stili) */}
+              <Html
+                position={[0, olcek * 0.45, 0]}
+                center
+                distanceFactor={14}
+                zIndexRange={[10, 0]}
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onTakip(iha.id)
+                  }}
+                  className={`pointer-events-auto flex items-center gap-1.5 border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap backdrop-blur-sm transition-colors ${
+                    secili
+                      ? 'border-ates bg-black/90 text-white'
+                      : 'border-white/20 bg-black/75 text-white/90 hover:border-white/50'
+                  }`}
+                >
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: iha.renk }} />
+                  <span className="font-baslik font-semibold">{iha.ad}</span>
+                  <span className="text-white/55 tabular-nums">{paket.profil.irtifa_m} m</span>
+                </button>
+              </Html>
 
               {/* Aşağı bakan saydam sensör tarama konisi */}
               <mesh position={[0, -irtifaKm * 0.5, 0]}>

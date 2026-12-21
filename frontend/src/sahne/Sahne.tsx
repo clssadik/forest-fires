@@ -14,6 +14,7 @@ import { CevreArazisi } from './CevreArazisi'
 import { GecisNoktalari } from './GecisNoktalari'
 import { Gokyuzu } from './Gokyuzu'
 import { IhaFilosu } from './IhaFilosu'
+import { IhaKameraAktarici } from './IhaKameraAktarici'
 import { KameraKontrol } from './KameraKontrol'
 import { RuzgarCizgileri } from './RuzgarCizgileri'
 import { SeciliOlayIsareti } from './SeciliOlayIsareti'
@@ -94,6 +95,7 @@ export function Sahne({ veri }: { veri: OlayVerisi }) {
       <GecisNoktalari veri={veri} />
       <SeciliOlayIsareti veri={veri} kabartma={etiketKabartma} />
       <IhaFilosu veri={veri} kabartma={etiketKabartma} />
+      <IhaKameraAktarici veri={veri} />
 
       <UniformGuncelleyici veri={veri} />
       <KameraKontrol veri={veri} />

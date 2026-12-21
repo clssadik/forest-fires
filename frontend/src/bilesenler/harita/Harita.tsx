@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useOlay } from '../../durum/olay'
 import { Sahne } from '../../sahne/Sahne'
 import { HaritaKontrolleri } from './HaritaKontrolleri'
+import { IhaKameraPenceresi } from './IhaKameraPenceresi'
 import { ModLejanti } from './ModLejanti'
 import { Pusula } from './Pusula'
 import { RadarBilgisi } from './RadarBilgisi'
@@ -71,6 +72,7 @@ export function Harita() {
             </div>
           )}
           <Saat veri={veri} />
+          <IhaKameraPenceresi veri={veri} />
           <RadarBilgisi />
           <ModLejanti veri={veri} />
           <HaritaKontrolleri veri={veri} tamEkran={tamEkran} />

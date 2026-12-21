@@ -25,6 +25,7 @@ export function IhaSekmesi({ veri }: { veri: OlayVerisi }) {
   const ihaSayisiAyarla = useIha((d) => d.ihaSayisiAyarla)
   const algoritmaAyarla = useIha((d) => d.algoritmaAyarla)
   const takipDegistir = useIha((d) => d.takipDegistir)
+  const kameraAc = useIha((d) => d.kameraAc)
   const yukle = useIha((d) => d.yukle)
   const zaman = useZaman((d) => d.t)
 
@@ -212,6 +213,23 @@ export function IhaSekmesi({ veri }: { veri: OlayVerisi }) {
                             background: bat < 25 ? '#ec5a3a' : iha.renk,
                           }}
                         />
+                      </div>
+
+                      <div className="mt-2.5 flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => kameraAc(iha.id, 'eo', true)}
+                          className="font-baslik flex-1 bg-ates px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-ates-acik"
+                        >
+                          {t('iha.kamera.tamEkranButon')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => kameraAc(iha.id, 'ir', false)}
+                          className="font-baslik border border-white/[0.18] px-2.5 py-1 text-[11px] font-semibold text-white/85 transition-colors hover:border-white/45 hover:text-white"
+                        >
+                          {t('iha.kamera.termalButon')}
+                        </button>
                       </div>
                     </li>
                   )

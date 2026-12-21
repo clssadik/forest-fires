@@ -648,6 +648,17 @@
     "takipEt": "Takip et",
     "takibiBirak": "Takibi bırak",
     "profilOzeti": "{{hiz}} m/s · {{batarya}} dk batarya · {{gorus}} m şerit",
-    "us": "İHA Üssü"
+    "us": "İHA Üssü",
+    "kamera": {
+      "eoEtiket": "EO · GÜNDÜZ",
+      "irIronbow": "IR · IRONBOW",
+      "irWhitehot": "IR · BEYAZ SICAK",
+      "beyazSicak": "Beyaz sıcak",
+      "atesEtiket": "ATEŞ {{sicaklik}} °C",
+      "tamEkran": "Tam ekran",
+      "kucult": "Küçült",
+      "tamEkranButon": "Tam ekran kamera",
+      "termalButon": "Termal (IR)"
+    }
   }
 }
