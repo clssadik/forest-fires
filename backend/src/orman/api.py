@@ -448,4 +448,37 @@ def olay_bandi(ad: str, bant: str) -> Response:
     )
 
 
+@app.get("/api/yanginlar/{ad}/iha")
+def olay_iha(
+    ad: str,
+    iha_sayisi: int = 3,
+    algoritma: Literal["optimize", "baseline"] = "optimize",
+) -> dict:
+    """Seçilen yangın için dinamik çoklu İHA keşif rotaları ve Baseline/Optimize kıyası."""
+    from orman.iha.planlayici import iha_gorev_simulasyonu
+
+    paket = _canli_olay_paketi(ad) if _canli_mi(ad) else _guncel_olay_paketi(ad)
+    bilgi = paket.bilgi
+    izg = bilgi["izgara"]
+    tutusma = bilgi["tutusma"]
+    ruzgar_yon = bilgi["seriler"]["ruzgar_yon"][0] if bilgi["seriler"].get("ruzgar_yon") else 0.0
+    t0 = datetime.fromisoformat(bilgi["tutusma_utc"])
+    t1 = datetime.fromisoformat(bilgi["bitis_utc"])
+    bitis_saat = max((t1 - t0).total_seconds() / 3600.0, 1.0)
+    try:
+        return iha_gorev_simulasyonu(
+            toa_dk=paket.bantlar["model_toa"],
+            hucre_m=float(izg["hucre_m"]),
+            genislik_km=float(izg["genislik_km"]),
+            yukseklik_km=float(izg["yukseklik_km"]),
+            tutusma_xz=(float(tutusma["x"]), float(tutusma["z"])),
+            ruzgar_yonu_derece=float(ruzgar_yon),
+            bitis_saat=bitis_saat,
+            iha_sayisi=iha_sayisi,
+            algoritma=algoritma,
+        )
+    except ValueError as hata:
+        raise HTTPException(400, str(hata)) from hata
+
+
 statik_bagla(app)
