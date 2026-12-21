@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
@@ -39,7 +40,15 @@ from orman.statik import statik_bagla
 
 _YOK = np.iinfo(np.uint16).max
 _ONBELLEK_SURUM = 2
-_CANLI_AD_RE = re.compile(r"^canli_[0-9_]+s$")
+_CANLI_AD_RE = re.compile(r"^canli_[0-9_]+s(?:_(?:yaz|ozel_[0-9m_]+))?$")
+
+
+class CanliHavaAyari(BaseModel):
+    mod: Literal["guncel", "yaz", "ozel"] = "guncel"
+    sicaklik_c: float | None = None
+    bagil_nem: float | None = None
+    ruzgar_ms: float | None = None
+    ruzgar_yonu: float | None = None
 
 
 class CanliSimulasyonIstegi(BaseModel):
@@ -47,6 +56,7 @@ class CanliSimulasyonIstegi(BaseModel):
     boylam: float
     saat: int = 24
     baslik: str | None = None
+    hava: CanliHavaAyari | None = None
 
 
 def _canli_mi(ad: str) -> bool:
@@ -398,6 +408,7 @@ def canli_simulasyon(istek: CanliSimulasyonIstegi) -> dict:
             boylam=istek.boylam,
             saat=istek.saat,
             baslik=istek.baslik,
+            hava_ayari=istek.hava.model_dump() if istek.hava else None,
         )
     except ValueError as hata:
         raise HTTPException(400, str(hata)) from hata

@@ -83,8 +83,8 @@ def test_canli_simulasyon_tam_dongu(tmp_path, monkeypatch):
     monkeypatch.setattr(
         canli,
         "canli_simulasyon_calistir",
-        lambda enlem, boylam, saat=24, baslik=None: asil(
-            enlem, boylam, saat=saat, baslik=baslik, calisma=2
+        lambda enlem, boylam, saat=24, baslik=None, hava_ayari=None: asil(
+            enlem, boylam, saat=saat, baslik=baslik, calisma=2, hava_ayari=hava_ayari
         ),
     )
 
@@ -267,3 +267,82 @@ def test_nokta_kontrol_uc_noktasi(monkeypatch):
     assert yanit.status_code == 400
 
     canli._nokta_ornekle.cache_clear()
+
+
+def test_canli_hava_modlari_ve_yayilmadi(tmp_path, monkeypatch):
+    monkeypatch.setattr(canli, "ISLENMIS_VERI_DIZINI", tmp_path)
+    monkeypatch.setattr(api, "ISLENMIS_VERI_DIZINI", tmp_path)
+    monkeypatch.setattr(canli, "YARI_GENISLIK_DERECE", 0.015)
+
+    def _sahte_dem(izgara):
+        s, c = izgara.sekil
+        y = np.linspace(100.0, 220.0, s, dtype=np.float32)[:, None]
+        return np.broadcast_to(y, (s, c)).copy()
+
+    def _sahte_ortu(izgara):
+        ortu = np.full(izgara.sekil, 10, dtype=np.uint8)
+        return ortu, arazi_ortusu.yakit_sinifina_cevir(ortu)
+
+    def _tahmin_cagrilmamali(*_args, **_kwargs):
+        raise AssertionError("Yaz veya özel hava modunda Open-Meteo çağrılmamalı")
+
+    monkeypatch.setattr(dem, "uzaktan_oku", _sahte_dem)
+    monkeypatch.setattr(arazi_ortusu, "uzaktan_oku", _sahte_ortu)
+    monkeypatch.setattr(hava, "tahmin_indir", _tahmin_cagrilmamali)
+
+    asil = canli.canli_simulasyon_calistir
+    monkeypatch.setattr(
+        canli,
+        "canli_simulasyon_calistir",
+        lambda enlem, boylam, saat=24, baslik=None, hava_ayari=None: asil(
+            enlem, boylam, saat=saat, baslik=baslik, calisma=2, hava_ayari=hava_ayari
+        ),
+    )
+
+    # 1) Yaz havası: yayılır, Open-Meteo'ya gitmez
+    yanit = client.post(
+        "/api/canli/simulasyon",
+        json={"enlem": 36.85, "boylam": 28.25, "saat": 12, "hava": {"mod": "yaz"}},
+    )
+    assert yanit.status_code == 200
+    ozet = yanit.json()
+    assert ozet["ad"] == "canli_3685_2825_12s_yaz"
+    bilgi = client.get(f"/api/yanginlar/{ozet['ad']}/olay").json()
+    assert bilgi["canli"]["hava_modu"] == "yaz"
+    assert bilgi["canli"]["yayilmadi"] is False
+    assert bilgi["model"]["bitis"]["model_ha"] > 1.0
+
+    # 2) Yüksek nemli özel hava: tutuşma hücresinde söner (yayilmadi=True)
+    yanit = client.post(
+        "/api/canli/simulasyon",
+        json={
+            "enlem": 36.85,
+            "boylam": 28.25,
+            "saat": 12,
+            "hava": {
+                "mod": "ozel",
+                "sicaklik_c": 8.0,
+                "bagil_nem": 90.0,
+                "ruzgar_ms": 2.0,
+                "ruzgar_yonu": 270.0,
+            },
+        },
+    )
+    assert yanit.status_code == 200
+    ozet = yanit.json()
+    assert ozet["ad"] == "canli_3685_2825_12s_ozel_8_90_20_270"
+    bilgi = client.get(f"/api/yanginlar/{ozet['ad']}/olay").json()
+    assert bilgi["canli"]["hava_modu"] == "ozel"
+    assert bilgi["canli"]["yayilmadi"] is True
+
+    # 3) Aralık dışı özel hava -> 400
+    yanit = client.post(
+        "/api/canli/simulasyon",
+        json={
+            "enlem": 36.85,
+            "boylam": 28.25,
+            "saat": 12,
+            "hava": {"mod": "ozel", "bagil_nem": 150.0},
+        },
+    )
+    assert yanit.status_code == 400

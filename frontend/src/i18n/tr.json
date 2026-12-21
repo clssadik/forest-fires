@@ -582,6 +582,23 @@
     "yakinYok": "1 km çevresinde yanabilir alan yok. Başka bir nokta seçin.",
     "sure": "Süre",
     "saatKisaltma": "{{saat}} saat",
+    "havaModu": "Hava",
+    "havaModlari": {
+      "guncel": "Güncel",
+      "yaz": "Yaz",
+      "ozel": "Özel"
+    },
+    "yazOzeti": "36 °C, %20 nem, 8 m/s kuzeybatıdan",
+    "ozelSicaklik": "Sıcaklık (°C)",
+    "ozelNem": "Nem (%)",
+    "ozelRuzgar": "Rüzgâr (m/s)",
+    "ozelYon": "Yön (°)",
+    "yuksekNemIpucu": "Şu anki nem yüksek (%{{nem}}); yangın yayılmadan sönebilir. Test için Yaz veya Özel havayı seçebilirsiniz.",
+    "yayilmadi": "Bu hava koşullarında yangın tutuşma noktasında söndü (yayılım yok).",
+    "rozetHava": {
+      "yaz": "Yaz havası",
+      "ozel": "Özel hava"
+    },
     "simuleEt": "Simüle et",
     "calisiyor": "Hesaplanıyor",
     "rozet": "Simülasyon, {{saat}} saat",

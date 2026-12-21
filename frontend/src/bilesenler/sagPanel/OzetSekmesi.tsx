@@ -66,6 +66,11 @@ function Dogruluk({ veri }: { veri: OlayVerisi }) {
             {canli.kalibre_bolge ? t('canli.dogrulandi') : t('canli.dogrulanmadi')}
           </span>
         </div>
+        {(canli.yayilmadi || (m.bitis != null && m.bitis.model_ha <= 0.1)) && (
+          <p className="mt-2 border border-sari/30 px-3 py-2 text-[11.5px] leading-4 text-sari">
+            {t('canli.yayilmadi')}
+          </p>
+        )}
         {canli.uyari && (
           <p className="mt-2 border border-sari/30 px-3 py-2 text-[11.5px] leading-4 text-sari">
             {canli.uyari}

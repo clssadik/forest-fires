@@ -52,11 +52,22 @@ export interface CanliSimulasyonYaniti {
   sure_sn: number
 }
 
+export type CanliHavaModu = 'guncel' | 'yaz' | 'ozel'
+
+export interface CanliHavaAyari {
+  mod: CanliHavaModu
+  sicaklik_c?: number
+  bagil_nem?: number
+  ruzgar_ms?: number
+  ruzgar_yonu?: number
+}
+
 export interface CanliSimulasyonIstegi {
   enlem: number
   boylam: number
   saat: number
   baslik?: string
+  hava?: CanliHavaAyari
 }
 
 export interface CanliNoktaBilgisi {
@@ -90,6 +101,8 @@ export interface OlayBilgisi {
     enlem: number
     boylam: number
     saat: number
+    hava_modu?: CanliHavaModu
+    yayilmadi?: boolean
   } | null
   model: {
     ad: string

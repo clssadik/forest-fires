@@ -186,7 +186,7 @@ function Seritler({ veri }: { veri: OlayVerisi }) {
       sicaklik,
       nem,
       yakit,
-      alanUst: guzelUst(Math.max(...model, ...firms) * 1.05),
+      alanUst: guzelUst(Math.max(Math.max(...model, ...firms) * 1.05, 1)),
       hizUst: kirpilmisUst(hiz),
       ruzgarUst: guzelUst(Math.max(...ruzgar) * 1.1),
       sicaklikUst: guzelUst(Math.max(...sicaklik) * 1.1),

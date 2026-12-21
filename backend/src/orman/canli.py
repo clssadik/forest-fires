@@ -11,7 +11,7 @@ import json
 import math
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
 import numpy as np
@@ -252,8 +252,78 @@ def _utm_crs(boylam: float) -> str:
     return "EPSG:32637"
 
 
-def _canli_ad(enlem: float, boylam: float, saat: int) -> str:
-    return f"canli_{round(enlem * 100)}_{round(boylam * 100)}_{saat}s"
+def _ozel_hava_degerleri(hava_ayari: dict | None) -> dict[str, float]:
+    ayar = hava_ayari or {}
+    return {
+        k: float(ayar[k] if ayar.get(k) is not None else varsayilan)
+        for k, varsayilan in YAZ_HAVASI.items()
+    }
+
+
+def _canli_ad(enlem: float, boylam: float, saat: int, hava_ayari: dict | None = None) -> str:
+    temel = f"canli_{round(enlem * 100)}_{round(boylam * 100)}_{saat}s"
+    mod = (hava_ayari or {}).get("mod", "guncel")
+    if mod == "yaz":
+        return f"{temel}_yaz"
+    if mod == "ozel":
+        d = _ozel_hava_degerleri(hava_ayari)
+        t = round(d["sicaklik_c"])
+        h = round(d["bagil_nem"])
+        w = round(d["ruzgar_ms"] * 10)
+        y = round(d["ruzgar_yonu"]) % 360
+        t_str = f"m{abs(t)}" if t < 0 else str(t)
+        return f"{temel}_ozel_{t_str}_{h}_{w}_{y}"
+    return temel
+
+
+YAZ_HAVASI = {
+    "sicaklik_c": 36.0,
+    "bagil_nem": 20.0,
+    "ruzgar_ms": 8.0,
+    "ruzgar_yonu": 315.0,
+}
+
+
+def _sentetik_tahmin(
+    enlem: float,
+    boylam: float,
+    saat: int,
+    sicaklik_c: float,
+    bagil_nem: float,
+    ruzgar_ms: float,
+    ruzgar_yonu: float,
+) -> pd.DataFrame:
+    """Sabit yaz veya özel hava koşullarından saatlik tahmin tablosu üretir."""
+    if not (-10.0 <= sicaklik_c <= 55.0):
+        raise ValueError("Sıcaklık -10 ile 55 °C arasında olmalı.")
+    if not (5.0 <= bagil_nem <= 100.0):
+        raise ValueError("Bağıl nem %5 ile %100 arasında olmalı.")
+    if not (0.0 <= ruzgar_ms <= 35.0):
+        raise ValueError("Rüzgâr hızı 0 ile 35 m/s arasında olmalı.")
+    yon_norm = ruzgar_yonu % 360.0
+    bas = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    n = saat + 2
+    zamanlar = [(bas + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M:%SZ") for i in range(n)]
+    hiz = np.full(n, ruzgar_ms, dtype=np.float64)
+    yon = np.full(n, yon_norm, dtype=np.float64)
+    u, v = hava.ruzgar_uv(hiz, yon)
+    return pd.DataFrame(
+        {
+            "zaman_utc": zamanlar,
+            "nokta": 0,
+            "enlem": enlem,
+            "boylam": boylam,
+            "rakim": 0.0,
+            "sicaklik_c": np.full(n, sicaklik_c, dtype=np.float64),
+            "bagil_nem": np.full(n, bagil_nem, dtype=np.float64),
+            "ruzgar_hizi_ms": hiz,
+            "ruzgar_yonu": yon,
+            "ruzgar_esinti_ms": hiz * 1.4,
+            "yagis_mm": np.zeros(n, dtype=np.float64),
+            "ruzgar_u": u,
+            "ruzgar_v": v,
+        }
+    )
 
 
 def _en_yakin_yanabilir(
@@ -351,6 +421,7 @@ def _olay_paketi_kur(
     hava_meta: dict,
     kalibre: bool,
     uyari: str | None,
+    hava_modu: str = "guncel",
 ) -> tuple[dict, dict[str, np.ndarray]]:
     hucre_m = izgara.cozunurluk
     k = kaba_carpan(izgara.sekil)
@@ -441,6 +512,8 @@ def _olay_paketi_kur(
     tutusma_utc = hava_meta["tutusma_utc"]
     bitis_utc = tutusma_utc + timedelta(hours=saat)
     bitis_model_ha = round(float(model_ha[-1]), 1) if model_ha else 0.0
+    yanan_hucre = int(np.count_nonzero(np.isfinite(toa) & (toa <= saat * 60.0)))
+    yayilmadi = yanan_hucre <= 1
 
     bilgi = {
         "ad": izgara.ad,
@@ -517,6 +590,8 @@ def _olay_paketi_kur(
             "enlem": enlem,
             "boylam": boylam,
             "saat": saat,
+            "hava_modu": hava_modu,
+            "yayilmadi": yayilmadi,
         },
     }
     return bilgi, bantlar
@@ -528,6 +603,7 @@ def canli_simulasyon_calistir(
     saat: int = 24,
     baslik: str | None = None,
     calisma: int = 20,
+    hava_ayari: dict | None = None,
 ) -> dict:
     """Türkiye içindeki bir nokta için canlı yayılım simülasyonu çalıştırır ve web paketini yazar."""
     bati, guney, dogu, kuzey = TURKIYE_BBOX
@@ -536,18 +612,29 @@ def canli_simulasyon_calistir(
     if not (6 <= saat <= 48):
         raise ValueError("Simülasyon süresi 6 ile 48 saat arasında olmalı.")
 
+    hava_modu = (hava_ayari or {}).get("mod", "guncel")
+    if hava_modu not in ("guncel", "yaz", "ozel"):
+        raise ValueError(f"Geçersiz hava modu: {hava_modu}")
+
     baslangic = time.perf_counter()
-    ad = _canli_ad(enlem, boylam, saat)
+    ad = _canli_ad(enlem, boylam, saat, hava_ayari)
     crs = _utm_crs(boylam)
     dlat = YARI_GENISLIK_DERECE
     dlon = YARI_GENISLIK_DERECE / math.cos(math.radians(enlem))
     bbox: BBox = (boylam - dlon, enlem - dlat, boylam + dlon, enlem + dlat)
     izgara = Izgara.bboxtan(ad, bbox, crs, 30.0)
 
+    def _hava_hazirla() -> pd.DataFrame:
+        if hava_modu == "yaz":
+            return _sentetik_tahmin(enlem, boylam, saat, **YAZ_HAVASI)
+        if hava_modu == "ozel":
+            return _sentetik_tahmin(enlem, boylam, saat, **_ozel_hava_degerleri(hava_ayari))
+        return hava.tahmin_indir(enlem, boylam, saat)
+
     with ThreadPoolExecutor(max_workers=3) as havuz:
         dem_f = havuz.submit(dem.uzaktan_oku, izgara)
         ortu_f = havuz.submit(arazi_ortusu.uzaktan_oku, izgara)
-        hava_f = havuz.submit(hava.tahmin_indir, enlem, boylam, saat)
+        hava_f = havuz.submit(_hava_hazirla)
         yukseklik = dem_f.result()
         ortu, yakit = ortu_f.result()
         tahmin = hava_f.result()
@@ -593,6 +680,7 @@ def canli_simulasyon_calistir(
         hava_meta=hava_meta,
         kalibre=kalibre,
         uyari=uyari,
+        hava_modu=hava_modu,
     )
 
     hedef_dizin = ISLENMIS_VERI_DIZINI / ad

@@ -7,6 +7,7 @@ import { CanliHarita, type HaritaOdakIstegi } from './CanliHarita'
 import { DURUM_RENGI, type NoktaDurumu } from './sabitler'
 
 const SURELER = [12, 24, 48] as const
+const HAVA_MODLARI = ['guncel', 'yaz', 'ozel'] as const
 /** Sol sütunun genişliği (px). */
 const SUTUN_GENISLIGI = 380
 /** Rüzgârın geldiği yönün sekiz bölmesi, kuzeyden saat yönünde. */
@@ -29,6 +30,13 @@ export function CanliSayfasi() {
 
   const [nokta, setNokta] = useState<Nokta | null>(null)
   const [saat, setSaat] = useState<(typeof SURELER)[number]>(24)
+  const [havaModu, setHavaModu] = useState<api.CanliHavaModu>('guncel')
+  const [ozelHava, setOzelHava] = useState({
+    sicaklik_c: 36,
+    bagil_nem: 20,
+    ruzgar_ms: 8,
+    ruzgar_yonu: 315,
+  })
   const [calisiyor, setCalisiyor] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
 
@@ -84,7 +92,9 @@ export function CanliSayfasi() {
     setCalisiyor(true)
     setHata(null)
     try {
-      const yanit = await api.canliSimulasyonBaslat({ ...nokta, saat })
+      const hava: api.CanliHavaAyari =
+        havaModu === 'ozel' ? { mod: 'ozel', ...ozelHava } : { mod: havaModu }
+      const yanit = await api.canliSimulasyonBaslat({ ...nokta, saat, hava })
       canliSonucAc(yanit.ad)
     } catch (e) {
       setHata(e instanceof Error ? e.message : String(e))
@@ -198,6 +208,55 @@ export function CanliSayfasi() {
           )}
         </section>
 
+        <section className="border-t border-white/[0.08] px-6 py-4">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="font-baslik text-[12.5px] font-medium text-white/45">{t('canli.havaModu')}</h2>
+            <HavaSecici deger={havaModu} onDegis={setHavaModu} />
+          </div>
+          {havaModu === 'guncel' && !yukleniyor && bilgi?.yanici && bilgi.hava && bilgi.hava.bagil_nem >= 78 && (
+            <p className="mt-3 border border-sari/30 px-3 py-2 text-[12px] leading-[1.45] text-sari">
+              {t('canli.yuksekNemIpucu', { nem: bilgi.hava.bagil_nem })}
+            </p>
+          )}
+          {havaModu === 'yaz' && <p className="mt-2.5 text-[12px] text-white/55 tabular-nums">{t('canli.yazOzeti')}</p>}
+          {havaModu === 'ozel' && (
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <SayiAlani
+                etiket={t('canli.ozelSicaklik')}
+                deger={ozelHava.sicaklik_c}
+                min={-10}
+                max={55}
+                adim={1}
+                onDegis={(v) => setOzelHava((h) => ({ ...h, sicaklik_c: v }))}
+              />
+              <SayiAlani
+                etiket={t('canli.ozelNem')}
+                deger={ozelHava.bagil_nem}
+                min={5}
+                max={100}
+                adim={1}
+                onDegis={(v) => setOzelHava((h) => ({ ...h, bagil_nem: v }))}
+              />
+              <SayiAlani
+                etiket={t('canli.ozelRuzgar')}
+                deger={ozelHava.ruzgar_ms}
+                min={0}
+                max={35}
+                adim={0.5}
+                onDegis={(v) => setOzelHava((h) => ({ ...h, ruzgar_ms: v }))}
+              />
+              <SayiAlani
+                etiket={t('canli.ozelYon')}
+                deger={ozelHava.ruzgar_yonu}
+                min={0}
+                max={359}
+                adim={15}
+                onDegis={(v) => setOzelHava((h) => ({ ...h, ruzgar_yonu: v }))}
+              />
+            </div>
+          )}
+        </section>
+
         <section className="flex items-center justify-between gap-4 border-t border-white/[0.08] px-6 py-4">
           <h2 className="font-baslik text-[12.5px] font-medium text-white/45">{t('canli.sure')}</h2>
           <SureSecici deger={saat} onDegis={setSaat} />
@@ -248,6 +307,69 @@ function Satir({ ad, children }: { ad: string; children: ReactNode }) {
 
 function Tire() {
   return <span className="text-white/25">—</span>
+}
+
+/** Güncel / Yaz / Özel hava seçicisi. */
+function HavaSecici({
+  deger,
+  onDegis,
+}: {
+  deger: api.CanliHavaModu
+  onDegis: (m: api.CanliHavaModu) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div role="radiogroup" aria-label={t('canli.havaModu')} className="font-baslik flex border border-white/[0.14] p-0.5">
+      {HAVA_MODLARI.map((m) => (
+        <button
+          key={m}
+          type="button"
+          role="radio"
+          aria-checked={deger === m}
+          onClick={() => onDegis(m)}
+          className={`h-[28px] px-2.5 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${
+            deger === m ? 'bg-white text-black' : 'text-white/55 hover:text-white'
+          }`}
+        >
+          {t(`canli.havaModlari.${m}`)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function SayiAlani({
+  etiket,
+  deger,
+  min,
+  max,
+  adim,
+  onDegis,
+}: {
+  etiket: string
+  deger: number
+  min: number
+  max: number
+  adim: number
+  onDegis: (v: number) => void
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[11px] text-white/50">{etiket}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={adim}
+        value={deger}
+        onChange={(e) => {
+          const v = Number(e.target.value)
+          if (Number.isFinite(v)) onDegis(Math.min(Math.max(v, min), max))
+        }}
+        className="h-8 border border-white/[0.14] bg-white/[0.03] px-2.5 text-[13px] text-white tabular-nums outline-none focus:border-white/40"
+      />
+    </label>
+  )
 }
 
 /** 12 / 24 / 48 saat bölmeli seçici. */
