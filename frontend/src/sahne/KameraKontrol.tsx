@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { OrthographicCamera as OrtoKamera, PerspectiveCamera as PerspektifKamera, Spherical, Vector3 } from 'three'
 import { useHarita } from '../durum/harita'
+import { ihaKonumAl, useIha } from '../durum/iha'
 import type { OlayVerisi } from '../olay/veri'
 import { kadrajHesapla, yanginDikdortgeni, yanginKutusu, type Kutu } from './kadraj'
 
@@ -178,6 +179,21 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
       kontrol.update()
       if (o >= 1) ucus.current = null
     } else if (kontrol) {
+      // Seçili İHA takibi: hedefi ve kamerayı İHA'nın konumuna yumuşakça kaydırır.
+      const { etkin: ihaEtkin, takipId } = useIha.getState()
+      const ihaK = ihaEtkin && takipId !== null ? ihaKonumAl(takipId) : undefined
+      if (ihaK) {
+        const dx = (ihaK.x - kontrol.target.x) * 0.12
+        const dy = (ihaK.y * 0.65 - kontrol.target.y) * 0.12
+        const dz = (ihaK.z - kontrol.target.z) * 0.12
+        kontrol.target.x += dx
+        kontrol.target.y += dy
+        kontrol.target.z += dz
+        camera.position.x += dx
+        camera.position.y += dy
+        camera.position.z += dz
+        kontrol.update()
+      }
       // Arazi sınırı: bakılan nokta dışarı taşarsa kamera da aynı kadar geri alınır.
       const t = kontrol.target
       kayma.current.set(

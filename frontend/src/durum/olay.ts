@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import * as api from '../olay/api'
 import { OlayVerisi, type OnemliOlay } from '../olay/veri'
 import { useHarita } from './harita'
+import { useIha } from './iha'
 import { useZaman } from './zaman'
 
 const SAAT = 3_600_000
@@ -57,6 +58,7 @@ export const useOlay = create<OlayDurumu>((set, get) => ({
       return
     }
     // Yükleme sürerken başka yangın seçilirse bu yüklemenin yanıtları atılır.
+    useIha.getState().sifirla()
     const guncel = () => get().ad === ad
     set({ ad, yukleme: 'yukleniyor', hata: null, veri: null, imlec: null, seciliOlay: null })
     try {

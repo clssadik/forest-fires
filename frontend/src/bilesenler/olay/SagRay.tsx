@@ -1,13 +1,15 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useIha } from '../../durum/iha'
 import { anahtarEtkin, HARITA_ANAHTARLARI, type HaritaAnahtari, useKatmanlar } from '../../durum/katmanlar'
 import { CEKMECELER, useOlayDuzeni, type Cekmece } from '../../durum/olayDuzeni'
 import type { OlayVerisi } from '../../olay/veri'
 import { AnalizSekmesi } from '../sagPanel/AnalizSekmesi'
+import { IhaSekmesi } from '../sagPanel/IhaSekmesi'
 import { KatmanListesi } from '../sagPanel/KatmanListesi'
 import { OzetSekmesi } from '../sagPanel/OzetSekmesi'
-import { IkonBilgi, IkonGrafik, IkonKapat, IkonKatman } from '../ikonlar'
+import { IkonBilgi, IkonGrafik, IkonIha, IkonKapat, IkonKatman } from '../ikonlar'
 import { RayDugmesi } from '../RayDugmesi'
 
 /** Çekmecenin genişliği (px); haritanın sağdaki öğeleri açıkken bu kadar sola kayar (`--sag-ortu`). */
@@ -21,6 +23,7 @@ const IKONLAR: Record<Cekmece, ReactNode> = {
   ozet: <IkonBilgi boyut={19} />,
   katmanlar: <IkonKatman boyut={19} />,
   analiz: <IkonGrafik boyut={19} />,
+  iha: <IkonIha boyut={19} />,
 }
 
 function AnahtarIkonu({ children }: { children: ReactNode }) {
@@ -81,6 +84,9 @@ export function SagRay() {
   const mod = useKatmanlar((d) => d.mod)
   const anahtarlar = useKatmanlar((d) => d.anahtarlar)
   const degistir = useKatmanlar((d) => d.degistir)
+  const ihaEtkin = useIha((d) => d.etkin)
+  const ihaEtkinDegistir = useIha((d) => d.etkinDegistir)
+  const ihaEtkinAc = useIha((d) => d.etkinAc)
   return (
     <nav
       aria-label={t('olayDuzeni.ray')}
@@ -92,7 +98,10 @@ export function SagRay() {
           ad={t(`sagPanel.sekmeler.${c}`)}
           ikon={IKONLAR[c]}
           secili={cekmece === c}
-          onClick={() => cekmeceDegistir(c)}
+          onClick={() => {
+            if (c === 'iha' && cekmece !== 'iha') ihaEtkinAc()
+            cekmeceDegistir(c)
+          }}
           ipucu="sol"
         />
       ))}
@@ -110,6 +119,13 @@ export function SagRay() {
           />
         )
       })}
+      <RayDugmesi
+        ad={t('katmanlar.anahtarlar.iha')}
+        ikon={<IkonIha boyut={18} />}
+        secili={ihaEtkin}
+        onClick={ihaEtkinDegistir}
+        ipucu="sol"
+      />
     </nav>
   )
 }
@@ -173,6 +189,7 @@ function CekmeceIcerigi({ cekmece, veri }: { cekmece: Cekmece; veri: OlayVerisi 
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
           {cekmece === 'katmanlar' && <KatmanListesi />}
           {veri && cekmece === 'analiz' && <AnalizSekmesi veri={veri} />}
+          {veri && cekmece === 'iha' && <IhaSekmesi veri={veri} />}
         </div>
       )}
     </motion.div>

@@ -5,7 +5,7 @@ import { create } from 'zustand'
  * tarayıcıda (localStorage) hatırlanır; depolama kapalıysa varsayılanla açılır. Alttaki zaman
  * şeritleri her zaman açıktır, seçenek değildir.
  */
-export const CEKMECELER = ['ozet', 'katmanlar', 'analiz'] as const
+export const CEKMECELER = ['ozet', 'katmanlar', 'analiz', 'iha'] as const
 export type Cekmece = (typeof CEKMECELER)[number]
 
 const ANAHTAR = 'orman.olayDuzeni'

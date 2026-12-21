@@ -13,6 +13,7 @@ describe('cekmeceOku', () => {
   it('geçerli kaydı okur', () => {
     expect(cekmeceOku(depo('{"cekmece":null}'))).toBeNull()
     expect(cekmeceOku(depo('{"cekmece":"analiz","seritlerAcik":false}'))).toBe('analiz')
+    expect(cekmeceOku(depo('{"cekmece":"iha"}'))).toBe('iha')
   })
   it("Analiz'e katılan eski sekmeleri Analiz'e çevirir", () => {
     expect(cekmeceOku(depo('{"cekmece":"kanitlar"}'))).toBe('analiz')
@@ -20,7 +21,7 @@ describe('cekmeceOku', () => {
   })
   it('bozuk ya da bilinmeyen değerde varsayılana düşer', () => {
     expect(cekmeceOku(depo('{bozuk'))).toBe(VARSAYILAN_CEKMECE)
-    expect(cekmeceOku(depo('{"cekmece":"iha"}'))).toBe(VARSAYILAN_CEKMECE)
+    expect(cekmeceOku(depo('{"cekmece":"bilinmeyen"}'))).toBe(VARSAYILAN_CEKMECE)
   })
   it('depolama hata atarsa varsayılanı döner', () => {
     const atan = {

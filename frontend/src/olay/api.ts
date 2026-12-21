@@ -42,6 +42,58 @@ export interface HamOlay {
   yukseklik_m?: number
 }
 
+export type IhaAlgoritma = 'optimize' | 'baseline'
+
+export interface IhaOzet {
+  kapsama_orani: number
+  ort_tam_tarama_dk: number
+  en_uzun_bosluk_dk: number
+  toplam_mesafe_km: number
+  sarj_sayisi: number
+  tespit_sayisi: number
+  pencere_sayisi: number
+}
+
+export interface IhaRota {
+  id: number
+  ad: string
+  renk: string
+  mesafe_km: number
+  sure_dk: number
+  batarya_son: number
+  sarj_sayisi: number
+  /** [x_km, z_km, dk, batarya_yuzde, durum_kodu] (0: görev, 1: dönüş, 2: şarj) */
+  yol: [number, number, number, number, number][]
+}
+
+export interface IhaPencere {
+  saat: number
+  hedef_sayisi: number
+  kapsama_orani: number
+  tam_tarama_dk: number
+  en_uzun_bosluk_dk: number
+  ihalar: IhaRota[]
+  /** [x_km, z_km, dk, iha_id] */
+  sicak_noktalar: [number, number, number, number][]
+}
+
+export interface IhaPaketi {
+  algoritma: IhaAlgoritma
+  iha_sayisi: number
+  us: { x: number; z: number }
+  profil: {
+    hiz_ms: number
+    batarya_dk: number
+    sarj_dk: number
+    gorus_genisligi_m: number
+    irtifa_m: number
+    yeniden_planlama_dk: number
+  }
+  ozet: IhaOzet
+  karsilastirma: Record<IhaAlgoritma, IhaOzet>
+  pencereler: IhaPencere[]
+}
+
 export interface CanliSimulasyonYaniti {
   ad: string
   baslik: string
@@ -312,3 +364,20 @@ export const canliSimulasyonBaslat = async (istek: CanliSimulasyonIstegi): Promi
       body: JSON.stringify(istek),
     })
   ).json()
+
+/** Seçilen yangın için dinamik çoklu İHA keşif rotalarını ve karşılaştırma ölçütlerini getirir. */
+export const ihaVerisi = async (
+  ad: string,
+  ihaSayisi: number,
+  algoritma: IhaAlgoritma,
+  signal?: AbortSignal,
+): Promise<IhaPaketi> => {
+  const qs = `iha_sayisi=${encodeURIComponent(ihaSayisi)}&algoritma=${encodeURIComponent(algoritma)}`
+  const yanit = await fetch(`/api/yanginlar/${encodeURIComponent(ad)}/iha?${qs}`, signal ? { signal } : undefined)
+  if (!yanit.ok) {
+    const govde = await yanit.json().catch(() => null)
+    const detay = typeof govde?.detail === 'string' ? govde.detail : null
+    throw new ApiHatasi(yanit.status, detay ?? yanit.statusText)
+  }
+  return yanit.json()
+}

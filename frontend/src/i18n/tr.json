@@ -47,7 +47,8 @@
     "sekmeler": {
       "ozet": "Özet",
       "katmanlar": "Katmanlar",
-      "analiz": "Analiz"
+      "analiz": "Analiz",
+      "iha": "İHA'lar"
     },
     "analiz": {
       "bitisBaslik": "Bitişte yanan alan",
@@ -105,7 +106,8 @@
       "izokron": "Varış çizgileri",
       "ruzgar": "Rüzgâr",
       "duman": "Duman",
-      "agaclar": "Ağaçlar"
+      "agaclar": "Ağaçlar",
+      "iha": "İHA filosu"
     },
     "lejant": {
       "saat": "{{saat}}. saat",
@@ -615,5 +617,37 @@
       "dogrulanan": "Modelin doğrulandığı bölge",
       "secili": "Seçilen nokta"
     }
+  },
+  "iha": {
+    "filoSayisi": "İHA sayısı",
+    "algoritma": "Planlayıcı",
+    "algoritmalar": {
+      "optimize": "Optimize",
+      "baseline": "Baseline"
+    },
+    "yukleniyor": "İHA rotaları hesaplanıyor…",
+    "hata": "İHA rotaları alınamadı",
+    "karsilastirmaBaslik": "Optimize vs. Baseline",
+    "sureKazanci": "süre",
+    "olcutler": {
+      "kapsama": "Kapsama",
+      "ortTarama": "Ort. tarama",
+      "maksBosluk": "Maks. boşluk",
+      "mesafe": "Toplam mesafe",
+      "sarj": "Şarj dönüşü"
+    },
+    "aktifPencere": "Aktif cephe",
+    "hedefNokta": "{{sayi}} hedef nokta",
+    "tespitSayisi": "{{sayi}} sıcak nokta",
+    "filoBaslik": "Filo telemetrisi",
+    "durumlar": {
+      "0": "Görevde",
+      "1": "Üsse dönüş",
+      "2": "Şarjda"
+    },
+    "takipEt": "Takip et",
+    "takibiBirak": "Takibi bırak",
+    "profilOzeti": "{{hiz}} m/s · {{batarya}} dk batarya · {{gorus}} m şerit",
+    "us": "İHA Üssü"
   }
 }
