@@ -124,9 +124,9 @@ export function CanliHarita({ nokta, durum, odakIstegi, onNoktaSec }: CanliHarit
       maxBoundsViscosity: 1.0,
       zoomControl: false,
       attributionControl: false,
-      zoomSnap: 0.25,
+      zoomSnap: 0,
       zoomDelta: 0.5,
-      wheelPxPerZoomLevel: 90,
+      wheelPxPerZoomLevel: 45,
     })
     turkiyeyeSigdir(map, false)
 
@@ -208,10 +208,23 @@ export function CanliHarita({ nokta, durum, odakIstegi, onNoktaSec }: CanliHarit
     haritaRef.current = map
     altliklarRef.current = { harita: haritaAltligi, uydu: uyduAltligi }
 
+    // Trackpad sıkıştırma (pinch): macOS tarayıcıları bunu küçük deltaY + ctrlKey wheel olarak verir.
+    // Leaflet'in ScrollWheelZoom'u macOS'ta wheelPxFactor (6x) ile böldüğünden neredeyse hareket etmez;
+    // burada doğrudan imleç etrafında akıcı yakınlaştırma yapılır.
+    const kistir = (e: WheelEvent) => {
+      if (!e.ctrlKey || e.deltaY === 0) return
+      e.preventDefault()
+      e.stopPropagation()
+      const hedef = sinirla(map.getZoom() - e.deltaY * 0.018, MIN_ZOOM, MAKS_ZOOM)
+      map.setZoomAround(map.mouseEventToContainerPoint(e), hedef, { animate: false })
+    }
+    el.addEventListener('wheel', kistir, { capture: true, passive: false })
+
     const gozlemci = new ResizeObserver(() => map.invalidateSize())
     gozlemci.observe(el)
 
     return () => {
+      el.removeEventListener('wheel', kistir, { capture: true })
       gozlemci.disconnect()
       map.remove()
       haritaRef.current = null

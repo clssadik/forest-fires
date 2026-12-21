@@ -241,6 +241,7 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
           enableRotate={false}
           screenSpacePanning
           zoomToCursor
+          zoomSpeed={1.4}
           minZoom={ortoEnAzZoom}
           maxZoom={400}
         />
@@ -258,6 +259,7 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
         dampingFactor={0.12}
         screenSpacePanning={false}
         zoomToCursor
+        zoomSpeed={1.4}
         maxPolarAngle={Math.PI * 0.46}
         minDistance={EN_YAKIN_KM}
         maxDistance={EN_UZAK_KM}
