@@ -74,7 +74,7 @@ export function IhaKameraPenceresi({ veri }: { veri: OlayVerisi }) {
     <div
       className={
         tamEkran
-          ? 'pointer-events-auto absolute inset-0 z-40 flex flex-col bg-black'
+          ? 'pointer-events-auto absolute inset-y-0 left-0 right-[var(--sag-ortu,0px)] z-30 flex flex-col bg-black transition-[right] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
           : 'pointer-events-auto absolute bottom-16 right-[calc(var(--sag-ortu,0px)+1.25rem)] z-30 flex w-[460px] max-w-[calc(100%-2.5rem)] flex-col border border-white/20 bg-black shadow-[0_18px_48px_rgba(0,0,0,0.75)] transition-[right] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       }
     >
