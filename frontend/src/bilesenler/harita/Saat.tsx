@@ -10,9 +10,9 @@ const SAAT = 3_600_000
 const derece = (d: number) => d.toFixed(4).replace('.', ',')
 
 /**
- * Haritanın sağ üstündeki saat, kutusuz: üstte gün ve tutuşmadan bu yana geçen süre, ortada büyük ince
- * saat, altta fare altındaki noktanın enlem ve boylamı (yalnızca yangın alanının içinde). Koordinat satırı
- * saatin genişliğine yayılır: blok saat kadar geniş, enlem sola boylam sağa yaslı.
+ * Haritanın sağ üstündeki saat, kutusuz: üstte gün ve tutuşmadan bu yana geçen süre, ortada sabit
+ * genişlikli saat (Chakra Petch tabular-nums desteklemediğinden her rakam sabit kutuda), altta fare
+ * altındaki noktanın enlem ve boylamı (yalnızca yangın alanının içinde).
  */
 export function Saat({ veri }: { veri: OlayVerisi }) {
   const { t } = useTranslation()
@@ -26,10 +26,20 @@ export function Saat({ veri }: { veri: OlayVerisi }) {
       <div className="text-[14px] leading-5 text-white/80 tabular-nums">
         {gunAy(an)}, <span title={t('olayDuzeni.sureAciklama')}>{t('olayDuzeni.saatSayaci', { saat: saatSonra })}</span>
       </div>
-      <div className="font-baslik text-[52px] leading-[58px] font-medium tracking-[-0.01em] tabular-nums">{saat(an)}</div>
+      <div className="font-baslik inline-flex justify-end text-[52px] leading-[58px] font-medium tracking-[-0.01em] tabular-nums">
+        {saat(an)
+          .split('')
+          .map((k, i) => (
+            <span
+              key={i}
+              className={k === ':' ? 'inline-block w-[0.28em] text-center' : 'inline-block w-[0.65em] text-center'}
+            >
+              {k}
+            </span>
+          ))}
+      </div>
       {konum && (
-        // w-0 + min-w-full: satır bloğu genişletmez, saatin genişliğini alır
-        <div className="flex w-0 min-w-full justify-between text-[12px] leading-5 font-medium tabular-nums [text-shadow:0_1px_3px_rgba(0,0,0,0.9),0_0_10px_rgba(0,0,0,0.6)]">
+        <div className="flex justify-end gap-3 text-[12px] leading-5 font-medium tabular-nums [text-shadow:0_1px_3px_rgba(0,0,0,0.9),0_0_10px_rgba(0,0,0,0.6)]">
           <span>{t('harita.enlem', { deger: derece(konum.enlem) })}</span>
           <span>{t('harita.boylam', { deger: derece(konum.boylam) })}</span>
         </div>
