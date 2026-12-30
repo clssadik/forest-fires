@@ -74,7 +74,7 @@ def test_olay_ilk_istekte_simulasyonu_calistirir(tmp_path, monkeypatch):
         assert toa_yanit.headers["x-veri-turu"] == "uint16"
         toa = np.frombuffer(toa_yanit.content, np.uint16)
         assert toa.size == bilgi["izgara"]["satir"] * bilgi["izgara"]["sutun"]
-        yanan = toa[toa != olay.YOK]
+        yanan = toa[toa != api._YOK]
         assert yanan.size > 0 and yanan.max() <= 159 * 60
 
         assert client.get(f"/api/yanginlar/{AD}/sahne/yok.bin").status_code == 404
@@ -157,6 +157,7 @@ def test_ortam_onbellekte_tutulmaz_ve_olay_paketi_numba_isitmaz(tmp_path, monkey
         return object()
 
     import rasterio
+
     from orman.dogrulama import calistir
 
     monkeypatch.setattr(api, "_web_dizini", lambda ad: tmp_path / ad)

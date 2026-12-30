@@ -26,8 +26,8 @@ YUZEY = "#fcfcfb"
 METIN = "#0b0b0b"
 IKINCIL_METIN = "#52514e"
 IZGARA_CIZGISI = "#e4e3df"
-SERILER = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]  # sabit sıra
-# Karışıklık sınıfları: sırasıyla doğru, yanlış alarm, kaçırılan (ilk üç slot, tüm çiftler geçer).
+SERILER = ["#2a78d6", "#eb6834", "#1baf7a"]  # sabit sıra
+# Karışıklık sınıfları: sırasıyla doğru, yanlış alarm, kaçırılan (tüm çiftler geçer).
 DOGRU, YANLIS_ALARM, KACIRILAN = SERILER[0], SERILER[1], SERILER[2]
 DENIZ = "#dfe8ef"
 DPI = 150

@@ -19,9 +19,9 @@ def test_kaba_carpan_en_uzun_kenari_sinirlar():
 
 def test_dakika_kodla_nan_yok_negatif_sifir():
     dakika = np.array([np.nan, -5.0, 0.4, 12.6, 1e9], dtype=np.float32)
-    kod = olay.dakika_kodla(dakika)
+    kod = api._dakika_kodla(dakika)
     assert kod.dtype == np.uint16
-    assert kod.tolist() == [olay.YOK, 0, 0, 13, olay.YOK - 1]
+    assert kod.tolist() == [api._YOK, 0, 0, 13, api._YOK - 1]
 
 
 def test_kaba_ortalama_nan_atlar_ve_artani_kirpar():

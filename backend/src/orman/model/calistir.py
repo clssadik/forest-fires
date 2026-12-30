@@ -22,7 +22,8 @@ from pyproj import Transformer
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.dogrulama.olcutler import mekansal_olcutler
 from orman.model.onizleme import onizleme_yaz
-from orman.model.yayilim import V1, Arazi, Parametreler, Ruzgar, coklu_yayilim, yayilim
+from orman.model.parametreler import V1, Parametreler
+from orman.model.yayilim import Arazi, Ruzgar, coklu_yayilim, yayilim
 from orman.senaryo import Senaryo
 from orman.veri.bolge_paketi import SENARYOLAR, BolgePaketi, yukle
 

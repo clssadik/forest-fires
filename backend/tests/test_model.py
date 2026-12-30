@@ -9,17 +9,8 @@ import pytest
 from affine import Affine
 
 from orman.izgara import Izgara
-from orman.model.yayilim import (
-    YAKIT_TABLOSU,
-    Arazi,
-    Parametreler,
-    Ruzgar,
-    _rastgele,
-    coklu_yayilim,
-    nbr_scar_yogunluk,
-    yakit_carpani,
-    yayilim,
-)
+from orman.model.parametreler import YAKIT_TABLOSU, Parametreler, nbr_scar_yogunluk
+from orman.model.yayilim import Arazi, Ruzgar, _rastgele, coklu_yayilim, yayilim
 from orman.veri.hava_alani import ALAN_DEGISKENLERI, HavaAlani
 
 BOYUT = 201
@@ -133,17 +124,6 @@ def test_yanmaz_bariyeri_gecmez():
     assert np.isnan(toa[:, 130:]).all()
 
 
-def test_yakit_carpani_alexandridis_tablosu():
-    # (1 + p_veg) · (1 + p_den): orman = kızılçam (1,40); maki = çalılık (1,00);
-    # ot = kuru yaz otu (0,90); tarım = seyrek tarla (0,42).
-    carpan = yakit_carpani(YAKIT_TABLOSU)
-    assert carpan[1] == pytest.approx(1.4)
-    assert carpan[2] == pytest.approx(1.0)
-    assert carpan[3] == pytest.approx(0.9)
-    assert carpan[4] == pytest.approx(0.7 * 0.6)
-    assert yakit_carpani(Parametreler()) == pytest.approx([1.0] * 5)  # varsayılan: yakıt farkı yok
-
-
 def test_tarim_ormandan_yavas_yanar():
     # Batı yarısı tarım, doğu yarısı orman; rüzgârsız düz arazi.
     arazi = _duz_arazi()
@@ -245,8 +225,6 @@ def test_coklu_calistirma_olasilik_haritasi():
     assert sonuc.olasilik[MERKEZ] == 1.0
     assert 0.0 <= sonuc.olasilik.min() and sonuc.olasilik.max() <= 1.0
     assert ((sonuc.olasilik > 0) & (sonuc.olasilik < 1)).any()  # sınırda belirsizlik var
-    assert sonuc.toa_ortanca[MERKEZ] == 0.0
-    assert np.isnan(sonuc.toa_ortanca[sonuc.olasilik == 0]).all()
     # Topluluk TOA'sı: t anında en az yarısında yanan alan = toa_topluluk ≤ t alanı.
     assert sonuc.toalar.shape == (6, BOYUT, BOYUT)
     for t in (10.0, 25.0, 40.0):
@@ -279,9 +257,8 @@ def test_sondurme_esigi_ve_kacak():
     assert np.count_nonzero(np.isfinite(kacan)) > 10
 
 
-def test_sondurme_doygunlugu_sifirken_rasgele_dizisi_degismez():
-    """Doygunluk 0: söndürme sabit tutmayla aynı sayıları tüketir, sonuç tohum tohum aynı."""
-    assert Parametreler().sondurme_doygunluk_ha_sa == 0.0
+def test_sondurme_rasgele_dizisi_degismez():
+    """Geçiş başına önce tutma, sonra bekleme çekilir; sonuç tohum tohum elle hesapla aynı."""
     arazi = _duz_arazi(3)
     arazi.yanabilir[:] = False
     arazi.yanabilir[1, 1] = arazi.yanabilir[1, 2] = True
@@ -294,44 +271,6 @@ def test_sondurme_doygunlugu_sifirken_rasgele_dizisi_degismez():
         beklenen = np.nan if tutuldu or bekleme > p.yanma_suresi_dk else bekleme
         toa = yayilim(arazi, Ruzgar.sabit(0.0, 0.0), [(1, 1)], p, tohum, 1e9)
         assert toa[1, 2] == pytest.approx(beklenen, nan_ok=True)
-
-    # Doygunluk alanı varsayılan 0 iken hiçbir şeyi değiştirmez (rastgele dizi dahil).
-    arazi = _duz_arazi(41)
-    arazi.yanabilir[5:20, 7:30] = False
-    ruzgar = Ruzgar.sabit(4.0, 60.0)
-    sabit_tutma = replace(YAKIT_TABLOSU, sondurme_esigi=0.6, sondurme_baslangic_dk=120.0,
-                          sondurme_olasiligi=0.8)  # fmt: skip
-    for tohum in range(3):
-        a = yayilim(arazi, ruzgar, [(20, 20)], sabit_tutma, tohum, 240.0)
-        # Pencere değeri doygunluk kapalıyken etkisiz olmalı.
-        b = yayilim(
-            arazi, ruzgar, [(20, 20)], replace(sabit_tutma, sondurme_pencere_dk=15.0), tohum, 240.0
-        )
-        np.testing.assert_array_equal(a, b)
-
-
-def test_sondurme_gucu_buyume_hizina_baglanir():
-    """Hızlı büyüyen yangında söndürme etkisiz (kapalıyla birebir), yavaş büyüyende etkili."""
-    # Aynı yayılma, yalnızca hücre alanı farklı: 30 m hücrede saatlik büyüme doygunluğu aşar,
-    # 1 m hücrede aşmaz. Eşik her geçişi kapsar (p < 10), böylece fark yalnızca tutma gücünden.
-    p = replace(
-        HIZLI,
-        sondurme_esigi=10.0,
-        sondurme_baslangic_dk=30.0,
-        sondurme_olasiligi=1.0,
-        sondurme_doygunluk_ha_sa=10.0,
-    )
-    ruzgar = Ruzgar.sabit(0.0, 0.0)
-    hizli = _duz_arazi(201)
-    yavas = _duz_arazi(201)
-    yavas.cozunurluk = 1.0
-    hizli_toa = yayilim(hizli, ruzgar, [MERKEZ], p, 0, 120.0)
-    kapali = yayilim(hizli, ruzgar, [MERKEZ], replace(p, sondurme_esigi=0.0), 0, 120.0)
-    yavas_toa = yayilim(yavas, ruzgar, [MERKEZ], p, 0, 120.0)
-    # Büyüme doygunluğun çok üstünde: ekipler yetişemez, söndürme hiçbir geçişi tutmaz.
-    np.testing.assert_array_equal(hizli_toa, kapali)
-    # Aynı yangın 1 m hücrede 100× küçük alanla büyür: ekipler kenarı tutar, alan küçük kalır.
-    assert np.count_nonzero(~np.isnan(yavas_toa)) < 0.25 * np.count_nonzero(~np.isnan(hizli_toa))
 
 
 def test_zamanli_ek_tutusma_o_anda_baslar():

@@ -355,15 +355,9 @@ def _tahminden_ruzgar(tahmin: pd.DataFrame) -> tuple[Ruzgar, dict]:
     zamanlar = pd.to_datetime(tahmin["zaman_utc"], utc=True)
     tutusma_utc = zamanlar.iloc[0].to_pydatetime()
     dakikalar = ((zamanlar - zamanlar.iloc[0]).dt.total_seconds() / 60.0).to_numpy(dtype=np.float64)
-    hiz_col = "ruzgar_hizi_ms" if "ruzgar_hizi_ms" in tahmin.columns else "ruzgar_ms"
-    hiz = tahmin[hiz_col].to_numpy(dtype=np.float32)
-    if "ruzgar_u" in tahmin.columns and "ruzgar_v" in tahmin.columns:
-        u = tahmin["ruzgar_u"].to_numpy(dtype=np.float32)
-        v = tahmin["ruzgar_v"].to_numpy(dtype=np.float32)
-    else:
-        u_arr, v_arr = hava.ruzgar_uv(hiz, tahmin["ruzgar_yonu"].to_numpy(dtype=np.float64))
-        u = np.asarray(u_arr, dtype=np.float32)
-        v = np.asarray(v_arr, dtype=np.float32)
+    hiz = tahmin["ruzgar_hizi_ms"].to_numpy(dtype=np.float32)
+    u = tahmin["ruzgar_u"].to_numpy(dtype=np.float32)
+    v = tahmin["ruzgar_v"].to_numpy(dtype=np.float32)
     sicaklik = tahmin["sicaklik_c"].to_numpy(dtype=np.float32)
     bagil_nem = tahmin["bagil_nem"].to_numpy(dtype=np.float32)
     yakit_nemi = denge_nemi(sicaklik, bagil_nem).astype(np.float32)
@@ -511,7 +505,7 @@ def _olay_paketi_kur(
 
     tutusma_utc = hava_meta["tutusma_utc"]
     bitis_utc = tutusma_utc + timedelta(hours=saat)
-    bitis_model_ha = round(float(model_ha[-1]), 1) if model_ha else 0.0
+    bitis_model_ha = round(float(model_ha[-1]), 1)
     yanan_hucre = int(np.count_nonzero(np.isfinite(toa) & (toa <= saat * 60.0)))
     yayilmadi = yanan_hucre <= 1
 

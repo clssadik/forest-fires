@@ -3,7 +3,7 @@
     uv run orman-dogrula manavgat_2021              # 20 tohum
     uv run orman-dogrula manavgat_2021 --calisma 5
 
-Deneyler: model v1 (`model/yayilim.py` → `V1`), rüzgârı kapatılmış v1 ve tutuşma merkezli daire
+Deneyler: model v1 (`model/parametreler.py` → `V1`), rüzgârı kapatılmış v1 ve tutuşma merkezli daire
 baseline'ı. Her deney için topluluk (çalıştırmaların en az yarısında yanan alan) ölçütleri ve
 tohumlar arası ortalama ± sapma. Çıktılar `data/islenmis/<ad>/dogrulama/`: rapor.json,
 firms_varis.tif ve görseller (rapor.py).
@@ -12,14 +12,15 @@ firms_varis.tif ve görseller (rapor.py).
 import argparse
 import json
 import time
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, replace
 
 import numpy as np
 
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.dogrulama.olcutler import Olcutler, Referans, buyume_egrisi, daire_toa, dogrula
 from orman.model.calistir import tutusma_hucreleri, tutusma_hucresi, yaz_raster
-from orman.model.yayilim import V1, Arazi, Parametreler, Ruzgar, coklu_yayilim, yayilim
+from orman.model.parametreler import V1, Parametreler
+from orman.model.yayilim import Arazi, Ruzgar, coklu_yayilim, yayilim
 from orman.senaryo import Senaryo
 from orman.veri.bolge_paketi import SENARYOLAR, BolgePaketi, yukle
 
@@ -78,7 +79,7 @@ class DeneyOrtami:
     """Bir senaryonun deneyler arasında ortak girdileri (paket, referans, arazi, rüzgâr).
 
     `tutusma`: ana tutuşma hücresi (daire baseline'ı, olay ekranı). `tutusmalar`: modelin
-    kullandığı bütün tutuşmalar (satır, sütun, dk); boşsa yalnızca ana tutuşma.
+    kullandığı bütün tutuşmalar (satır, sütun, dk).
     """
 
     paket: BolgePaketi
@@ -86,11 +87,11 @@ class DeneyOrtami:
     arazi: Arazi
     ruzgar: Ruzgar
     tutusma: tuple[int, int]
-    tutusmalar: list[tuple[int, int, float]] = field(default_factory=list)
+    tutusmalar: list[tuple[int, int, float]]
 
     @property
     def model_tutusmalari(self) -> list:
-        return self.tutusmalar or [self.tutusma]
+        return self.tutusmalar
 
     @classmethod
     def hazirla(cls, senaryo: Senaryo, *, numba_isit: bool = True) -> "DeneyOrtami":

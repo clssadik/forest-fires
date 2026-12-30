@@ -6,7 +6,7 @@ import pytest
 import rasterio
 from fastapi.testclient import TestClient
 
-from orman import api, canli, olay
+from orman import api, canli
 from orman.veri import arazi_ortusu, dem, hava
 
 client = TestClient(api.app)
@@ -124,13 +124,13 @@ def test_canli_simulasyon_tam_dongu(tmp_path, monkeypatch):
     firms_toa = np.frombuffer(
         client.get(f"/api/yanginlar/{ozet['ad']}/olay/firms_toa").content, np.uint16
     )
-    assert np.all(firms_toa == olay.YOK)
+    assert np.all(firms_toa == api._YOK)
     gercek = np.frombuffer(client.get(f"/api/yanginlar/{ozet['ad']}/olay/gercek").content, np.uint8)
     assert np.all(gercek == 0)
     model_toa = np.frombuffer(
         client.get(f"/api/yanginlar/{ozet['ad']}/olay/model_toa").content, np.uint16
     )
-    assert np.any(model_toa != olay.YOK)
+    assert np.any(model_toa != api._YOK)
 
     # 4) 3B zemin yükseklik dokusu (float16)
     zemin_yanit = client.get(f"/api/yanginlar/{ozet['ad']}/sahne/zemin_yukseklik.bin")

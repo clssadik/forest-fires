@@ -38,7 +38,7 @@ from orman.model.parametreler import GUNCEL_MODEL, V1
 from orman.senaryo import SENARYOLAR, Senaryo
 from orman.statik import statik_bagla
 
-_YOK = np.iinfo(np.uint16).max
+_YOK = np.iinfo(np.uint16).max  # uint16 zaman rasterlarında "yanmadı / veri yok"
 _ONBELLEK_SURUM = 2
 _CANLI_AD_RE = re.compile(r"^canli_[0-9_]+s(?:_(?:yaz|ozel_[0-9m_]+))?$")
 
@@ -70,6 +70,7 @@ class _OlayPaketi:
 
 
 def _dakika_kodla(dakika: np.ndarray) -> np.ndarray:
+    """Dakika cinsinden zaman rasterını uint16'ya çevirir: NaN → _YOK, negatif → 0."""
     sonuc = np.full(dakika.shape, _YOK, dtype=np.uint16)
     var = np.isfinite(dakika)
     sonuc[var] = np.clip(np.round(dakika[var]), 0, _YOK - 1)
@@ -128,14 +129,11 @@ def _baseline_ozeti(ad: str) -> dict | None:
                 "ad": d["ad"],
                 "aciklama": d["aciklama"],
                 "esit_alan_iou": t["esit_alan"]["iou"],
-                "esit_alan_iou_sapma": d["tohumlar"].get("esit_alan_iou", {}).get("sapma"),
-                "bitis_iou": t["bitis"]["iou"] if t["bitis"] else None,
                 # Ana ölçüt. Daire gerçek alanla aynı büyüklükte: bitişi eşit alan bakışıdır.
                 "bitis_dice": (t["bitis"] or t["esit_alan"])["dice"],
-                "bitis_dice_sapma": d["tohumlar"].get("bitis_dice", {}).get("sapma"),
             }
         )
-    return {"calisma_sayisi": rapor["calisma_sayisi"], "deneyler": deneyler}
+    return {"deneyler": deneyler}
 
 
 @app.get("/api/saglik")

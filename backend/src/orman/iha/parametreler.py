@@ -29,13 +29,5 @@ class IhaProfili:
     def hiz_km_dk(self) -> float:
         return self.hiz_ms * 60.0 / 1000.0
 
-    @property
-    def kullanilabilir_ucus_dk(self) -> float:
-        return self.batarya_dk * (1.0 - self.yedek_batarya)
-
-    @property
-    def azami_sorti_km(self) -> float:
-        return self.kullanilabilir_ucus_dk * self.hiz_km_dk
-
 
 VARSAYILAN_PROFIL = IhaProfili()

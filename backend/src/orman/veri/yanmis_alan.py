@@ -331,19 +331,10 @@ def sahne_nbr(nir: np.ndarray, swir2: np.ndarray, scl: np.ndarray) -> np.ndarray
 def _sahne_nbr_izgarada_yerel(
     yollar: dict[str, Path],
     izgara: Izgara,
-    ayarlar: dict[str, tuple[float, float, float | None]] | None = None,
+    ayarlar: dict[str, tuple[float, float, float | None]],
 ) -> np.ndarray:
     """Yerel kırpmalardan 20 m NBR hesaplar, 30 m ızgaraya ortalama alarak oturtur."""
-    bantlar = {}
-    for a in (NIR, SWIR2):
-        if ayarlar is not None:
-            bantlar[a] = _yansima_oku(yollar[a], ayarlar[a])
-        else:
-            with rasterio.open(yollar[a]) as ds:
-                nodata = ds.nodata
-            # NBR oran olduğu için ofset=0 iken ölçekten bağımsızdır.
-            bantlar[a] = _yansima_oku(yollar[a], (1.0, 0.0, nodata))
-    nir, swir2 = bantlar[NIR], bantlar[SWIR2]
+    nir, swir2 = (_yansima_oku(yollar[a], ayarlar[a]) for a in (NIR, SWIR2))
     with rasterio.open(yollar[NIR]) as ds_nir:
         transform, crs = ds_nir.transform, ds_nir.crs
     with rasterio.open(yollar[SCL]) as ds_scl:
@@ -417,33 +408,6 @@ def _tespit_noktalari(senaryo: Senaryo, tespitler: pd.DataFrame) -> np.ndarray:
 def _yaz(yol: Path, veri: np.ndarray, izgara: Izgara, nodata) -> None:
     with rasterio.open(yol, "w", **izgara.rasterio_profili(str(veri.dtype), nodata=nodata)) as ds:
         ds.write(veri, 1)
-
-
-def nbr_once_hesapla_kaydet(senaryo: Senaryo) -> Path:
-    """Önbellekteki Sentinel-2 kırpmalarından `nbr_once.tif` üretir (yeniden indirmeden)."""
-    izgara = senaryo.izgara
-    ham = HAM_VERI_DIZINI / izgara.ad / "sentinel2"
-    islenmis = ISLENMIS_VERI_DIZINI / izgara.ad
-    islenmis.mkdir(parents=True, exist_ok=True)
-    hedef = islenmis / "nbr_once.tif"
-
-    ozet_yol = islenmis / "yanmis_alan.json"
-    katmanlar: list[np.ndarray] = []
-    if ozet_yol.exists():
-        once_sahneler = json.loads(ozet_yol.read_text(encoding="utf-8"))["sahneler"]["once"]
-        yerel_yollar = [
-            {a: ham / f"{s['kimlik']}_{a}.tif" for a in (NIR, SWIR2, SCL)} for s in once_sahneler
-        ]
-        if yerel_yollar and all(p.exists() for y in yerel_yollar for p in y.values()):
-            katmanlar = [_sahne_nbr_izgarada_yerel(y, izgara) for y in yerel_yollar]
-
-    if katmanlar:
-        nbr_once = mozaikle(katmanlar)
-    else:
-        nbr_once, _ = donem_nbr(izgara, SAHNELER[senaryo.ad].once, ham)
-
-    _yaz(hedef, nbr_once.astype("float32"), izgara, np.nan)
-    return hedef
 
 
 def hazirla(senaryo: Senaryo, tespitler: pd.DataFrame, yakit: np.ndarray) -> dict[str, Path]:

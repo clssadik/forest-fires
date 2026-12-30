@@ -13,7 +13,7 @@ Hedef, şekil, zamanlama ve bitişin ortalamasıdır (hepsi 0–1):
   umursamadan taşan ayarları seçebilir.
 
 Hız, rüzgâr, eğim ve nemle birlikte söndürmenin üç ayarı aranır (`ORTAK_ARALIKLAR`, taban v1).
-Söndürmenin başlangıç anı ve büyüme penceresi aranmaz.
+Söndürmenin başlangıç anı aranmaz.
 
 Arama: önce aralıklardan rastgele örnekleme, sonra en iyilerin çevresinde yerel arama; her deneme
 az tohumla (hız için). En iyi birkaç aday sonunda **başka tohumlarla** ve daha çok çalıştırmayla
@@ -35,7 +35,8 @@ import numpy as np
 from orman.ayarlar import ISLENMIS_VERI_DIZINI
 from orman.dogrulama.calistir import DeneyOrtami
 from orman.dogrulama.olcutler import Referans, dogrula, mekansal_olcutler
-from orman.model.yayilim import V1, Parametreler, coklu_yayilim
+from orman.model.parametreler import V1, Parametreler
+from orman.model.yayilim import coklu_yayilim
 from orman.senaryo import Senaryo
 from orman.veri.bolge_paketi import SENARYOLAR
 
@@ -122,7 +123,7 @@ def rastgele_parametreler(
         c2_alt, c2_ust, _ = araliklar["c2"]
         en_az = min(c2_ust, max(c2_alt, degerler["c1"] + _MIN_C2_FARKI))
         degerler["c2"] = float(rng.uniform(en_az, c2_ust))
-    return replace(taban, **_fiziksel_yon(degerler, araliklar))
+    return replace(taban, **degerler)
 
 
 def komsu_parametreler(
@@ -154,7 +155,7 @@ class Degerlendirme:
 
 
 def degerlendir(
-    ortam: DeneyOrtami, parametreler: Parametreler, tohumlar, anlar_dk, bitis_hedefte=True
+    ortam: DeneyOrtami, parametreler: Parametreler, tohumlar, anlar_dk
 ) -> Degerlendirme:
     r = ortam.referans
     toa = coklu_yayilim(
@@ -164,7 +165,7 @@ def degerlendir(
     zamanlama = zamanli_iou(toa, r, anlar_dk)
     return Degerlendirme(
         parametreler=asdict(parametreler),
-        hedef=hedef(o.esit_alan.iou, zamanlama, o.bitis.dice if bitis_hedefte else None),
+        hedef=hedef(o.esit_alan.iou, zamanlama, o.bitis.dice),
         sekil=o.esit_alan.iou,
         zamanlama=zamanlama,
         esit_alan_saat=o.esit_alan_saat,
@@ -180,13 +181,9 @@ def _satir(etiket: str, d: Degerlendirme) -> str:
         f"{etiket:<14} hedef {d.hedef:.3f}  şekil {d.sekil:.3f}  zamanlama {d.zamanlama:.3f}  "
         f"fark {d.zaman_ortanca_saat:+5.1f} sa  bitiş {d.bitis_iou:.3f} {d.bitis_ha:>8,.0f} ha  | "
         f"hız {p['hiz_olcegi']:.3f} c1 {p['c1']:.3f} c2 {p['c2']:.3f} a {p['a']:.3f} "
-        f"M_x {p['sonme_nemi']:.2f}"
-        + (
-            f" eşik {p['sondurme_esigi']:.2f} tutma {p['sondurme_olasiligi']:.2f} "
-            f"gen {p['sondurme_gecis_genisligi']:.2f}"
-            if p["sondurme_esigi"] > 0
-            else ""
-        )
+        f"M_x {p['sonme_nemi']:.2f} "
+        f"eşik {p['sondurme_esigi']:.2f} tutma {p['sondurme_olasiligi']:.2f} "
+        f"gen {p['sondurme_gecis_genisligi']:.2f}"
     )
 
 
@@ -219,7 +216,7 @@ def kalibre(
         dene(rastgele_parametreler(rng, taban, araliklar))
     for i in range(yerel):  # en iyi üç denemenin çevresinde sırayla
         en_iyiler = sorted(denemeler, key=lambda x: -x.hedef)[:3]
-        merkez = Parametreler(**_demet(en_iyiler[i % len(en_iyiler)].parametreler))
+        merkez = Parametreler(**en_iyiler[i % len(en_iyiler)].parametreler)
         dene(komsu_parametreler(rng, merkez, araliklar))
 
     # Finalistler ve referans modeller, arama tohumlarından farklı tohumlarla yeniden ölçülür.
@@ -233,7 +230,7 @@ def kalibre(
         yazdir(_satir(ad, sonuclar[ad]))
     finaller = []
     for i, d in enumerate(adaylar):
-        f = degerlendir(ortam, Parametreler(**_demet(d.parametreler)), dogrulama_tohumlari, anlar)
+        f = degerlendir(ortam, Parametreler(**d.parametreler), dogrulama_tohumlari, anlar)
         finaller.append(f)
         yazdir(_satir(f"aday {i + 1}", f))
     en_iyi = max(finaller, key=lambda x: x.hedef)
@@ -256,11 +253,6 @@ def kalibre(
     (d / "sonuc.json").write_text(json.dumps(rapor, ensure_ascii=False, indent=2))
     yazdir(f"\nEn iyi: {_satir('', en_iyi)}\nSüre {rapor['sure_sn']} sn. Rapor: {d / 'sonuc.json'}")
     return rapor
-
-
-def _demet(parametreler: dict) -> dict:
-    """`asdict` demetleri listeye çevirir; `Parametreler`'e geri verirken demete döndürülür."""
-    return {k: tuple(v) if isinstance(v, list) else v for k, v in parametreler.items()}
 
 
 def main() -> None:

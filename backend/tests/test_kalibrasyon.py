@@ -15,7 +15,7 @@ from orman.dogrulama.kalibrasyon import (
     zamanli_iou,
 )
 from orman.dogrulama.olcutler import Referans
-from orman.model.yayilim import V1, YAKIT_TABLOSU
+from orman.model.parametreler import V1, YAKIT_TABLOSU
 
 NAN = np.nan
 
@@ -87,9 +87,8 @@ def test_arama_sondurmeyi_de_arar_ve_tabani_korur():
                 assert alt <= getattr(aday, ad) <= ust, ad
             assert aday.c2 > aday.c1
             assert aday.a > 0
-            # Aranmayanlar tabandan: söndürmenin başlangıcı, pencere, yakıt tablosu.
+            # Aranmayanlar tabandan: söndürmenin başlangıcı, yakıt tablosu.
             assert aday.sondurme_baslangic_dk == V1.sondurme_baslangic_dk
-            assert aday.sondurme_pencere_dk == V1.sondurme_pencere_dk
             assert aday.p_veg == V1.p_veg
     assert set(ORTAK_ARALIKLAR) <= set(asdict(V1))
 

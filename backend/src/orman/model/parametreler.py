@@ -30,10 +30,6 @@ class Parametreler:
     # Eşik altı geçişin tutulma olasılığı; 1 = hepsi tutulur. Kaçan geçişler yangını gece
     # canlı tutar, gündüz yeniden koşabilir.
     sondurme_olasiligi: float = 1.0
-    # Son `sondurme_pencere_dk` içindeki büyüme hızı (ha/sa) bu değere ulaşınca ekipler
-    # etkisizleşir (etkin tutma 0). 0 = kapalı, tutma sabit.
-    sondurme_doygunluk_ha_sa: float = 0.0
-    sondurme_pencere_dk: float = 60.0
     # > 0: eşik çevresinde p'ye bağlı yumuşak lojistik geçiş genişliği; 0 = eski sert eşik.
     sondurme_gecis_genisligi: float = 0.0
     # Kıvılcım sıçraması (ember spotting): yanan orman hücresinin rüzgârla rüzgâr altına
@@ -42,11 +38,6 @@ class Parametreler:
     sicrama_min_ruzgar_ms: float = 5.0  # kıvılcım kaldırmak için en az rüzgâr hızı (m/s)
     sicrama_uzaklik_olcegi_m: float = 90.0  # eşik üstü m/s başına ortalama sıçrama uzaklığı (m)
     sicrama_azami_m: float = 1000.0  # kıvılcım uçuş mesafesi üst sınırı (m)
-
-
-def yakit_carpani(parametreler: Parametreler) -> np.ndarray:
-    """Yakıt sınıfı başına (1 + p_veg) · (1 + p_den); tutuşma hızının yakıt payı."""
-    return (1.0 + np.array(parametreler.p_veg)) * (1.0 + np.array(parametreler.p_den))
 
 
 def nbr_scar_yogunluk(
@@ -80,8 +71,7 @@ YAKIT_TABLOSU = Parametreler(
 
 # Model v1: yakıt tablosu, yakıt nemi, fiziksel rüzgâr (c2 > c1), aktif eğim (a > 0) ve
 # yumuşak lojistik söndürme; Manavgat 2021'e ayarlı, Marmaris 2022 ayarsız (genelleme testi).
-# Sert adım yerine `sondurme_gecis_genisligi = 0,10` ile eşik çevresinde sürekli geçiş kullanılır;
-# büyüme hızı doygunluğu kapalıdır (0).
+# Sert adım yerine `sondurme_gecis_genisligi = 0,10` ile eşik çevresinde sürekli geçiş kullanılır.
 V1 = replace(
     YAKIT_TABLOSU,
     hiz_olcegi=0.165,

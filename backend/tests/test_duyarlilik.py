@@ -6,7 +6,7 @@ import pytest
 
 from orman.dogrulama.duyarlilik import oynatmalar
 from orman.dogrulama.kalibrasyon import ARALIKLAR
-from orman.model.yayilim import YAKIT_TABLOSU
+from orman.model.parametreler import YAKIT_TABLOSU
 
 
 def test_oynatmalar_her_parametreyi_tek_tek_oynatir():

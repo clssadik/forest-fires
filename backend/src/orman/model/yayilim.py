@@ -16,14 +16,6 @@ Söndürme (kaba vekil): `sondurme_baslangic_dk` sonrasında `p < sondurme_esigi
 `sondurme_olasiligi` olasılıkla olmaz. Ekipler yavaş ilerleyen kenarları (yanlar, rüzgâr tersi, nemli gece) tutar; hızlı baş
 cephe durdurulamaz. Ekip konumu veya sayısı bilinmediği için yerden bağımsızdır.
 
-Söndürme gücü yangının kendi büyüme hızına bağlıdır (`sondurme_doygunluk_ha_sa` > 0). Son
-`sondurme_pencere_dk` içinde kesinleşen hücrelerin alanı büyüme hızını (ha/sa) verir; etkin tutma
-olasılığı `sondurme_olasiligi · max(0, 1 − büyüme / doygunluk)`. Doğrusal biçim seçildi: ekiplerin
-saatte tutabildiği kenar uzunluğu yaklaşık sabittir, büyüme hızı da kenar uzunluğuyla orantılı
-artar; tek parametre yeter ve iki uç (0 → tam tutma, doygunluk → hiç tutma) doğal çıkar.
-Doygunluk hızına ulaşan yangında ekipler yetişemez, yavaş büyüyende kenarları tutar. Doygunluk
-0 iken tutma sabittir: ek çekiliş yapılmaz, aynı rastgele sayı dizisi.
-
 Çıktı her hücrenin varış zamanıdır (TOA, tutuşmadan bu yana dakika; yanmadıysa NaN).
 Hesap olay kuyruğuyla yapılır (en erken aday zaman önce); `i`'nin hızları tutuştuğu andaki
 havayla hesaplanır.
@@ -31,21 +23,14 @@ havayla hesaplanır.
 
 import math
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 
 import numpy as np
 from numba import njit
 
 from orman.model.nem import denge_nemi, nem_sonumu
-from orman.model.parametreler import (
-    V1,
-    YAKIT_SINIF_SAYISI,
-    YAKIT_TABLOSU,
-    Parametreler,
-    nbr_scar_yogunluk,
-    yakit_carpani,
-)
+from orman.model.parametreler import Parametreler, nbr_scar_yogunluk
 from orman.veri.hava import ruzgar_uv
 from orman.veri.hava_alani import HavaAlani
 
@@ -72,7 +57,7 @@ class Arazi:
             yanabilir=paket.yanabilir,
             yakit=yakit,
             cozunurluk=paket.senaryo.izgara.cozunurluk,
-            yogunluk=nbr_scar_yogunluk(yakit, getattr(paket, "nbr_once", None)),
+            yogunluk=nbr_scar_yogunluk(yakit, paket.nbr_once),
         )
 
 
@@ -222,8 +207,7 @@ def _kuyruktan_al(zaman, hucre, n):
 def _yayilim_cekirdegi(
     yukseklik, yanabilir, yakit, yogunluk, cozunurluk, tutusma_satir, tutusma_sutun, tutusma_dk,
     p_h, c1, c2, a, hiz_olcegi, yanma_suresi, p_veg, p_den, sonme_nemi,
-    sondurme_esigi, sondurme_baslangic_dk, sondurme_olasiligi, doygunluk_ha_sa, pencere_dk,
-    sondurme_gecis_genisligi,
+    sondurme_esigi, sondurme_baslangic_dk, sondurme_olasiligi, sondurme_gecis_genisligi,
     sicrama_olasiligi, sicrama_min_ruzgar_ms, sicrama_uzaklik_olcegi_m, sicrama_azami_m,
     tohum, bitis_dk, dk, U, V, H, M, sa, su, so, ca, cu, co,
 ):  # fmt: skip
@@ -231,15 +215,6 @@ def _yayilim_cekirdegi(
     toa = np.full((satir_n, sutun_n), np.nan, dtype=np.float32)
     en_iyi = np.full(satir_n * sutun_n, np.inf)
     kesin = np.zeros(satir_n * sutun_n, dtype=np.bool_)
-    # Kesinleşme zamanları (artan); pencere içindeki büyüme hızı için iki işaretçi yeter.
-    # Doygunluk kapalıyken büyük tampon ayrılmaz.
-    if doygunluk_ha_sa > 0.0:
-        kesin_zaman = np.empty(satir_n * sutun_n, dtype=np.float64)
-    else:
-        kesin_zaman = np.empty(1, dtype=np.float64)
-    kesin_sayi = 0
-    alt = 0
-    hucre_ha = cozunurluk * cozunurluk / 10000.0
     durum = np.array([np.uint64(tohum) * np.uint64(0x2545F4914F6CDD1D)], dtype=np.uint64)
     zaman = np.empty(1 << 16, dtype=np.float64)
     hucre = np.empty(1 << 16, dtype=np.int64)
@@ -260,16 +235,6 @@ def _yayilim_cekirdegi(
         kesin[idx] = True
         r, c = idx // sutun_n, idx % sutun_n
         toa[r, c] = t
-        # Söndürme gücü: penceredeki kesinleşmelerden büyüme hızı (ha/sa). Doygunluk kapalıyken
-        # tutma eskisi gibi sabit; ek çekiliş yok, rastgele sayı dizisi değişmez.
-        tutma = sondurme_olasiligi
-        if doygunluk_ha_sa > 0.0:
-            kesin_zaman[kesin_sayi] = t
-            kesin_sayi += 1
-            while alt < kesin_sayi - 1 and kesin_zaman[alt] <= t - pencere_dk:
-                alt += 1
-            buyume = (kesin_sayi - alt) * hucre_ha / (pencere_dk / 60.0)
-            tutma = sondurme_olasiligi * max(0.0, 1.0 - buyume / doygunluk_ha_sa)
         u, v, hiz, nem = _ruzgar_ornekle(r, c, t, dk, U, V, H, M, sa, su, so, ca, cu, co)
         eta_m = nem_sonumu(nem, sonme_nemi)
         vektor = math.hypot(u, v)
@@ -299,17 +264,17 @@ def _yayilim_cekirdegi(
                 continue
             # Söndürme; olasılık 1 iken çekiliş yapılmaz (rastgele sayı dizisi değişmesin).
             # `sondurme_gecis_genisligi > 0` iken p eşiği çevresinde yumuşak lojistik geçiş kullanılır.
-            if t >= sondurme_baslangic_dk and sondurme_esigi > 0.0 and tutma > 0.0:
+            if t >= sondurme_baslangic_dk and sondurme_esigi > 0.0 and sondurme_olasiligi > 0.0:
                 if sondurme_gecis_genisligi > 0.0:
                     z_s = (p - sondurme_esigi) / sondurme_gecis_genisligi
                     if z_s > 40.0:
                         tutma_etkin = 0.0
                     elif z_s < -40.0:
-                        tutma_etkin = tutma
+                        tutma_etkin = sondurme_olasiligi
                     else:
-                        tutma_etkin = tutma / (1.0 + math.exp(z_s))
+                        tutma_etkin = sondurme_olasiligi / (1.0 + math.exp(z_s))
                 else:
-                    tutma_etkin = tutma if p < sondurme_esigi else 0.0
+                    tutma_etkin = sondurme_olasiligi if p < sondurme_esigi else 0.0
                 if tutma_etkin >= 1.0 or (tutma_etkin > 0.0 and _rastgele(durum) < tutma_etkin):
                     continue
 
@@ -335,14 +300,12 @@ def _yayilim_cekirdegi(
                 ort_uzaklik = sicrama_uzaklik_olcegi_m * (hiz - sicrama_min_ruzgar_ms)
                 uzaklik_m = -ort_uzaklik * math.log(_rastgele(durum))
                 en_az_m = cozunurluk * 2.0
-                if uzaklik_m < en_az_m:
-                    uzaklik_m = en_az_m
-                if uzaklik_m > sicrama_azami_m:
-                    uzaklik_m = sicrama_azami_m
+                uzaklik_m = max(uzaklik_m, en_az_m)
+                uzaklik_m = min(uzaklik_m, sicrama_azami_m)
                 # Rüzgârın estiği yön (u doğu, v kuzey) ± 0,25 rad (~14°) üçgensel saçılım.
                 teta = math.atan2(v, u) + (_rastgele(durum) - _rastgele(durum)) * 0.25
-                rr = r - int(math.floor(uzaklik_m * math.sin(teta) / cozunurluk + 0.5))
-                cc = c + int(math.floor(uzaklik_m * math.cos(teta) / cozunurluk + 0.5))
+                rr = r - math.floor(uzaklik_m * math.sin(teta) / cozunurluk + 0.5)
+                cc = c + math.floor(uzaklik_m * math.cos(teta) / cozunurluk + 0.5)
                 if 0 <= rr < satir_n and 0 <= cc < sutun_n:
                     hedef = rr * sutun_n + cc
                     if not kesin[hedef] and yanabilir[rr, cc]:
@@ -394,8 +357,6 @@ def yayilim(
         float(p.sondurme_esigi),
         float(p.sondurme_baslangic_dk),
         float(p.sondurme_olasiligi),
-        float(p.sondurme_doygunluk_ha_sa),
-        float(max(p.sondurme_pencere_dk, 1.0)),
         float(p.sondurme_gecis_genisligi),
         float(p.sicrama_olasiligi),
         float(p.sicrama_min_ruzgar_ms),
@@ -410,7 +371,6 @@ def yayilim(
 @dataclass
 class CokluSonuc:
     olasilik: np.ndarray  # hücrenin yandığı çalıştırma oranı (0–1), float32
-    toa_ortanca: np.ndarray  # yandığı çalıştırmalardaki TOA ortancası (dk); hiç yanmadıysa NaN
     toalar: np.ndarray  # (çalıştırma, satır, sütun) tek tek TOA'lar
     # Topluluk TOA'sı: çalıştırmaların en az yarısında hücrenin yanmış olduğu en erken an.
     # `toa_topluluk ≤ t` alanı, t anında "olasılık ≥ 0,5" alanıdır; NaN = yarısında bile yanmadı.
@@ -437,11 +397,8 @@ def coklu_yayilim(
         )
     yigin = np.stack(sonuclar)
     olasilik = (~np.isnan(yigin)).mean(axis=0).astype(np.float32)
-    ortanca = np.full(yigin.shape[1:], np.nan, dtype=np.float32)
-    yandi = olasilik > 0
-    ortanca[yandi] = np.nanmedian(yigin[:, yandi], axis=0)
     k = (len(tohumlar) + 1) // 2 - 1  # yarısı için gereken en az çalıştırma − 1
     topluluk = np.full(yigin.shape[1:], np.nan, dtype=np.float32)
     yarisi = olasilik >= 0.5
     topluluk[yarisi] = np.partition(yigin[:, yarisi], k, axis=0)[k]  # NaN'lar sona dizilir
-    return CokluSonuc(olasilik, ortanca, yigin, topluluk)
+    return CokluSonuc(olasilik, yigin, topluluk)
