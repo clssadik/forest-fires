@@ -181,7 +181,7 @@ interface Karo {
   basit: InstancedMesh
 }
 
-export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cevre; gorunur: boolean }) {
+export function Agaclar({ veri, cevre }: { veri: OlayVerisi; cevre: Cevre }) {
   const malzeme = useMemo(() => {
     const m = new MeshLambertMaterial({ vertexColors: true })
     m.onBeforeCompile = agacGolgelendirici
@@ -270,5 +270,5 @@ export function Agaclar({ veri, cevre, gorunur }: { veri: OlayVerisi; cevre: Cev
     }
   })
 
-  return <primitive object={grup} visible={gorunur} />
+  return <primitive object={grup} />
 }

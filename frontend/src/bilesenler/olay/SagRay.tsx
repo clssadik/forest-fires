@@ -102,7 +102,6 @@ export function SagRay() {
             if (c === 'iha' && cekmece !== 'iha') ihaEtkinAc()
             cekmeceDegistir(c)
           }}
-          ipucu="sol"
         />
       ))}
       <span aria-hidden className="my-2 h-px w-7 bg-white/[0.12]" />
@@ -115,7 +114,6 @@ export function SagRay() {
             ikon={ANAHTAR_IKONLARI[a]}
             secili={anahtarlar[a] && etkin}
             onClick={etkin ? () => degistir(a) : undefined}
-            ipucu="sol"
           />
         )
       })}
@@ -124,7 +122,6 @@ export function SagRay() {
         ikon={<IkonIha boyut={18} />}
         secili={ihaEtkin}
         onClick={ihaEtkinDegistir}
-        ipucu="sol"
       />
     </nav>
   )

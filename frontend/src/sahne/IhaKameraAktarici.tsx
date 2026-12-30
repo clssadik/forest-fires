@@ -246,9 +246,7 @@ export function IhaKameraAktarici({ veri }: { veri: OlayVerisi }) {
     const ihaMeta = paket.pencereler[0]?.ihalar.find((x) => x.id === takipId)
 
     ihaKameraTelemetriYaz({
-      ihaId: takipId,
       ad: ihaMeta?.ad ?? `İHA-${takipId + 1}`,
-      renk: ihaMeta?.renk ?? '#38bdf8',
       irtifaM: Math.round((poz.y - zeminY) * 1000),
       hizKmSa: Math.round(paket.profil.hiz_ms * 3.6),
       yonDerece,

@@ -16,11 +16,6 @@ const GOVDE = new Color('#4a3424')
 const KONI = ['#1a3115', '#4c722f']
 const CALI = ['#2e461c', '#6c8a3d']
 
-interface Parca {
-  g: BufferGeometry
-  tac: boolean
-}
-
 /** Köşelere renk (alttan üste koyu → açık; gölgede kalan alt yapraklar) ve aTac yazar. */
 function boya(g: BufferGeometry, alt: Color, ust: Color, y0: number, y1: number, tac: boolean, r: () => number) {
   const p = g.attributes.position
@@ -65,12 +60,12 @@ function kume(merkez: Vector3, yaricap: number, basiklik: number, r: () => numbe
   return koseli(g)
 }
 
-function govde(yukseklik: number, alt: number, ust: number, r: () => number): Parca {
+function govde(yukseklik: number, alt: number, ust: number, r: () => number) {
   const ham = new CylinderGeometry(ust, alt, yukseklik, 5, 1, true)
   ham.translate(0, yukseklik / 2, 0)
   ham.deleteAttribute('uv')
   const g = koseli(ham)
-  return { g: boya(g, GOVDE.clone().multiplyScalar(0.7), GOVDE, 0, yukseklik, false, r), tac: false }
+  return boya(g, GOVDE.clone().multiplyScalar(0.7), GOVDE, 0, yukseklik, false, r)
 }
 
 /**
@@ -96,8 +91,8 @@ function ortamOrtmesi(g: BufferGeometry) {
   }
 }
 
-function birlestir(parcalar: Parca[]) {
-  const g = mergeGeometries(parcalar.map((p) => p.g))
+function birlestir(parcalar: BufferGeometry[]) {
+  const g = mergeGeometries(parcalar)
   if (!g) throw new Error('ağaç geometrisi birleştirilemedi')
   ortamOrtmesi(g)
   g.computeBoundingSphere()
@@ -110,7 +105,7 @@ function birlestir(parcalar: Parca[]) {
  */
 function koni(kenar: number, tohum: number, ikiKat: boolean) {
   const r = rastgeleUreteci(tohum)
-  const parcalar: Parca[] = [govde(0.006, 0.0014, 0.001, r)]
+  const parcalar: BufferGeometry[] = [govde(0.006, 0.0014, 0.001, r)]
   if (ikiKat) {
     const alt = new ConeGeometry(0.0115, 0.017, kenar, 1, true)
     alt.translate(0, 0.0045 + 0.0085, 0)
@@ -120,14 +115,14 @@ function koni(kenar: number, tohum: number, ikiKat: boolean) {
     ust.translate(0, 0.0125 + 0.009, 0)
     ust.deleteAttribute('uv')
     parcalar.push(
-      { g: boya(koseli(alt), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r), tac: true },
-      { g: boya(koseli(ust), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r), tac: true },
+      boya(koseli(alt), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r),
+      boya(koseli(ust), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r),
     )
   } else {
     const ham = new ConeGeometry(0.011, 0.026, kenar, 1, true)
     ham.translate(0, 0.0045 + 0.013, 0)
     ham.deleteAttribute('uv')
-    parcalar.push({ g: boya(koseli(ham), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r), tac: true })
+    parcalar.push(boya(koseli(ham), new Color(KONI[0]), new Color(KONI[1]), 0.004, 0.03, true, r))
   }
   return birlestir(parcalar)
 }
@@ -136,7 +131,7 @@ function koni(kenar: number, tohum: number, ikiKat: boolean) {
 function cali(tohum: number) {
   const r = rastgeleUreteci(tohum)
   const g = kume(new Vector3(0, 0.0055, 0), 0.009, 0.68, r)
-  return birlestir([{ g: boya(g, new Color(CALI[0]), new Color(CALI[1]), 0, 0.012, true, r), tac: true }])
+  return birlestir([boya(g, new Color(CALI[0]), new Color(CALI[1]), 0, 0.012, true, r)])
 }
 
 export function agacGeometrisi(tur: AgacTuru): BufferGeometry {

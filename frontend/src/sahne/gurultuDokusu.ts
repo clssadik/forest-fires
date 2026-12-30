@@ -6,7 +6,7 @@ import { rastgeleUreteci } from '../model/gurultu'
  * süzgeçli; bir okuma = değer gürültüsü. Her pikselde sin/hash hesaplamaktan çok daha ucuz,
  * uzakta mipmap sayesinde titreşmez.
  */
-export const GURULTU_BOYUTU = 256
+const GURULTU_BOYUTU = 256
 
 function olustur() {
   const r = rastgeleUreteci(4242)

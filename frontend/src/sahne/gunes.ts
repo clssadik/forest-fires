@@ -8,7 +8,7 @@ import { Color } from 'three'
 
 const DERECE = Math.PI / 180
 
-export interface GunesKonumu {
+interface GunesKonumu {
   /** Ufka göre yükseklik (derece; negatif: ufkun altında). */
   yukseklik: number
   /** Kuzeyden saat yönünde (derece). */
@@ -38,7 +38,7 @@ export function gunesYonu({ yukseklik, azimut }: GunesKonumu): [number, number, 
   return [Math.sin(a) * Math.cos(y), Math.sin(y), -Math.cos(a) * Math.cos(y)]
 }
 
-export interface GokRenkleri {
+interface GokRenkleri {
   tepe: Color
   ufuk: Color
   /** Ana ışığın (güneş ya da ay) rengi ve şiddeti. */

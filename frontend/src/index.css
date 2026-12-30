@@ -4,24 +4,16 @@
    kademeli adalardır; vurgu ateş turuncusu. Metin/zemin kontrastı ≥ 4.5:1. */
 @theme {
   --color-zemin: #09090a;
-  --color-ust: #09090a;
-  --color-panel: #141312;
-  --color-panel-baslik: #1c1a19;
   --color-olaylar: #131211;
-  --color-yuzey: #1f1d1c;
   --color-yuzey-acik: #2c2927;
-  --color-cizgi: #262321;
-  --color-eksen: #4f4a46;
   --color-metin: #f0eeec;
   --color-soluk: #a6a09a;
   --color-ikincil: #c9c4be;
   --color-silik: #6e6863;
-  --color-guclu: #ebe8e5;
   --color-ates: #ec5a3a;
   --color-ates-acik: #f28a5e;
   --color-sari: #f2b84a;
   --color-yesil: #7cc46e;
-  --color-mavi: #5f9fdc;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
   --font-baslik: 'Chakra Petch', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }

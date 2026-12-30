@@ -237,7 +237,7 @@ export function KameraKontrol({ veri }: { veri: OlayVerisi }) {
       Math.abs(s.pikselBasinaM - pikselBasinaM) / pikselBasinaM > 0.01
     ) {
       son.current = { zoom, yon: pusula, pikselBasinaM }
-      d.kameraGuncelle(son.current)
+      d.kameraGuncelle({ yon: pusula, pikselBasinaM })
     }
   })
 

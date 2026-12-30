@@ -30,7 +30,7 @@ const UC_DILIMI = 0.005
 const BOS_YARICAP_KM = 2
 
 /** Model (bitişte) ya da gerçek alanın yandığı hücre merkezleri (sahne km). */
-export function yanginNoktalari(v: KapsamVerisi): { xs: number[]; zs: number[] } {
+function yanginNoktalari(v: KapsamVerisi): { xs: number[]; zs: number[] } {
   const xs: number[] = []
   const zs: number[] = []
   for (let i = 0; i < v.satir; i++)
@@ -87,7 +87,7 @@ export function yanginKutusu(v: KapsamVerisi): Kutu {
 /** Kutunun ekranda kaplayacağı alan (NDC): üstte saat ve etiketler için daha geniş pay. */
 const EKRAN = { solX: -0.86, sagX: 0.86, altY: -0.72, ustY: 0.68 }
 
-export interface KadrajIstegi {
+interface KadrajIstegi {
   /** Ekrana sığacak noktalar (sahne km; genelde bir dikdörtgenin köşeleri). */
   koseler: { x: number; z: number }[]
   /** Bakılan noktanın sahne yüksekliği. */
@@ -102,7 +102,7 @@ export interface KadrajIstegi {
   enUzak: number
 }
 
-export interface Kadraj {
+interface Kadraj {
   hedef: Vector3
   kamera: Vector3
 }

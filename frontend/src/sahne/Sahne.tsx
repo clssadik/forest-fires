@@ -30,7 +30,6 @@ function UniformGuncelleyici({ veri }: { veri: OlayVerisi }) {
   useFrame((_, dt) => {
     U.uHataEsik.value = veri.bilgi.model.esit_alan_esik_dk / 60
     U.uVarisUst.value = Math.max(veri.enGecVarisSaat, 1)
-    U.uYanginOlcegi.value = veri.yanginOlcegi
     U.uZaman.value += Math.min(dt, 0.1)
     const t = useZaman.getState().t
     const tutusmaMs = veri.tutusmaMs
@@ -86,8 +85,8 @@ export function Sahne({ veri }: { veri: OlayVerisi }) {
     <Canvas flat shadows="percentage" dpr={[1, 1.5]} gl={{ antialias: true, powerPreference: 'high-performance' }} className="!absolute inset-0">
       <Gokyuzu veri={veri} />
       <Arazi veri={veri} />
-      <CevreArazisi veri={veri} cevre={cevre} />
-      {gucler.agaclar && <Agaclar veri={veri} cevre={cevre} gorunur />}
+      <CevreArazisi cevre={cevre} />
+      {gucler.agaclar && <Agaclar veri={veri} cevre={cevre} />}
       <YanginEfektleri veri={veri} gorunur={kip === '3B' && yayilim} duman={gucler.duman > 0} />
       {kip === '3B' && <Bulutlar />}
       <RuzgarCizgileri veri={veri} opaklik={gucler.ruzgar} />

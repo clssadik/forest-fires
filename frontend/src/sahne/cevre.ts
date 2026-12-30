@@ -9,9 +9,9 @@ import { ORMAN_YOGUNLUGU, type OlayVerisi } from '../olay/veri'
  */
 
 /** Çevrenin kare kenarından uzanımı (km). Ucu her zaman sisin ötesinde kalır. */
-export const CEVRE_UZANIMI_KM = 260
+const CEVRE_UZANIMI_KM = 260
 /** Bu yükseklikten (m) alçak su deniz sayılır; üstündeki su göldür. */
-export const DENIZ_M = 5
+const DENIZ_M = 5
 /** Yakın çevre: karenin bu kadar km yakınında ince ve eşit aralıklı örgü. */
 const YAKIN_KM = 30
 const YAKIN_ADIM_KM = 0.6
@@ -35,7 +35,7 @@ export interface CevreOrgusu {
   delikZ: number
 }
 
-export interface CevreNoktasi {
+interface CevreNoktasi {
   /** Yükseklik (m); su için deniz seviyesinin altı. */
   hM: number
   /** Su oranı 0–1 (0,5 kıyı çizgisi). */

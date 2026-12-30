@@ -29,7 +29,7 @@ import { araziGolgelendirici, yanginUniformlari as U } from './yanginMalzemesi'
  * ot ve tarla soluk yeşil (2026-12-05: sarı alanlar harita ormanı bastırıyordu). Güneşe bakan yamacın
  * sıcak, gölgedekinin serin tonu gölgelendiricide eklenir.
  */
-export const ORTU_RENGI: Record<OrtuSinifi, Color> = {
+const ORTU_RENGI: Record<OrtuSinifi, Color> = {
   diger: new Color('#8a8a6c'),
   orman: new Color('#4f5e36'),
   maki: new Color('#5e6838'),
@@ -331,7 +331,7 @@ function araziGeometrisi(veri: OlayVerisi, suMaske: Float32Array) {
 }
 
 /** Yüklendikten sonra CPU kopyasını bırakan `onUpload` geri çağrısı (three.js örneklerindeki yöntem). */
-export function diziyiBirak(this: { array: unknown }) {
+function diziyiBirak(this: { array: unknown }) {
   this.array = null
 }
 

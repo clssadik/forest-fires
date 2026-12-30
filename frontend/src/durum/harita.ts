@@ -1,12 +1,10 @@
 import { create } from 'zustand'
 
-/** Harita görünümü: kamera kipi, yakınlaştırma ve kameradan türetilen göstergeler. */
+/** Harita görünümü: kamera kipi ve kameradan türetilen göstergeler. */
 export type GorunumKipi = '2B' | '3B'
 
 interface HaritaDurumu {
   kip: GorunumKipi
-  /** Kameranın şu anki yakınlaştırması (varsayılan uzaklığa oran). */
-  zoom: number
   /** Kameranın baktığı yön (derece, kuzeyden saat yönünde). */
   yon: number
   /** Ekranda 1 pikselin karşılığı (m). */
@@ -21,12 +19,11 @@ interface HaritaDurumu {
   donmeIste: (yatay: number, dikey: number) => void
   kuzeyeDon: () => void
   donmeTamamlandi: () => void
-  kameraGuncelle: (d: { zoom: number; yon: number; pikselBasinaM: number }) => void
+  kameraGuncelle: (d: { yon: number; pikselBasinaM: number }) => void
 }
 
 export const useHarita = create<HaritaDurumu>((set) => ({
   kip: '3B',
-  zoom: 1,
   yon: 0,
   pikselBasinaM: 50,
   kipAyarla: (kip) => set({ kip }),

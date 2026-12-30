@@ -46,12 +46,8 @@ export const yanginUniformlari = {
   /** Ana ışığın rengi × şiddet / 3 (duman ve bulutların aydınlanması için). */
   uIsikRengi: { value: new Color('#ffffff') },
   uOrtamRengi: { value: new Color('#dbe4ee') },
-  /** Dumanlı hava 0–1 (son saatteki yanma hızından). */
-  uDuman: { value: 0 },
   /** Gece 0–1. */
   uGece: { value: 0 },
-  /** Yangının Manavgat'a göre boyu (0,4–1): alev ve duman büyüklüğünü ölçekler. */
-  uYanginOlcegi: { value: 1 },
   uGurultu: { value: gurultuDokusu },
   /** Karenin 30 m yüksekliği (m): yalnız ışık ve eğim; renk modelin ızgarasından gelir. */
   uZeminH: { value: null as Texture | null },
@@ -103,9 +99,6 @@ uniform vec2 uRuzgar;
 uniform vec3 uGunesYonu;
 uniform vec3 uUfuk;
 uniform vec3 uGok;
-uniform vec3 uIsikRengi;
-uniform vec3 uOrtamRengi;
-uniform float uDuman;
 uniform float uGece;
 `
 
@@ -130,7 +123,7 @@ float zamanOku(uvec4 t, vec4 w, out float oran) {
 }
 vec4 bilineer(vec2 f) { return vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y); }
 float vToa; float vYandi; float vGercek; float vOlasilik; float vFirms; float vFirmsVar; float vSiddet;
-float vOrman; float vSu; vec3 vOrtuRengi;
+float vOrman; vec3 vOrtuRengi;
 `
 
 const TEMATIK_GLSL = [
@@ -300,7 +293,6 @@ vec3 renk;
   vec3 taban = uOrtuZemin[k.x] * w.x + uOrtuZemin[k.y] * w.y + uOrtuZemin[k.z] * w.z + uOrtuZemin[k.w] * w.w;
   vOrtuRengi = ORTU_TEMA[k.x] * w.x + ORTU_TEMA[k.y] * w.y + ORTU_TEMA[k.z] * w.z + ORTU_TEMA[k.w] * w.w;
   vOrman = dot(vec4(ORMAN_YOG[k.x], ORMAN_YOG[k.y], ORMAN_YOG[k.z], ORMAN_YOG[k.w]), w);
-  vSu = 0.0;
   // Yükseklik ve çukurluğa göre ton: yükseklerde açık kireçtaşı-toprak, vadide biraz koyu.
   float hM = mix(vGurultuY * 500.0, h0, uZeminVar);
   float cuk = 0.25 * (zH(hUv + vec2(15.0 * ad.x, 0.0)) + zH(hUv - vec2(15.0 * ad.x, 0.0)) + zH(hUv + vec2(0.0, 15.0 * ad.y)) + zH(hUv - vec2(0.0, 15.0 * ad.y))) - h0;
@@ -396,7 +388,7 @@ renk *= 1.0 - 0.1 * dokuntu;
 
 // Su: durağan ama canlı. Kıyı süzgeçli maskenin 0,5 eş çizgisi (piksel basamağı yok).
 float icKare = uSuVar * step(0.0, min(min(hUv.x, hUv.y), min(1.0 - hUv.x, 1.0 - hUv.y)));
-float suDeger = mix(vSu, textureLod(uSuDoku, hUv, 0.0).r, icKare);
+float suDeger = textureLod(uSuDoku, hUv, 0.0).r * icKare;
 // Kıyı: süzgeçli maske kaba ızgaradan yuvarlak lekeler verir; yalnız 0,5 eş çizgisinin yakınında
 // üç ölçekli gürültüyle bükülür, kıyı yakından girintili çıkıntılı ve keskin okunur
 suDeger += ((n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.14 + (d3 - 0.5) * 0.08) * 4.0 * suDeger * (1.0 - suDeger) * icKare;
@@ -477,8 +469,7 @@ renk = mix(renk, vec3(0.95, 0.55, 0.15), iso * 0.6 * yandi * uYayilim * uIzokron
 // Tematik modlar: zemin griye çekilir, üstüne tek bir düz harita boyanır. Modlar birbirini
 // dışladığı için renkler toplanabilir; yalnızca geçişte iki mod kısa süre birlikte görünür.
 vec3 duzRenk = vec3(0.0);
-float duzOrtu = 0.0;
-#define BOYA(ortu, r) { float o_ = (ortu); renk = mix(renk, (r), o_); duzRenk += (r) * o_; duzOrtu += o_; }
+#define BOYA(ortu, r) { float o_ = (ortu); renk = mix(renk, (r), o_); duzRenk += (r) * o_; }
 
 float parlaklik = dot(renk, vec3(0.3, 0.59, 0.11));
 float zemin = max(max(uHata, uZamanFarki), max(uVaris, max(uGuven, max(uSiddet, uOrtuKat))));
@@ -604,8 +595,6 @@ vAlt = clamp(-normal.y, 0.0, 1.0);
 // Yanan tacın iğneleri dökülür: geriye gövdeye yapışık birkaç kömürleşmiş dal kalır
 #ifdef USE_INSTANCING
   vFaz = dot(instanceMatrix[3].xz, vec2(37.1, 17.3));
-#else
-  vFaz = 0.0;
 #endif
 float yanik = uYayilim * smoothstep(0.1, 1.5, vYas);
 // 2026-11-05 görünümü: tac küçülür, kömürleşmiş gövde ayakta kalır

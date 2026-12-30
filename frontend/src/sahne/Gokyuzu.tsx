@@ -89,7 +89,6 @@ export function Gokyuzu({ veri }: { veri: OlayVerisi }) {
     U.uGok.value.copy(r.tepe)
     U.uIsikRengi.value.copy(r.isik).multiplyScalar(r.isikSiddeti / 3)
     U.uOrtamRengi.value.copy(r.ortamGok).multiplyScalar(r.ortamSiddeti)
-    U.uDuman.value = durum.dumanli
     U.uGece.value = durum.gece
 
     // Işık: gündüz güneşten, gece ayın yerinden (güneşin karşısı, en az 35° yüksekte).

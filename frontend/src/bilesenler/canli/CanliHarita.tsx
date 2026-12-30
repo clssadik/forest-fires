@@ -46,7 +46,6 @@ export interface HaritaOdakIstegi {
   enlem: number
   boylam: number
   zoom: number
-  id: number
 }
 
 export interface CanliHaritaProps {

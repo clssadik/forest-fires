@@ -30,7 +30,7 @@ export const gercekAlanaUlasti = (e: { yanlis_alarm_ha: number; kacirilan_ha: nu
 export type OlayTuru = 'tutusma' | 'uyduGecisi' | 'hizliBuyume' | 'sirtaUlasma'
 
 /** Arka ucun bulduğu olay; konum sahne koordinatı (km: +x doğu, +z güney). */
-export interface HamOlay {
+interface HamOlay {
   tur: OlayTuru
   /** Tutuşmadan sonra saat. */
   saat: number
@@ -44,7 +44,7 @@ export interface HamOlay {
 
 export type IhaAlgoritma = 'optimize' | 'baseline'
 
-export interface IhaOzet {
+interface IhaOzet {
   kapsama_orani: number
   ort_tam_tarama_dk: number
   en_uzun_bosluk_dk: number
@@ -94,7 +94,7 @@ export interface IhaPaketi {
   pencereler: IhaPencere[]
 }
 
-export interface CanliSimulasyonYaniti {
+interface CanliSimulasyonYaniti {
   ad: string
   baslik: string
   konum: string
@@ -114,7 +114,7 @@ export interface CanliHavaAyari {
   ruzgar_yonu?: number
 }
 
-export interface CanliSimulasyonIstegi {
+interface CanliSimulasyonIstegi {
   enlem: number
   boylam: number
   saat: number
@@ -240,7 +240,7 @@ interface SentinelDonemi {
 }
 
 /** Doğrulamanın dayandığı verilerin künyesi (Kanıtlar sekmesi). */
-export interface Kanitlar {
+interface Kanitlar {
   sentinel2: {
     once: SentinelDonemi
     sonra: SentinelDonemi
@@ -288,7 +288,7 @@ export const olayBilgisi = async (ad: string): Promise<OlayBilgisi> => (await is
 const bant = async (ad: string, bantAdi: string) => (await iste(`${ad}/olay/${bantAdi}`)).arrayBuffer()
 
 /** Zeminin ham dosyası (görünüm içindir). */
-export async function sahneDosyasi(ad: string, dosya: string) {
+async function sahneDosyasi(ad: string, dosya: string) {
   const yanit = await fetch(`/api/yanginlar/${ad}/sahne/${dosya}.bin`)
   if (!yanit.ok) throw new ApiHatasi(yanit.status, dosya)
   return yanit.arrayBuffer()
@@ -370,10 +370,9 @@ export const ihaVerisi = async (
   ad: string,
   ihaSayisi: number,
   algoritma: IhaAlgoritma,
-  signal?: AbortSignal,
 ): Promise<IhaPaketi> => {
   const qs = `iha_sayisi=${encodeURIComponent(ihaSayisi)}&algoritma=${encodeURIComponent(algoritma)}`
-  const yanit = await fetch(`/api/yanginlar/${encodeURIComponent(ad)}/iha?${qs}`, signal ? { signal } : undefined)
+  const yanit = await fetch(`/api/yanginlar/${encodeURIComponent(ad)}/iha?${qs}`)
   if (!yanit.ok) {
     const govde = await yanit.json().catch(() => null)
     const detay = typeof govde?.detail === 'string' ? govde.detail : null

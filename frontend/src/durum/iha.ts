@@ -19,9 +19,7 @@ export type IhaKameraMod = 'eo' | 'ir'
 export type IhaTermalPalet = 'ironbow' | 'whitehot'
 
 export interface IhaKameraTelemetri {
-  ihaId: number
   ad: string
-  renk: string
   irtifaM: number
   hizKmSa: number
   yonDerece: number

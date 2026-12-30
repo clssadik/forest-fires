@@ -5,14 +5,13 @@ import type { ReactNode } from 'react'
  * 16 px dikey boşlukla ve aralarında çizgiyle; başlıktan içeriğe 12 px; kartların içi 12 px,
  * kartlar arası 8 px.
  */
-export function Bolum({ baslik, alt, sag, children }: { baslik?: ReactNode; alt?: ReactNode; sag?: ReactNode; children: ReactNode }) {
+export function Bolum({ baslik, sag, children }: { baslik?: ReactNode; sag?: ReactNode; children: ReactNode }) {
   return (
     <section className="border-t border-white/[0.08] px-5 py-4 first:border-t-0">
       {baslik && (
         <header className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-baslik text-[14px] leading-[18px] font-semibold text-white">{baslik}</h3>
-            {alt && <p className="mt-0.5 text-[12px] leading-4 text-ikincil">{alt}</p>}
           </div>
           {sag}
         </header>

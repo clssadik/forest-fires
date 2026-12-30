@@ -20,7 +20,7 @@ describe('zaman durumu', () => {
   })
 
   it('hız değiştirilince ilerleme hızı değişir', () => {
-    useZaman.getState().hizAyarla(120)
+    useZaman.setState({ hiz: 120 })
     useZaman.getState().oynatDuraklat()
     useZaman.getState().ilerlet(1000)
     expect(useZaman.getState().t).toBe(2 * SAAT)

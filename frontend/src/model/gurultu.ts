@@ -64,7 +64,7 @@ export function simplexOlustur(tohum = 1) {
   }
 }
 
-export type Gurultu2B = (x: number, y: number) => number
+type Gurultu2B = (x: number, y: number) => number
 
 /** Kesirli Brown hareketi: yaklaşık [-1, 1]. */
 export function fbm(g: Gurultu2B, x: number, y: number, oktav = 5, kazanc = 0.5, bosluk = 2.03) {
@@ -79,24 +79,6 @@ export function fbm(g: Gurultu2B, x: number, y: number, oktav = 5, kazanc = 0.5,
     frekans *= bosluk
   }
   return toplam / norm
-}
-
-/** Sırtlı (ridged) fBm: keskin dağ sırtları için, yaklaşık [0, 1]. */
-export function sirtliFbm(g: Gurultu2B, x: number, y: number, oktav = 5) {
-  let toplam = 0
-  let genlik = 0.5
-  let frekans = 1
-  let agirlik = 1
-  for (let o = 0; o < oktav; o++) {
-    let n = 1 - Math.abs(g(x * frekans, y * frekans))
-    n *= n
-    n *= agirlik
-    agirlik = Math.min(Math.max(n * 2, 0), 1)
-    toplam += n * genlik
-    genlik *= 0.5
-    frekans *= 2.1
-  }
-  return toplam
 }
 
 export const yumusakBasamak = (a: number, b: number, x: number) => {

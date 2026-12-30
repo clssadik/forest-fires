@@ -1,4 +1,4 @@
-import type { HamOlay, OlayBilgisi, OlayRasterlari, OlayTuru, ZeminYuksekligi } from './api'
+import type { OlayBilgisi, OlayRasterlari, OlayTuru, ZeminYuksekligi } from './api'
 import { YOK } from './api'
 
 /**
@@ -16,7 +16,7 @@ export const REFERANS_HUCRE_KM = 0.15
 /** Genel bakış kamerasının ayarlandığı ana yayılım ekseni uzunluğu (km; Manavgat). */
 const REFERANS_EKSEN_KM = 37.9
 /** Sahnede yüksekliği okunur kılmak için düşey abartı. */
-export const DIKEY_ABARTI = 2
+const DIKEY_ABARTI = 2
 /** Metreden sahne birimine (km × abartı). */
 export const sahneY = (hM: number) => (Math.max(hM, -60) / 1000) * DIKEY_ABARTI
 
@@ -42,10 +42,9 @@ export interface OnemliOlay {
   /** Sahne konumu (km); kamera tıklanınca buraya uçar. */
   x?: number
   z?: number
-  ham?: HamOlay
 }
 
-export interface HavaDurumu {
+interface HavaDurumu {
   ruzgarKmSa: number
   /** Rüzgârın geldiği yön (derece). */
   ruzgarYonu: number
@@ -101,8 +100,8 @@ export class OlayVerisi {
   readonly yukseklikKm: number
   readonly tutusmaMs: number
   readonly bitisMs: number
-  /** Ana yayılım ekseni boyunca profil (km, m, varış saati). */
-  readonly profil: { km: number; hM: number; toaSaat: number }[]
+  /** Ana yayılım ekseni boyunca profil (km, varış saati). */
+  readonly profil: { km: number; toaSaat: number }[]
   readonly olaylar: OnemliOlay[]
   private readonly saatlerMs: number[]
   readonly bilgi: OlayBilgisi
@@ -131,9 +130,8 @@ export class OlayVerisi {
     this.saatlerMs = bilgi.seriler.saatler.map((s) => this.tutusmaMs + s * SAAT)
     const e = bilgi.eksen
     this.profil = e
-      ? e.yukseklik_m.map((hM, i) => ({
+      ? e.yukseklik_m.map((_, i) => ({
           km: (e.uzunluk_km * i) / (e.yukseklik_m.length - 1),
-          hM,
           toaSaat: e.toa_saat[i] ?? Infinity,
         }))
       : []
@@ -142,7 +140,6 @@ export class OlayVerisi {
       zaman: this.tutusmaMs + o.saat * SAAT,
       x: o.x,
       z: o.z,
-      ham: o,
     }))
   }
 
@@ -263,7 +260,7 @@ export class OlayVerisi {
     return this.zamanOku(this.r.firmsToa, this.indeks(x, z))
   }
 
-  zamanOku(dizi: Uint16Array, k: number) {
+  private zamanOku(dizi: Uint16Array, k: number) {
     return k < 0 || dizi[k] === YOK ? Infinity : dizi[k] / 60
   }
 

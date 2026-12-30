@@ -61,7 +61,7 @@ const TAVAN_HUCRE = 96
 /** Tavanın baktığı çevre yarıçapı (km): bu yarıçaptaki en yüksek noktanın üstünden geçer. */
 const TAVAN_YARICAP_KM = 3
 
-export interface Tavan {
+interface Tavan {
   /** Kabartmasız sahne yüksekliği (x, z) noktasında; bilineer. */
   y(x: number, z: number): number
 }
@@ -73,7 +73,7 @@ export interface Tavan {
  * Tek sabit yükseklik olmaz: yakından 3B bakışta kamera en yüksek tepenin altına iniyor,
  * taneler kameranın üstünde kalıp kayboluyordu.
  */
-export function tavanOlustur(veri: OlayVerisi): Tavan {
+function tavanOlustur(veri: OlayVerisi): Tavan {
   const enUzun = Math.max(veri.genislikKm, veri.yukseklikKm)
   const adim = enUzun / TAVAN_HUCRE
   const nx = Math.max(Math.round(veri.genislikKm / adim), 1) + 1

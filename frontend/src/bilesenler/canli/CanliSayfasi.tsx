@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { sayi } from '../../bicim'
 import { useSayfa } from '../../durum/sayfa'
@@ -45,7 +45,6 @@ export function CanliSayfasi() {
   const [bilgiHata, setBilgiHata] = useState<string | null>(null)
 
   const [odakIstegi, setOdakIstegi] = useState<HaritaOdakIstegi | null>(null)
-  const odakSayacRef = useRef(0)
 
   // Nokta değişince arazi ve hava bilgisi (200 ms gecikmeli, iptal destekli)
   useEffect(() => {
@@ -80,8 +79,7 @@ export function CanliSayfasi() {
 
   const tasi = (hedef: Nokta) => {
     noktaSec(hedef.enlem, hedef.boylam)
-    odakSayacRef.current += 1
-    setOdakIstegi({ ...hedef, zoom: 14, id: odakSayacRef.current })
+    setOdakIstegi({ ...hedef, zoom: 14 })
   }
 
   const durum: NoktaDurumu = !nokta || yukleniyor || !bilgi ? 'kontrol' : bilgi.yanici ? 'yanici' : 'yaniciDegil'

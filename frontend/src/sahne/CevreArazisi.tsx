@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { BufferAttribute, BufferGeometry } from 'three'
-import { sahneY, type OlayVerisi } from '../olay/veri'
+import { sahneY } from '../olay/veri'
 import { AraziMalzemesi } from './Arazi'
 import type { Cevre, CevreOrgusu } from './cevre'
 
@@ -16,7 +16,7 @@ const ETEK_ALTI = 0.03
 /** Uzak örgünün eteği kaba olduğu için ince örgünün vadilerinden taşmasın diye çok daha derinde. */
 const UZAK_ETEK_ALTI = 0.8
 
-export function CevreArazisi({ cevre }: { veri: OlayVerisi; cevre: Cevre }) {
+export function CevreArazisi({ cevre }: { cevre: Cevre }) {
   const yakin = useMemo(() => orguKur(cevre, cevre.yakin, ETEK_ALTI), [cevre])
   const uzak = useMemo(() => orguKur(cevre, cevre.uzak, UZAK_ETEK_ALTI), [cevre])
   return (

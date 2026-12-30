@@ -22,7 +22,7 @@ const OLCEK = Math.min(
 const X_BAS = (HARITA_GENISLIK - (BOYLAM_MAX - BOYLAM_MIN) * ENLEM_ORAN * OLCEK) / 2
 const Y_BAS = (HARITA_YUKSEKLIK - (ENLEM_MAX - ENLEM_MIN) * OLCEK) / 2
 
-export function noktaYansit(enlem: number, boylam: number): [number, number] {
+function noktaYansit(enlem: number, boylam: number): [number, number] {
   return [X_BAS + (boylam - BOYLAM_MIN) * ENLEM_ORAN * OLCEK, Y_BAS + (ENLEM_MAX - enlem) * OLCEK]
 }
 

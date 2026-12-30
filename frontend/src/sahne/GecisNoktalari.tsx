@@ -159,7 +159,7 @@ export function GecisNoktalari({ veri }: { veri: OlayVerisi }) {
       ? (REFERANS_HUCRE_KM * 1.3 * size.height * oran) / (2 * Math.tan((camera.fov * Math.PI) / 360))
       : REFERANS_HUCRE_KM * 1.3 * camera.zoom * oran
     const g = malzeme.uniforms.uGorunur
-    g.value += ((geometri ? 1 : 0) - g.value) * Math.min(dt * 8, 1)
+    g.value += (1 - g.value) * Math.min(dt * 8, 1)
   })
 
   if (!geometri) return null
